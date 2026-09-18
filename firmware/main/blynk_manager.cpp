@@ -14,7 +14,7 @@
 // Push data moi 1 phut - va chi tinh la hop le neu finger duoc giu
 // LIEN TUC suot ca cua so 1 phut do (rut tay ra giua chung la coi nhu
 // cua so do khong hop le, gui 0 / NO FINGER)
-#define SEND_INTERVAL_MS 60000
+#define SEND_INTERVAL_MS 1000
 
 // Virtual pins (tao trong Blynk Console -> Datastreams)
 // V0 = Heart Rate (BPM)
@@ -22,7 +22,8 @@
 // V2 = Audio RMS
 // V3 = Audio Status (chuoi)
 
-struct {
+struct
+{
 
   int avgBpm;
 
@@ -44,7 +45,8 @@ static bool fingerHeldWholeWindow = true;
 // INIT
 // =========================
 
-bool blynk_init() {
+bool blynk_init()
+{
 
   Serial.println("[BLYNK] Configuring...");
 
@@ -62,7 +64,8 @@ bool blynk_init() {
 // =========================
 
 void blynk_setHealth(int avgBpm, bool fingerDetected, float rms,
-                     uint32_t audioRate) {
+                     uint32_t audioRate)
+{
 
   blynkCache.avgBpm = avgBpm;
 
@@ -77,28 +80,33 @@ void blynk_setHealth(int avgBpm, bool fingerDetected, float rms,
 // UPDATE
 // =========================
 
-void blynk_update() {
+void blynk_update()
+{
 
-  if (!wifi_isConnected()) {
+  if (!wifi_isConnected())
+  {
 
     return;
   }
 
   Blynk.run();
 
-  if (!Blynk.connected()) {
+  if (!Blynk.connected())
+  {
 
     return;
   }
 
   // Theo doi lien tuc trong suot cua so: chi can 1 lan khong co finger
   // la coi ca cua so 1 phut nay khong hop le
-  if (!blynkCache.finger) {
+  if (!blynkCache.finger)
+  {
 
     fingerHeldWholeWindow = false;
   }
 
-  if (millis() - windowStartMs < SEND_INTERVAL_MS) {
+  if (millis() - windowStartMs < SEND_INTERVAL_MS)
+  {
 
     return;
   }
@@ -112,7 +120,8 @@ void blynk_update() {
 
   Blynk.virtualWrite(V0, bpm);
 
-  if (windowValid) {
+  if (windowValid)
+  {
 
     // Co finger du 1 phut -> audio moi duoc tinh la du lieu that
     Blynk.virtualWrite(V2, (int)blynkCache.rms);
@@ -121,8 +130,9 @@ void blynk_update() {
         (blynkCache.audioRate > 14000 && blynkCache.audioRate < 18000);
 
     Blynk.virtualWrite(V3, audioOk ? "OK" : "NO DATA");
-
-  } else {
+  }
+  else
+  {
 
     // Khong giu finger du 1 phut -> khong tinh la co thu am hop le
     Blynk.virtualWrite(V2, 0);
@@ -142,11 +152,13 @@ void blynk_update() {
 
 bool blynk_isConnected() { return Blynk.connected(); }
 
-unsigned long blynk_getWindowRemainingSec() {
+unsigned long blynk_getWindowRemainingSec()
+{
 
   unsigned long elapsed = millis() - windowStartMs;
 
-  if (elapsed >= SEND_INTERVAL_MS) {
+  if (elapsed >= SEND_INTERVAL_MS)
+  {
     return 0;
   }
 

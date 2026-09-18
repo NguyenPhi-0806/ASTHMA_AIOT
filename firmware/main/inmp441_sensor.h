@@ -3,22 +3,14 @@
 
 #include <Arduino.h>
 
-// ==== Ghi 1 doan co do dai co dinh de xuat .wav (dung rieng, khong lien quan ring buffer OLED) ====
-#define INMP441_RECORD_TARGET_SAMPLES 48000 // 3 giay @ 16kHz
-
-bool inmp441_startRecording();                          // bat dau gom mau, tu bat mic neu dang tat
-bool inmp441_isRecording();                             // dang gom, chua du 48000 mau
-bool inmp441_isRecordingReady();                        // da du 48000 mau, san sang lay ra gui
-const int16_t *inmp441_getRecordingBuffer(int *outLen); // lay con tro + so luong mau
-void inmp441_clearRecording();                          // reset sau khi da gui xong
 // =========================
 // AUDIO CONFIG
 // =========================
 
 #define INMP441_SAMPLE_RATE 16000
 
-// Ring buffer 1 giay audio (int16 PCM), dung de xuat RAW cho data logger sau
-// nay
+// Ring buffer 1 giay audio (int16 PCM), dung lam nguon "pre-roll" cho
+// auto-capture VA cho waveform OLED
 #define INMP441_RING_BUFFER_SIZE 16000
 
 bool inmp441_init();
@@ -46,5 +38,46 @@ unsigned long inmp441_getTimestampMs();
 // Copy RAW PCM (int16) ra buffer ngoai - cho data logger / AI sau nay
 // Tra ve so sample da copy (theo thu tu cu -> moi)
 int inmp441_readRaw(int16_t *dest, int maxSamples);
+
+// =========================
+// GHI THU CONG (lenh "record" - do dai co dinh 3 giay)
+// =========================
+
+#define INMP441_RECORD_TARGET_SAMPLES 48000 // 3 giay @ 16kHz
+
+bool inmp441_startRecording();                          // bat dau gom mau, tu bat mic neu dang tat
+bool inmp441_isRecording();                             // dang gom, chua du 48000 mau
+bool inmp441_isRecordingReady();                        // da du 48000 mau, san sang lay ra gui
+const int16_t *inmp441_getRecordingBuffer(int *outLen); // lay con tro + so luong mau
+void inmp441_clearRecording();                          // reset sau khi da gui xong
+
+// =========================
+// TU DONG PHAT HIEN + CAT DOAN (vd: tieng ho) - KHONG can bam "record"
+// =========================
+//
+// Bat che do nay bang inmp441_setAutoCaptureEnabled(true). Khi bien do
+// am thanh vuot nguong "on", he thong tu dong bat dau ghi (kem ~0.25s
+// truoc do lay tu ring buffer), ghi lien tuc cho toi khi bien do tut
+// xuong duoi nguong "off" va giu im lang ~0.4s, hoac cham gioi han toi
+// da 3 giay. Do dai doan ghi duoc la BIEN THIEN, khong co dinh.
+
+#define INMP441_AUTO_MAX_SAMPLES 48000    // gioi han toi da 1 doan: 3 giay
+#define INMP441_AUTO_PREROLL_SAMPLES 4000 // ~0.25 giay lay truoc luc kich hoat
+#define INMP441_AUTO_DEFAULT_ON_THRESHOLD 4000.0f
+#define INMP441_AUTO_DEFAULT_OFF_THRESHOLD 1500.0f
+#define INMP441_AUTO_SILENCE_HOLD_MS 400 // im lang lien tuc bao nhieu ms thi coi la het
+
+void inmp441_setAutoCaptureEnabled(bool enabled);
+bool inmp441_isAutoCaptureEnabled();
+
+// Chinh do nhay neu bat mau qua nhieu tieng on (tang nguong len) hoac
+// bat khong duoc tieng ho nho (giam nguong xuong). Goi 1 lan sau khi
+// bat auto-capture, hoac de mac dinh.
+void inmp441_setAutoCaptureThresholds(float onThreshold, float offThreshold);
+
+bool inmp441_isAutoCapturing();                           // dang trong 1 doan (chua ket thuc)
+bool inmp441_isAutoCaptureReady();                        // da cat xong 1 doan, san sang lay
+const int16_t *inmp441_getAutoCaptureBuffer(int *outLen); // lay con tro + do dai THUC TE
+void inmp441_clearAutoCapture();                          // reset sau khi da gui xong
 
 #endif

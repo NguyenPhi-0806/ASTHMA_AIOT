@@ -25,12 +25,9 @@
 
 int32_t rawSamples[BUFFER_SIZE];
 
-// Ring buffer RAW PCM int16 - du lieu dai dien cho AI training sau nay
+// Ring buffer RAW PCM int16 - dung cho waveform OLED va lam pre-roll
+// cho auto-capture
 static int16_t ringBuffer[INMP441_RING_BUFFER_SIZE];
-static int16_t recordBuffer[INMP441_RECORD_TARGET_SAMPLES];
-static uint32_t recordIndex = 0;
-static bool recording = false;
-static bool recordingReady = false;
 static uint32_t ringWriteIndex = 0;
 
 static uint32_t totalSamples = 0;
@@ -45,6 +42,39 @@ static int32_t peakValue = 0;
 
 // Mac dinh tat - chi bat khi main.ino goi inmp441_setActive(true) luc co finger
 static bool audioActive = false;
+
+// =========================
+// GHI THU CONG (lenh "record" - 3 giay co dinh)
+// =========================
+
+// GOP CHUNG buffer voi auto-capture: ghi thu cong va auto-capture khong bao gio
+// chay cung luc, dung chung 1 buffer tiet kiem 96 KB RAM (rat quan trong vi
+// WiFi/Blynk can heap de gui TCP - het heap la treo luc gui).
+static int16_t captureBuffer[INMP441_RECORD_TARGET_SAMPLES];
+static int16_t *const recordBuffer = captureBuffer;
+static uint32_t recordIndex = 0;
+static bool recording = false;
+static bool recordingReady = false;
+
+// =========================
+// AUTO-CAPTURE (tu dong phat hien + cat doan theo nguong bien do)
+// =========================
+
+static bool autoEnabled = false;
+static float autoOnThreshold = INMP441_AUTO_DEFAULT_ON_THRESHOLD;
+static float autoOffThreshold = INMP441_AUTO_DEFAULT_OFF_THRESHOLD;
+
+static float envelope = 0.0f;              // bien do trung binh truot, cap nhat tung mau
+static const float ENVELOPE_ALPHA = 0.02f; // he so lam muot (~5-10ms time constant o 16kHz)
+
+static bool autoCapturing = false;
+static bool autoReady = false;
+static int16_t *const autoBuffer = captureBuffer;
+static uint32_t autoIndex = 0;
+static uint32_t autoLen = 0;
+static uint32_t autoSilenceRunSamples = 0;
+static const uint32_t AUTO_SILENCE_HOLD_SAMPLES =
+    (uint32_t)((uint64_t)INMP441_SAMPLE_RATE * INMP441_AUTO_SILENCE_HOLD_MS / 1000);
 
 // =========================
 // INIT
@@ -162,7 +192,8 @@ void inmp441_update()
   // Rut het du lieu co san trong DMA moi vong loop.
   // Mot lan doc chi lay toi da 256 sample, neu loop chay cham hon
   // toc do audio thi doc 1 lan se tran DMA -> mat sample.
-  for (int n = 0; n < 8; n++)
+  // Rut toi da 32 x 256 = 8192 sample / vong loop (DMA chi giu 2048)
+  for (int n = 0; n < 32; n++)
   {
 
     size_t bytesRead = 0;
@@ -180,9 +211,10 @@ void inmp441_update()
 
     for (int i = 0; i < sampleCount; i++)
     {
+      // 24-bit trong khung 32-bit -> PCM int16 chuan (top 16 bit)
       int16_t sample = (int16_t)(rawSamples[i] >> 16);
 
-      // ---- THEM: gom mau cho file .wav dang ghi (neu co) ----
+      // ---- Ghi thu cong (lenh "record") ----
       if (recording && recordIndex < INMP441_RECORD_TARGET_SAMPLES)
       {
         recordBuffer[recordIndex++] = sample;
@@ -192,10 +224,58 @@ void inmp441_update()
           recordingReady = true;
         }
       }
-      // ---- HET PHAN THEM ----
 
-      ringBuffer[ringWriteIndex] = sample;                              // <-- THÊM DÒNG NÀY
-      ringWriteIndex = (ringWriteIndex + 1) % INMP441_RING_BUFFER_SIZE; // <-- THÊM DÒNG NÀY
+      // ---- Auto-capture: cap nhat envelope tung mau ----
+      float absSample = (sample < 0) ? (float)(-sample) : (float)sample;
+      envelope = envelope * (1.0f - ENVELOPE_ALPHA) + absSample * ENVELOPE_ALPHA;
+
+      if (autoEnabled)
+      {
+        if (!autoCapturing)
+        {
+          // Doan truoc chua gui xong -> KHONG duoc ghi de len buffer dang gui
+          if (envelope > autoOnThreshold && !autoReady && !recording && !recordingReady)
+          {
+            // Vua vuot nguong -> bat dau 1 doan moi, lay pre-roll tu
+            // ring buffer (du lieu ngay TRUOC luc kich hoat)
+            int got = inmp441_readRaw(autoBuffer, INMP441_AUTO_PREROLL_SAMPLES);
+            autoIndex = (uint32_t)got;
+            autoCapturing = true;
+            autoSilenceRunSamples = 0;
+          }
+        }
+
+        if (autoCapturing)
+        {
+          if (autoIndex < INMP441_AUTO_MAX_SAMPLES)
+          {
+            autoBuffer[autoIndex++] = sample;
+          }
+
+          if (envelope < autoOffThreshold)
+          {
+            autoSilenceRunSamples++;
+          }
+          else
+          {
+            autoSilenceRunSamples = 0;
+          }
+
+          bool longEnoughSilence = autoSilenceRunSamples >= AUTO_SILENCE_HOLD_SAMPLES;
+          bool bufferFull = autoIndex >= INMP441_AUTO_MAX_SAMPLES;
+
+          if (longEnoughSilence || bufferFull)
+          {
+            autoCapturing = false;
+            autoReady = true;
+            autoLen = autoIndex;
+          }
+        }
+      }
+
+      // ---- Ring buffer cho waveform OLED / pre-roll ----
+      ringBuffer[ringWriteIndex] = sample;
+      ringWriteIndex = (ringWriteIndex + 1) % INMP441_RING_BUFFER_SIZE;
 
       int32_t absolute = (sample < 0) ? -sample : sample;
 
@@ -206,6 +286,7 @@ void inmp441_update()
 
       sum += (int64_t)sample * sample;
     }
+
     readCount += sampleCount;
   }
 
@@ -341,10 +422,17 @@ int inmp441_readRaw(int16_t *dest, int maxSamples)
 
   return available;
 }
+
+// =========================
+// GHI THU CONG (lenh "record")
+// =========================
+
 bool inmp441_startRecording()
 {
-  if (recording)
+  if (recording || recordingReady)
     return false; // dang ghi do dang khac, bo qua
+  if (autoCapturing || autoReady)
+    return false; // auto-capture dang dung chung buffer
   recordIndex = 0;
   recordingReady = false;
   recording = true;
@@ -369,4 +457,53 @@ void inmp441_clearRecording()
 {
   recordingReady = false;
   recordIndex = 0;
+}
+
+// =========================
+// AUTO-CAPTURE
+// =========================
+
+void inmp441_setAutoCaptureEnabled(bool enabled)
+{
+  autoEnabled = enabled;
+
+  if (enabled)
+  {
+    // Reset trang thai moi khi bat, tranh dinh trang thai cu
+    autoCapturing = false;
+    autoReady = false;
+    autoIndex = 0;
+    autoSilenceRunSamples = 0;
+    envelope = 0.0f;
+
+    if (!audioActive)
+    {
+      inmp441_setActive(true); // ep bat mic de bat dau theo doi lien tuc
+    }
+  }
+}
+
+bool inmp441_isAutoCaptureEnabled() { return autoEnabled; }
+
+void inmp441_setAutoCaptureThresholds(float onThreshold, float offThreshold)
+{
+  autoOnThreshold = onThreshold;
+  autoOffThreshold = offThreshold;
+}
+
+bool inmp441_isAutoCapturing() { return autoCapturing; }
+bool inmp441_isAutoCaptureReady() { return autoReady; }
+
+const int16_t *inmp441_getAutoCaptureBuffer(int *outLen)
+{
+  if (outLen)
+    *outLen = autoReady ? (int)autoLen : 0;
+  return autoBuffer;
+}
+
+void inmp441_clearAutoCapture()
+{
+  autoReady = false;
+  autoIndex = 0;
+  autoLen = 0;
 }

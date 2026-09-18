@@ -17,6 +17,9 @@ void setup()
 {
   Serial.begin(115200);
 
+  // readStringUntil() mac dinh cho 1 giay -> lam nghen loop moi lan go lenh.
+  Serial.setTimeout(20);
+
   delay(1000);
 
   Serial.println();
@@ -113,7 +116,11 @@ void setup()
 
   delay(1500);
 
-  wavRecorderSetServer("192.168.59.206", 5005); // sửa IP máy tính chạy pc_wav_receiver.py
+  // IP cua MAY TINH dang chay pc_wav_receiver.py (khong phai IP cua ESP32).
+  // Kiem tra bang: ip addr | grep "inet 192"  tren may Linux.
+  wavRecorderSetServer("192.168.1.21", 5005);
+
+  Serial.printf("[SYSTEM] Heap con trong: %u byte\n", (unsigned)ESP.getFreeHeap());
   wavRecorderInit();
   //
 }
@@ -132,7 +139,10 @@ void loop()
 
   bool fingerNow = max30102_hasFinger();
 
-  if (!inmp441_isRecording())
+  // LUU Y: truoc day chi kiem tra isRecording() -> khi bat auto_on ma khong
+  // dat tay len MAX30102, dong nay se TAT mic ngay o vong loop ke tiep,
+  // auto-capture khong bao gio kich hoat duoc. Gio bo qua ca khi auto dang bat.
+  if (!inmp441_isRecording() && !inmp441_isAutoCaptureEnabled())
   {
     inmp441_setActive(fingerNow);
   }
@@ -175,6 +185,8 @@ void loop()
                 blynk_isConnected(), blynk_getWindowRemainingSec(),
                 blynk_isWindowValidSoFar());
   }
+  // Gui file (neu co doan san sang). Ham nay co the ton vai tram ms,
+  // nen goi sau khi da cap nhat OLED/Blynk trong vong loop nay.
   wavRecorderUpdate();
 
   if (Serial.available())

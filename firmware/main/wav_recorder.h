@@ -1,9 +1,16 @@
 /*
  * wav_recorder.h
- * ASTHMA_AIOT - Dieu khien ghi 1 doan 3 giay va gui qua WiFi de dong goi .wav
+ * ASTHMA_AIOT - Dieu khien ghi am va gui qua WiFi de dong goi .wav
  *
- * KHONG tu cai I2S - dung lai du lieu tu inmp441_sensor.cpp (ham
- * inmp441_startRecording() / inmp441_getRecordingBuffer() ...) de tranh
+ * Lenh ho tro qua wavRecorderHandleCommand():
+ *   normal | cough | wheeze   -> doi nhan (thu muc dataset se luu vao)
+ *   record                    -> ghi thu cong 1 doan co dinh 3 giay
+ *   auto_on                   -> bat che do TU DONG phat hien + cat
+ *                                 doan am thanh manh (vd tieng ho),
+ *                                 khong can bam record, do dai co gian
+ *   auto_off                  -> tat che do tu dong
+ *
+ * KHONG tu cai I2S - dung lai du lieu tu inmp441_sensor.cpp de tranh
  * xung dot voi driver I2S da duoc inmp441_init() cai san.
  */
 
@@ -18,11 +25,12 @@ void wavRecorderInit();
 // Cau hinh IP/port cua may tinh chay pc_wav_receiver.py
 void wavRecorderSetServer(const char *ip, uint16_t port);
 
-// Goi trong loop() voi 1 dong lenh: "normal" | "cough" | "wheeze" | "record"
+// Goi trong loop() voi 1 dong lenh (xem danh sach lenh o tren)
 void wavRecorderHandleCommand(const String &cmd);
 
-// Goi trong loop() MOI VONG LAP - kiem tra xem doan ghi da du 48000 mau
-// chua, neu du thi tu dong gui qua TCP va reset. Khong blocking.
+// Goi trong loop() MOI VONG LAP - kiem tra xem co doan nao (thu cong
+// hoac tu dong) da san sang chua, neu co thi tu dong gui qua TCP va
+// reset. Khong blocking.
 void wavRecorderUpdate();
 
 #endif // WAV_RECORDER_H
