@@ -19,3 +19,9 @@ firmware/main/secrets.h
 # System files
 .DS_Store
 Thumbs.db
+# Dataset audio - khong dua vao git, luu Google Drive
+data/raw/
+data/processed/
+AI_Training/Dataset/
+tools/wav_receiver/dataset/
+*.wav
