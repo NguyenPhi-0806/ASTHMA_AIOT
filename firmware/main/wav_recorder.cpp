@@ -16,7 +16,8 @@
  */
 
 #include "wav_recorder.h"
-#include "inmp441_sensor.h"
+#include "sensors/inmp441_sensor.h"
+
 #include <WiFi.h>
 
 static String s_currentLabel = "normal";
@@ -25,7 +26,7 @@ static String s_currentLabel = "normal";
 static int s_fileIndex[3] = {1, 1, 1};
 static bool s_waitingManualSend = false;
 
-static const char *s_serverIp = "192.168.1.21";
+static const char *s_serverIp = "192.168.36.206";
 static uint16_t s_serverPort = 5005;
 
 // Gui toi da bao lau cho 1 file truoc khi bo cuoc (ms)

@@ -3,13 +3,13 @@
 
 #define BLYNK_PRINT Serial
 
-#include "secrets.h"
+#include "../config/secrets.h"
 
 #include <BlynkSimpleEsp32.h>
 
 #include "blynk_manager.h"
 
-#include "wifi_manager.h"
+#include "../network/wifi_manager.h"
 
 // Push data moi 1 phut - va chi tinh la hop le neu finger duoc giu
 // LIEN TUC suot ca cua so 1 phut do (rut tay ra giua chung la coi nhu

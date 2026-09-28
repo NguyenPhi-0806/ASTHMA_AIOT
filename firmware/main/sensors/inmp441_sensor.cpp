@@ -1,5 +1,5 @@
 #include "inmp441_sensor.h"
-
+#include <esp_heap_caps.h>
 #include <driver/i2s.h>
 #include <math.h>
 
@@ -50,8 +50,8 @@ static bool audioActive = false;
 // GOP CHUNG buffer voi auto-capture: ghi thu cong va auto-capture khong bao gio
 // chay cung luc, dung chung 1 buffer tiet kiem 96 KB RAM (rat quan trong vi
 // WiFi/Blynk can heap de gui TCP - het heap la treo luc gui).
-static int16_t captureBuffer[INMP441_RECORD_TARGET_SAMPLES];
-static int16_t *const recordBuffer = captureBuffer;
+static int16_t *captureBuffer = nullptr; // cấp phát trên heap trong inmp441_init()
+#define recordBuffer captureBuffer
 static uint32_t recordIndex = 0;
 static bool recording = false;
 static bool recordingReady = false;
@@ -69,7 +69,7 @@ static const float ENVELOPE_ALPHA = 0.02f; // he so lam muot (~5-10ms time const
 
 static bool autoCapturing = false;
 static bool autoReady = false;
-static int16_t *const autoBuffer = captureBuffer;
+#define autoBuffer captureBuffer
 static uint32_t autoIndex = 0;
 static uint32_t autoLen = 0;
 static uint32_t autoSilenceRunSamples = 0;
@@ -85,7 +85,16 @@ bool inmp441_init()
 
   Serial.println();
   Serial.println("[INMP441] Initializing...");
-
+  if (captureBuffer == nullptr)
+  {
+    captureBuffer = (int16_t *)heap_caps_malloc(
+        INMP441_RECORD_TARGET_SAMPLES * sizeof(int16_t), MALLOC_CAP_8BIT);
+    if (captureBuffer == nullptr)
+    {
+      Serial.println("[INMP441] Khong cap phat duoc captureBuffer!");
+      return false;
+    }
+  }
   i2s_config_t config = {
 
       .mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX),

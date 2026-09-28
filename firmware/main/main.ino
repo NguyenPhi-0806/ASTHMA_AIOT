@@ -1,10 +1,10 @@
 #include <Arduino.h>
 
-#include "blynk_manager.h"
-#include "inmp441_sensor.h"
-#include "max30102_sensor.h"
-#include "oled_display.h"
-#include "wifi_manager.h"
+#include "cloud/blynk_manager.h"
+#include "network/wifi_manager.h"
+#include "sensors/inmp441_sensor.h"
+#include "sensors/max30102_sensor.h"
+#include "sensors/oled_display.h"
 #include "wav_recorder.h"
 unsigned long lastDisplayUpdate = 0;
 
@@ -118,7 +118,7 @@ void setup()
 
   // IP cua MAY TINH dang chay pc_wav_receiver.py (khong phai IP cua ESP32).
   // Kiem tra bang: ip addr | grep "inet 192"  tren may Linux.
-  wavRecorderSetServer("192.168.1.21", 5005);
+  wavRecorderSetServer("192.168.36.206", 5005);
 
   Serial.printf("[SYSTEM] Heap con trong: %u byte\n", (unsigned)ESP.getFreeHeap());
   wavRecorderInit();

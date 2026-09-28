@@ -11,7 +11,7 @@ sdkconfig
 partitions.csv
 
 # Secrets (WiFi password, Blynk token)
-firmware/main/secrets.h
+firmware/main/config/secrets.h
 
 # IDE / local config
 .vscode/
@@ -25,3 +25,4 @@ data/processed/
 AI_Training/Dataset/
 tools/wav_receiver/dataset/
 *.wav
+firmware/.pio

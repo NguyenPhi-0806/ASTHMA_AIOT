@@ -1,6 +1,6 @@
 #include "wifi_manager.h"
 
-#include "secrets.h"
+#include "../config/secrets.h"
 #include <WiFi.h>
 
 // Thu lai moi 10 giay khi mat ket noi
@@ -14,7 +14,8 @@ static unsigned long lastReconnectMs = 0;
 // INIT
 // =========================
 
-bool wifi_init() {
+bool wifi_init()
+{
 
   Serial.println();
   Serial.println("[WIFI] Connecting to: " + String(WIFI_SSID));
@@ -28,7 +29,8 @@ bool wifi_init() {
   unsigned long start = millis();
 
   while (WiFi.status() != WL_CONNECTED &&
-         millis() - start < CONNECT_TIMEOUT_MS) {
+         millis() - start < CONNECT_TIMEOUT_MS)
+  {
 
     delay(250);
 
@@ -37,7 +39,8 @@ bool wifi_init() {
 
   Serial.println();
 
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED)
+  {
 
     Serial.printf("[WIFI] OK - IP: %s, RSSI: %d dBm\n",
                   WiFi.localIP().toString().c_str(), WiFi.RSSI());
@@ -54,16 +57,19 @@ bool wifi_init() {
 // UPDATE
 // =========================
 
-void wifi_update() {
+void wifi_update()
+{
 
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED)
+  {
 
     lastReconnectMs = millis();
 
     return;
   }
 
-  if (millis() - lastReconnectMs < RECONNECT_INTERVAL_MS) {
+  if (millis() - lastReconnectMs < RECONNECT_INTERVAL_MS)
+  {
 
     return;
   }
