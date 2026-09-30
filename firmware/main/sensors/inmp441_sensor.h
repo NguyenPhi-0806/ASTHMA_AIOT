@@ -80,4 +80,19 @@ bool inmp441_isAutoCaptureReady();                        // da cat xong 1 doan,
 const int16_t *inmp441_getAutoCaptureBuffer(int *outLen); // lay con tro + do dai THUC TE
 void inmp441_clearAutoCapture();                          // reset sau khi da gui xong
 
+// =========================
+// STREAM MODE - thu DAI (vd 5 phut), khong gioi han 3 giay
+// =========================
+//
+// Dung lai captureBuffer (3 giay) lam RING BUFFER. wav_recorder.cpp lien
+// tuc rut mau ra va day qua WiFi cho PC, nen do dai thu duoc chi phu thuoc
+// thoi gian, khong phu thuoc RAM cua ESP32.
+// Neu WiFi nghen > 3 giay thi ring bi tran -> dem vao inmp441_streamDropped().
+
+bool inmp441_streamStart();  // false neu dang ghi/auto-capture khac
+void inmp441_streamStop();
+bool inmp441_isStreaming();
+int inmp441_streamRead(int16_t *dest, int maxSamples); // tra ve so mau da rut
+uint32_t inmp441_streamDropped();                      // so mau bi mat do tran ring
+
 #endif

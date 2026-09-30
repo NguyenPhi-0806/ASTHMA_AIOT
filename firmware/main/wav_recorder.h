@@ -9,6 +9,10 @@
  *                                 doan am thanh manh (vd tieng ho),
  *                                 khong can bam record, do dai co gian
  *   auto_off                  -> tat che do tu dong
+ *   stream [giay]             -> thu DAI, stream lien tuc len PC thanh 1 file
+ *                                 (mac dinh 300 giay = 5 phut, toi da 1200)
+ *   stream_stop               -> dung stream som (PC luu file _partial)
+ *   ping                      -> thu ket noi toi PC
  *
  * KHONG tu cai I2S - dung lai du lieu tu inmp441_sensor.cpp de tranh
  * xung dot voi driver I2S da duoc inmp441_init() cai san.
@@ -28,9 +32,8 @@ void wavRecorderSetServer(const char *ip, uint16_t port);
 // Goi trong loop() voi 1 dong lenh (xem danh sach lenh o tren)
 void wavRecorderHandleCommand(const String &cmd);
 
-// Goi trong loop() MOI VONG LAP - kiem tra xem co doan nao (thu cong
-// hoac tu dong) da san sang chua, neu co thi tu dong gui qua TCP va
-// reset. Khong blocking.
+// Goi trong loop() MOI VONG LAP - kiem tra xem co doan nao (thu cong,
+// tu dong hoac stream) can xu ly/gui khong. Khong blocking lau.
 void wavRecorderUpdate();
 
 #endif // WAV_RECORDER_H

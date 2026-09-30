@@ -1,18 +1,16 @@
 /*
- * wav_recorder.cpp  (BAN DA SUA)
+ * wav_recorder.cpp  (BAN CO STREAM)
  *
- * Thay doi chinh so voi ban cu:
- *  1) KHONG con goi client.write(buf, 96000) mot phat roi bao "da gui".
- *     Gio gui theo tung chunk 1460 byte, KIEM TRA so byte thuc su gui duoc,
- *     co timeout tong. Neu tac giua chung -> bao loi that, khong bao gia.
- *  2) Bo client.flush() (tren core ESP32 no KHONG doi TX xong nhu Arduino AVR,
- *     de gay hieu nham). Thay bang doi ACK tu PC.
- *  3) Doi 1 dong ACK "OK\n" tu server sau khi gui xong -> chi khi nao PC da
- *     luu file that su thi moi in "Da gui" va tang chi so file.
- *  4) client.setNoDelay(true) + setTimeout ngan -> khong treo loop nhieu giay.
- *  5) Chi so file luu rieng cho tung nhan, khong reset ve 1 khi doi nhan
- *     (truoc day doi nhan xong se GHI DE len file cu).
- *  6) In ra heap con trong truoc khi gui de debug.
+ * Giu nguyen toan bo cach gui cua ban truoc (chunk 1460 byte, co timeout,
+ * doi ACK "OK\n" tu PC). Them che do STREAM de thu dai (vd 5 phut):
+ *
+ *   - Lenh "stream 300": mo 1 ket noi TCP, gui header
+ *     "label|index|nbytes\n" voi nbytes = so_giay * 16000 * 2
+ *     (receiver hien tai da chap nhan toi 40 MB nen KHONG can sua Python).
+ *   - Sau do vua thu vua gui: moi vong loop rut mau tu ring buffer cua
+ *     inmp441_sensor (inmp441_streamRead) roi ghi len TCP.
+ *   - Du so byte -> doi ACK. PC luu thanh 1 file WAV duy nhat.
+ *   - Neu mat ket noi/tac > 5 giay -> huy, PC luu file *_partial.
  */
 
 #include "wav_recorder.h"
@@ -35,6 +33,26 @@ static const unsigned long SEND_TIMEOUT_MS = 8000;
 static const unsigned long ACK_TIMEOUT_MS = 5000;
 // Kich thuoc 1 lan ghi - vua 1 segment TCP, tranh gom bo nho lon
 static const size_t CHUNK_BYTES = 1460;
+
+// ---- Stream ----
+static const uint32_t STREAM_DEFAULT_SEC = 300; // 5 phut
+static const uint32_t STREAM_MAX_SEC = 1200;    // 20 phut (= gioi han 40 MB cua receiver)
+static const unsigned long STREAM_STALL_MS = 5000;
+static const unsigned long STREAM_ACK_WAIT_MS = 10000;
+
+static WiFiClient s_streamClient;
+static bool s_streamActive = false;
+static uint32_t s_streamTotalBytes = 0;
+static uint32_t s_streamFetchedBytes = 0; // byte da rut khoi ring buffer
+static int16_t s_streamChunk[1024];       // 2 KB
+static size_t s_streamPendingLen = 0;
+static size_t s_streamPendingSent = 0;
+static unsigned long s_streamStartMs = 0;
+static unsigned long s_streamLastProgressMs = 0;
+static unsigned long s_streamLastReportMs = 0;
+static int s_streamSlot = 0;
+static int s_streamIndex = 0;
+static String s_streamLabel;
 
 static int labelSlot(const String &label)
 {
@@ -180,6 +198,219 @@ ack_done:
   return false;
 }
 
+// =========================
+// STREAM (thu dai)
+// =========================
+
+// Ket thuc stream. ok=true: da gui du -> doi ACK tu PC. ok=false: huy.
+static void streamFinish(bool ok, const char *reason)
+{
+  inmp441_streamStop();
+  uint32_t dropped = inmp441_streamDropped();
+  float secs = s_streamFetchedBytes / (16000.0f * 2.0f);
+
+  bool saved = false;
+  if (ok)
+  {
+    Serial.println("[wav_recorder] Stream: da gui du, cho PC luu file...");
+    String ack = "";
+    unsigned long t0 = millis();
+    bool done = false;
+    while (!done && millis() - t0 < STREAM_ACK_WAIT_MS)
+    {
+      while (s_streamClient.available())
+      {
+        char c = (char)s_streamClient.read();
+        if (c == '\n')
+        {
+          done = true;
+          break;
+        }
+        ack += c;
+        if (ack.length() > 40)
+        {
+          done = true;
+          break;
+        }
+      }
+      if (!done && !s_streamClient.connected() && !s_streamClient.available())
+        break;
+      if (!done)
+      {
+        delay(5);
+        yield();
+      }
+    }
+    ack.trim();
+    saved = ack.startsWith("OK");
+    if (!saved)
+    {
+      Serial.println("[wav_recorder] LOI: PC khong bao OK (ack='" + ack + "').");
+    }
+  }
+
+  s_streamClient.stop();
+  s_streamActive = false;
+  s_streamPendingLen = 0;
+  s_streamPendingSent = 0;
+
+  if (saved)
+  {
+    Serial.printf("[wav_recorder] Stream XONG: %s_%03d.wav (%.1f giay, rot %u mau)\n",
+                  s_streamLabel.c_str(), s_streamIndex, secs, (unsigned)dropped);
+    s_fileIndex[s_streamSlot]++;
+  }
+  else
+  {
+    Serial.printf("[wav_recorder] Stream DUNG: %s (da gui %.1f giay, rot %u mau). "
+                  "PC co the da luu file _partial.\n",
+                  reason, secs, (unsigned)dropped);
+  }
+  if (dropped > 0)
+  {
+    Serial.println("[wav_recorder] CANH BAO: co mau bi rot do WiFi cham -> file co the bi nhay tieng.");
+  }
+}
+
+static void streamBegin(uint32_t seconds)
+{
+  if (s_streamActive)
+  {
+    Serial.println("[wav_recorder] Dang stream roi. Dung 'stream_stop' de dung.");
+    return;
+  }
+  if (s_waitingManualSend || inmp441_isRecording())
+  {
+    Serial.println("[wav_recorder] Dang ghi/gui doan khac, thu lai sau.");
+    return;
+  }
+  if (WiFi.status() != WL_CONNECTED)
+  {
+    Serial.println("[wav_recorder] LOI: WiFi chua ket noi, khong stream duoc.");
+    return;
+  }
+
+  if (seconds < 1)
+    seconds = STREAM_DEFAULT_SEC;
+  if (seconds > STREAM_MAX_SEC)
+    seconds = STREAM_MAX_SEC;
+
+  s_streamClient.stop();
+  s_streamClient.setTimeout(3);
+
+  Serial.printf("[wav_recorder] Stream: ket noi %s:%u ...\n", s_serverIp, s_serverPort);
+  if (!s_streamClient.connect(s_serverIp, s_serverPort, 4000))
+  {
+    Serial.println("[wav_recorder] LOI: khong ket noi duoc server nhan WAV.");
+    Serial.println("[wav_recorder]   -> kiem tra IP may tinh, firewall, cung mang WiFi?");
+    return;
+  }
+  s_streamClient.setNoDelay(true);
+
+  s_streamSlot = labelSlot(s_currentLabel);
+  s_streamIndex = s_fileIndex[s_streamSlot];
+  s_streamLabel = s_currentLabel;
+  s_streamTotalBytes = seconds * 16000UL * 2UL;
+  s_streamFetchedBytes = 0;
+  s_streamPendingLen = 0;
+  s_streamPendingSent = 0;
+
+  char header[64];
+  int headerLen = snprintf(header, sizeof(header), "%s|%03d|%u\n",
+                           s_streamLabel.c_str(), s_streamIndex,
+                           (unsigned)s_streamTotalBytes);
+  if (s_streamClient.write((const uint8_t *)header, headerLen) != (size_t)headerLen)
+  {
+    Serial.println("[wav_recorder] LOI: gui header that bai.");
+    s_streamClient.stop();
+    return;
+  }
+
+  if (!inmp441_streamStart())
+  {
+    Serial.println("[wav_recorder] LOI: khong bat dau stream duoc (record/auto dang chay?).");
+    s_streamClient.stop();
+    return;
+  }
+
+  s_streamActive = true;
+  s_streamStartMs = millis();
+  s_streamLastProgressMs = s_streamStartMs;
+  s_streamLastReportMs = s_streamStartMs;
+
+  Serial.printf("[wav_recorder] Stream BAT DAU: nhan '%s', %u giay. "
+                "Giu board gan nguon va WiFi on dinh.\n",
+                s_streamLabel.c_str(), (unsigned)seconds);
+}
+
+// Goi moi vong loop khi dang stream: rut mau tu ring buffer, day len TCP.
+static void streamService()
+{
+  if (!s_streamClient.connected())
+  {
+    streamFinish(false, "PC dong ket noi");
+    return;
+  }
+
+  unsigned long t0 = millis();
+  while (millis() - t0 < 40) // khong chiem loop qua lau
+  {
+    // Het chunk cu -> lay chunk moi tu ring buffer
+    if (s_streamPendingSent >= s_streamPendingLen)
+    {
+      uint32_t remainingBytes = s_streamTotalBytes - s_streamFetchedBytes;
+      if (remainingBytes == 0)
+      {
+        // Da rut du toan bo -> ket thuc
+        streamFinish(true, "");
+        return;
+      }
+      int want = (int)(remainingBytes / 2);
+      if (want > 1024)
+        want = 1024;
+      int n = inmp441_streamRead(s_streamChunk, want);
+      if (n <= 0)
+        break; // chua co mau moi
+      s_streamPendingLen = (size_t)n * 2;
+      s_streamPendingSent = 0;
+      s_streamFetchedBytes += (uint32_t)n * 2;
+    }
+
+    size_t w = s_streamClient.write(
+        ((const uint8_t *)s_streamChunk) + s_streamPendingSent,
+        s_streamPendingLen - s_streamPendingSent);
+    if (w > 0)
+    {
+      s_streamPendingSent += w;
+      s_streamLastProgressMs = millis();
+    }
+    else
+    {
+      break; // buffer TCP day, thu lai vong sau
+    }
+  }
+
+  if (s_streamPendingSent >= s_streamPendingLen && s_streamFetchedBytes >= s_streamTotalBytes)
+  {
+    streamFinish(true, "");
+    return;
+  }
+
+  if (millis() - s_streamLastProgressMs > STREAM_STALL_MS)
+  {
+    streamFinish(false, "WiFi/PC khong nhan du lieu > 5 giay");
+    return;
+  }
+
+  if (millis() - s_streamLastReportMs >= 10000)
+  {
+    s_streamLastReportMs = millis();
+    Serial.printf("[wav_recorder] Stream: %.0f/%.0f giay (rot %u mau)\n",
+                  s_streamFetchedBytes / 32000.0f, s_streamTotalBytes / 32000.0f,
+                  (unsigned)inmp441_streamDropped());
+  }
+}
+
 void wavRecorderSetServer(const char *ip, uint16_t port)
 {
   s_serverIp = ip;
@@ -190,21 +421,54 @@ void wavRecorderInit()
 {
   Serial.println("[wav_recorder] San sang.");
   Serial.printf("[wav_recorder] Server nhan WAV: %s:%u\n", s_serverIp, s_serverPort);
-  Serial.println("[wav_recorder] Lenh: normal | cough | wheeze | record | auto_on | auto_off");
+  Serial.println("[wav_recorder] Lenh: normal | cough | wheeze | record | auto_on | auto_off | "
+                 "stream [giay] | stream_stop | ping");
 }
 
 void wavRecorderHandleCommand(const String &cmd)
 {
   if (cmd == "normal" || cmd == "cough" || cmd == "wheeze")
   {
+    if (s_streamActive)
+    {
+      Serial.println("[wav_recorder] Dang stream, khong doi nhan luc nay.");
+      return;
+    }
     s_currentLabel = cmd;
     Serial.println("[wav_recorder] Da doi nhan: " + s_currentLabel +
                    " (file tiep theo: " + String(s_fileIndex[labelSlot(cmd)]) + ")");
     return;
   }
 
+  if (cmd == "stream" || cmd.startsWith("stream "))
+  {
+    uint32_t sec = STREAM_DEFAULT_SEC;
+    if (cmd.length() > 7)
+    {
+      long v = cmd.substring(7).toInt();
+      if (v > 0)
+        sec = (uint32_t)v;
+    }
+    streamBegin(sec);
+    return;
+  }
+
+  if (cmd == "stream_stop")
+  {
+    if (s_streamActive)
+      streamFinish(false, "nguoi dung dung");
+    else
+      Serial.println("[wav_recorder] Khong co stream nao dang chay.");
+    return;
+  }
+
   if (cmd == "record")
   {
+    if (s_streamActive)
+    {
+      Serial.println("[wav_recorder] Dang stream, cho xong hoac 'stream_stop'.");
+      return;
+    }
     if (inmp441_isRecording() || s_waitingManualSend)
     {
       Serial.println("[wav_recorder] Dang ghi/gui doan truoc, cho xong da.");
@@ -224,6 +488,11 @@ void wavRecorderHandleCommand(const String &cmd)
 
   if (cmd == "auto_on")
   {
+    if (s_streamActive)
+    {
+      Serial.println("[wav_recorder] Dang stream, khong bat auto luc nay.");
+      return;
+    }
     inmp441_setAutoCaptureEnabled(true);
     Serial.println("[wav_recorder] Auto-capture: BAT. Cu de tay tren cam bien va "
                    "tao am thanh (ho/tho khac) - he thong tu cat doan va gui.");
@@ -258,11 +527,18 @@ void wavRecorderHandleCommand(const String &cmd)
     return;
 
   Serial.println("[wav_recorder] Lenh khong hop le: normal | cough | wheeze | "
-                 "record | auto_on | auto_off | ping");
+                 "record | auto_on | auto_off | stream [giay] | stream_stop | ping");
 }
 
 void wavRecorderUpdate()
 {
+  // ---- Stream dai: uu tien, xu ly xong thi thoat ----
+  if (s_streamActive)
+  {
+    streamService();
+    return;
+  }
+
   int slot = labelSlot(s_currentLabel);
 
   // ---- Doan ghi thu cong (lenh "record") ----

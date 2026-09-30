@@ -122,7 +122,9 @@ void setup()
 
   Serial.printf("[SYSTEM] Heap con trong: %u byte\n", (unsigned)ESP.getFreeHeap());
   wavRecorderInit();
-  //
+
+  wavRecorderHandleCommand("normal");     // nhãn: normal / cough / wheeze
+  wavRecorderHandleCommand("stream 300"); // thu 5 phút ngay khi khởi động
 }
 
 void loop()
@@ -142,7 +144,7 @@ void loop()
   // LUU Y: truoc day chi kiem tra isRecording() -> khi bat auto_on ma khong
   // dat tay len MAX30102, dong nay se TAT mic ngay o vong loop ke tiep,
   // auto-capture khong bao gio kich hoat duoc. Gio bo qua ca khi auto dang bat.
-  if (!inmp441_isRecording() && !inmp441_isAutoCaptureEnabled())
+  if (!inmp441_isRecording() && !inmp441_isAutoCaptureEnabled() && !inmp441_isStreaming())
   {
     inmp441_setActive(fingerNow);
   }

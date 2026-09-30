@@ -23,6 +23,7 @@ Cach dung:
 """
 
 import os
+import re
 import socket
 import threading
 import wave
@@ -36,7 +37,7 @@ CHANNELS = 1
 SAMPWIDTH = 2  # 16-bit
 
 SOCKET_TIMEOUT = 10.0  # giay
-VALID_LABELS = {"normal", "cough", "wheeze"}
+LABEL_RE = re.compile(r"^[a-z0-9_]{1,32}$")  # nhan tu do, vd: room_breath_1
 
 
 def unique_path(folder: str, label: str, index: int, suffix: str = "") -> str:
@@ -109,14 +110,14 @@ def handle_conn(conn: socket.socket, addr) -> None:
             return
 
         label, index_str, nbytes_str = parts
-        if label not in VALID_LABELS:
+        if not LABEL_RE.match(label):
             conn.sendall(b"ERR bad label\n")
             print(f"[{addr[0]}] [LOI] Nhan khong hop le: {label}")
             return
 
         index = int(index_str)
         nbytes = int(nbytes_str)
-        if nbytes <= 0 or nbytes > 20_000_000:
+        if nbytes <= 0 or nbytes > 40_000_000:  # 40 MB ~ 20 phut @16kHz/16bit
             conn.sendall(b"ERR bad size\n")
             print(f"[{addr[0]}] [LOI] Kich thuoc bat thuong: {nbytes}")
             return

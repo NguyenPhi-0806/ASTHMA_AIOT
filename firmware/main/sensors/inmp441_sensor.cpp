@@ -77,6 +77,16 @@ static const uint32_t AUTO_SILENCE_HOLD_SAMPLES =
     (uint32_t)((uint64_t)INMP441_SAMPLE_RATE * INMP441_AUTO_SILENCE_HOLD_MS / 1000);
 
 // =========================
+// STREAM MODE (thu dai)
+// =========================
+
+#define STREAM_CAP INMP441_RECORD_TARGET_SAMPLES // dung chung captureBuffer
+static bool streaming = false;
+static volatile uint32_t streamHead = 0;
+static volatile uint32_t streamTail = 0;
+static uint32_t streamDropped = 0;
+
+// =========================
 // INIT
 // =========================
 
@@ -234,6 +244,21 @@ void inmp441_update()
         }
       }
 
+      // ---- Stream mode: day mau vao ring de wav_recorder rut ra gui ----
+      if (streaming)
+      {
+        uint32_t next = (streamHead + 1) % STREAM_CAP;
+        if (next == streamTail)
+        {
+          streamDropped++; // ring day -> mat mau
+        }
+        else
+        {
+          captureBuffer[streamHead] = sample;
+          streamHead = next;
+        }
+      }
+
       // ---- Auto-capture: cap nhat envelope tung mau ----
       float absSample = (sample < 0) ? (float)(-sample) : (float)sample;
       envelope = envelope * (1.0f - ENVELOPE_ALPHA) + absSample * ENVELOPE_ALPHA;
@@ -243,7 +268,7 @@ void inmp441_update()
         if (!autoCapturing)
         {
           // Doan truoc chua gui xong -> KHONG duoc ghi de len buffer dang gui
-          if (envelope > autoOnThreshold && !autoReady && !recording && !recordingReady)
+          if (envelope > autoOnThreshold && !autoReady && !recording && !recordingReady && !streaming)
           {
             // Vua vuot nguong -> bat dau 1 doan moi, lay pre-roll tu
             // ring buffer (du lieu ngay TRUOC luc kich hoat)
@@ -442,6 +467,8 @@ bool inmp441_startRecording()
     return false; // dang ghi do dang khac, bo qua
   if (autoCapturing || autoReady)
     return false; // auto-capture dang dung chung buffer
+  if (streaming)
+    return false; // stream dang dung chung buffer
   recordIndex = 0;
   recordingReady = false;
   recording = true;
@@ -516,3 +543,46 @@ void inmp441_clearAutoCapture()
   autoIndex = 0;
   autoLen = 0;
 }
+
+// =========================
+// STREAM MODE
+// =========================
+
+bool inmp441_streamStart()
+{
+  if (streaming || recording || recordingReady || autoCapturing || autoReady)
+    return false;
+
+  autoEnabled = false; // stream va auto-capture dung chung buffer
+  streamHead = 0;
+  streamTail = 0;
+  streamDropped = 0;
+  streaming = true;
+
+  if (!audioActive)
+  {
+    inmp441_setActive(true); // ep bat mic du khong co finger
+  }
+  else
+  {
+    i2s_zero_dma_buffer(I2S_PORT);
+  }
+  return true;
+}
+
+void inmp441_streamStop() { streaming = false; }
+
+bool inmp441_isStreaming() { return streaming; }
+
+int inmp441_streamRead(int16_t *dest, int maxSamples)
+{
+  int n = 0;
+  while (n < maxSamples && streamTail != streamHead)
+  {
+    dest[n++] = captureBuffer[streamTail];
+    streamTail = (streamTail + 1) % STREAM_CAP;
+  }
+  return n;
+}
+
+uint32_t inmp441_streamDropped() { return streamDropped; }
