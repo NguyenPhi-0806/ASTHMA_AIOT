@@ -43,6 +43,10 @@ def _view_session(events):
     conf = e.get("conf", 0)
     if label in ("UNCERTAIN", "BAD_AUDIO"):
         sub = "Kiem tra mic / do lai"
+    elif e.get("event") == 2:
+        sub = "Ho"
+    elif e.get("event") in (3, 4):
+        sub = "Kho khe"
     elif conf < 30:
         sub = "Do tin cay thap"
     else:
