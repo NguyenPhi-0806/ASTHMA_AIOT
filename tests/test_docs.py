@@ -20,5 +20,5 @@ def test_aes_doc_contract():
 
 def test_product_numbers():
     s = open(_p("Docs_NCKH/NCKH_PRODUCT_DEFINITION.md")).read()
-    for token in ["89.4", "0.71", "60.3", "ASTHMA_LIKE"]:
+    for token in ["91.0", "0.829", "0.581", "ASTHMA_LIKE", "NON_ASTHMA", "89.4"]:
         assert token in s, token
