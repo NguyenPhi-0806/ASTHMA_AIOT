@@ -1,0 +1,68 @@
+// CompleteRecord JSON (header-only, host-test). Khong dung Arduino String.
+// Hop dong 512 B; buffer nho -> tra 0 + out[0]='\0' (khong bao gio JSON cat cut).
+#ifndef GW_RECORD_H
+#define GW_RECORD_H
+
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include "secure_link.h"
+#include "gw_env.h"
+
+static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
+                               const EnvSnapshot_t *env, int rssi_dbm,
+                               uint32_t gw_ts_ms,
+                               char *out, size_t outlen) {
+    if (!node || !env || !out || outlen < 64) {
+        if (out && outlen) out[0] = '\0';
+        return 0;
+    }
+    int n = snprintf(out, outlen,
+                     "{\"seq\":%lu,\"node\":{\"event\":%u,\"conf\":%u",
+                     (unsigned long)seq, (unsigned)node->event, (unsigned)node->conf);
+    if (n < 0 || (size_t)n >= outlen) { out[0] = '\0'; return 0; }
+    if (node->vitals_valid) {
+        int m = snprintf(out + n, outlen - n, ",\"hr\":%u", (unsigned)node->hr);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+        if (node->spo2 != 0xFFFF) {
+            m = snprintf(out + n, outlen - n, ",\"spo2\":%u", (unsigned)node->spo2);
+            if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+            n += m;
+        }
+    }
+    int m = snprintf(out + n, outlen - n, "},\"valid_mask\":%u,\"rssi_dbm\":%d,\"gw_ts_ms\":%lu",
+                     (unsigned)env->valid_mask, rssi_dbm, (unsigned long)gw_ts_ms);
+    if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+    n += m;
+
+    if (env->valid_mask & SENSOR_DHT_BIT0) {
+        m = snprintf(out + n, outlen - n, ",\"temp_c\":%.1f,\"hum_rh\":%.1f",
+                     (double)env->temp_c, (double)env->hum_rh);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    if (env->valid_mask & SENSOR_BMP_BIT1) {
+        m = snprintf(out + n, outlen - n, ",\"press_hpa\":%.1f", (double)env->press_hpa);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    if (env->valid_mask & SENSOR_SGP_BIT2) {
+        m = snprintf(out + n, outlen - n, ",\"tvoc_ppb\":%u,\"eco2_ppm\":%u",
+                     (unsigned)env->tvoc_ppb, (unsigned)env->eco2_ppm);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    if (env->valid_mask & SENSOR_GPS_BIT3) {
+        m = snprintf(out + n, outlen - n, ",\"lat\":%.5f,\"lon\":%.5f,\"utc\":\"%s\"",
+                     env->lat, env->lon, env->utc);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    m = snprintf(out + n, outlen - n, "}");
+    if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+    n += m;
+    return n;
+}
+
+#endif

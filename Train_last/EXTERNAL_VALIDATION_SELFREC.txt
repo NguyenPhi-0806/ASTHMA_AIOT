@@ -1,0 +1,8 @@
+NGOAI KIEM TREN FILE TU THU (INMP441, phong that, khong qua train)
+File: normal_001.wav — 300s mono 16kHz (dataset/normal/), cat 60 cua so 5s.
+Model: v2.0 float32 + temperature T=0.783 (giong firmware).
+Ket qua: Normal 50/60 (83.3%), Cough 1, Wheeze 9 (bao gia).
+Nhan xet: domain-gap ~7 diem so voi Normal Recall tren test ICBHI (90.6%) —
+hop ly vi mic/phong/benh nhan khac hoan toan train domain. 9 ca Wheeze gia la
+nguon hard-negative cho vong train tiep theo (group rec_SELF_*).
+Ngay do: theo phien Colab ngoai kiem (kernel doc lap, khong train lai).

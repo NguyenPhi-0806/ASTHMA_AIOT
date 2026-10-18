@@ -1,0 +1,138 @@
+import json
+
+from dashboard.store import parse_record, Store
+
+
+def test_parse_full_record():
+    raw = b'{"seq":1001,"node":{"event":4,"conf":87,"hr":72},"valid_mask":7,"rssi_dbm":-61,"gw_ts_ms":5,"temp_c":26.5,"hum_rh":55.0,"press_hpa":1012.1}'
+    r = parse_record(raw)
+    assert r["label"] == "ASTHMA_LIKE" and r["seq"] == 1001 and r["temp_c"] == 26.5
+
+
+def test_parse_garbage_drops():
+    s = Store()
+    assert s.add(parse_record(b"{truncated")) is False
+    assert s.drops == 1 and list(s.events) == []
+
+
+def test_alert_rules_and_caps():
+    s = Store()
+    for i in range(600):
+        s.add(parse_record(b'{"seq":%d,"node":{"event":4,"conf":60},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":%d}' % (i, i * 1000)))
+    assert len(s.events) == 500 and len(s.alerts) == 20  # cooldown 30s: bao o giay 0,30,...,570
+    assert s.events[0]["seq"] == 599  # newest first
+
+
+def test_mask_zero_no_env_defaults():
+    s = Store()
+    s.add(parse_record(b'{"seq":1,"node":{"event":0,"conf":90},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}'))
+    assert "temp_c" not in s.events[0] and s.events[0]["label"] == "NON_ASTHMA"
+
+
+def test_rejects_not_crash():
+    s = Store()
+    for bad in [None, 123, {"seq": 1}, b'{"seq":1}',  # thieu node
+                b'{"seq":1,"node":{"event":9,"conf":50}}',  # event ngoai 0..6
+                b'{"seq":1,"node":{"event":2,"conf":999}}',  # conf vuot 100
+                b'{"seq":"abc","node":{"event":0,"conf":1}}',  # seq khong so
+                b'{"seq":1,"node":{"event":0,"conf":1},"valid_mask":"x"}',
+                b'{"seq":1,"node":{"event":0,"conf":1},"rssi_dbm":"far"}',
+                b'{"seq":1,"node":{"event":0,"conf":1},"temp_c":"nong"}',
+                b'x' * 5000,  # qua 4KB
+                ]:
+        assert parse_record(bad) is None
+        assert s.add(parse_record(bad)) is False
+    assert s.drops == 11 and len(s.events) == 0
+
+
+def test_alert_levels_cover_all_events():
+    s = Store()
+    for ev in (0, 1, 2, 5, 6):
+        s.add(parse_record(('{"seq":%d,"node":{"event":%d,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}' % (ev, ev)).encode()))
+    assert len(s.alerts) == 0  # chi 3/4 bao dong
+    s.add(parse_record(b'{"seq":10,"node":{"event":3,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}'))
+    assert len(s.alerts) == 1 and s.alerts[0]["level"] == "watch"
+    assert s.events[0]["label"] == "ASTHMA_LIKE"
+    assert parse_record(b'{"seq":11,"node":{"event":5,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}')["label"] == "UNCERTAIN"
+    assert parse_record(b'{"seq":12,"node":{"event":2,"conf":55},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":2}')["label"] == "COUGH"
+
+
+def test_concurrent_add_snapshot_no_race():
+    import threading
+    from dashboard.store import Store, parse_record
+    s = Store()
+    rec = parse_record(b'{"seq":1,"node":{"event":4,"conf":60},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}')
+    errs = []
+
+    def writer():
+        try:
+            for _ in range(300):
+                s.add(dict(rec))
+        except Exception as e:  # noqa
+            errs.append(e)
+
+    def reader():
+        try:
+            for _ in range(300):
+                s.snapshot()
+        except Exception as e:  # noqa
+            errs.append(e)
+
+    ts = [threading.Thread(target=writer) for _ in range(4)]
+    ts += [threading.Thread(target=reader) for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errs
+    assert len(s.events) == 1  # dedup (node,seq): 1200 ban giong nhau chi giu 1
+
+
+def _rec(seq, event, conf, ts, nid="a4cf12345678"):
+    return ('{"seq":%d,"node":{"event":%d,"conf":%d,"node_id":"%s"},'
+            '"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":%d}' % (seq, event, conf, nid, ts)).encode()
+
+
+def test_alert_conf_threshold_and_cooldown():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    assert s.add(parse_record(_rec(1, 4, 20, 0))) is True
+    assert len(s.alerts) == 0  # conf 20 < nguong 30 -> khong bao
+    assert s.add(parse_record(_rec(2, 4, 80, 0))) is True
+    assert len(s.alerts) == 1
+    assert s.add(parse_record(_rec(3, 4, 80, 10000))) is True
+    assert len(s.alerts) == 1  # trong cooldown 30s -> khong bao lap
+    assert s.add(parse_record(_rec(4, 4, 80, 31000))) is True
+    assert len(s.alerts) == 2  # het cooldown -> bao lai
+
+
+def test_dedup_same_node_seq():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    assert s.add(parse_record(_rec(7, 4, 80, 0))) is True
+    assert s.add(parse_record(_rec(7, 4, 80, 0))) is False  # trung (node,seq)
+    assert len(s.events) == 1
+    assert s.add(parse_record(_rec(7, 4, 80, 0, nid="001122334455"))) is True  # node khac
+    assert len(s.events) == 2
+
+
+def test_uncertain_bad_audio_own_labels_no_alert():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    s.add(parse_record(_rec(1, 5, 50, 1)))
+    s.add(parse_record(_rec(2, 6, 50, 2)))
+    assert [e["label"] for e in s.events] == ["BAD_AUDIO", "UNCERTAIN"]
+    assert len(s.alerts) == 0
+
+
+def test_persist_roundtrip(tmp_path):
+    from dashboard.store import Store, parse_record
+    p = str(tmp_path / "store.json")
+    s = Store(path=p)
+    s.add(parse_record(_rec(1, 0, 90, 1)))
+    s.add(parse_record(_rec(2, 4, 80, 2)))
+    s.save()
+    s2 = Store(path=p)
+    assert [e["seq"] for e in s2.events] == [2, 1]
+    assert len(s2.alerts) == 1
+    # cooldown con hieu luc qua restart: event trung node cach 10s khong bao lap
+    assert s2.add(parse_record(_rec(3, 4, 80, 12000))) is True
+    assert len(s2.alerts) == 1

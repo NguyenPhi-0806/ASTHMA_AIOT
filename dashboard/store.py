@@ -1,0 +1,220 @@
+"""Dashboard store: parse CompleteRecord JSON, history, alerts. No Qt import.
+Thread-safe: paho callback thread writes, Qt timer thread reads (Lock)."""
+import collections
+import json
+import threading
+
+EVENT_LABELS = {0: "NON_ASTHMA", 1: "NON_ASTHMA", 2: "COUGH",
+                3: "ASTHMA_LIKE", 4: "ASTHMA_LIKE",
+                5: "UNCERTAIN", 6: "BAD_AUDIO"}  # 5/6: nhan rieng mau xam, khong bao, khong hieu la am tinh
+ALERT_EVENTS = {3: "watch", 4: "high"}
+
+ALERT_MIN_CONF = 30  # conf duoi nguong: ghi event, khong bao (chong spam SUSPECTED yeu)
+ALERT_COOLDOWN_MS = 30000  # theo gw_ts_ms moi node; ts chay nguoc (reboot GW) -> reset
+MAX_EVENTS = 500
+MAX_ALERTS = 100
+MAX_RAW_BYTES = 4096  # CompleteRecord ~300B; hon la rac/tan cong
+MAX_SEEN_KEYS = 1000  # dedup (node_id,seq) gan nhat
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def parse_record(raw):
+    """Parse one CompleteRecord. Returns dict or None (garbage never raises)."""
+    try:
+        if isinstance(raw, (bytes, bytearray)):
+            raw = bytes(raw)
+            if len(raw) > MAX_RAW_BYTES:
+                return None
+            raw = raw.decode("utf-8")
+        elif not isinstance(raw, str):
+            return None
+        if len(raw) > MAX_RAW_BYTES:
+            return None
+        d = json.loads(raw)
+    except (ValueError, UnicodeDecodeError, TypeError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    node = d.get("node")
+    if not isinstance(node, dict):
+        return None
+    try:
+        seq = node.get("seq", d.get("seq"))
+        event = node["event"]
+        conf = node.get("conf", 0)
+        if not _is_int(seq) or not _is_int(event) or not _is_int(conf):
+            return None
+        if event not in EVENT_LABELS or not 0 <= conf <= 100:
+            return None
+        mask = d.get("valid_mask", 0)
+        if not _is_int(mask) or not 0 <= mask <= 0xFFFF:
+            return None
+        rssi = d.get("rssi_dbm")
+        if rssi is not None and not _is_num(rssi):
+            return None
+        ts = d.get("gw_ts_ms")
+        if ts is not None and not _is_num(ts):
+            return None
+        r = {"seq": seq, "event": event, "conf": conf,
+             "label": EVENT_LABELS[event],
+             "valid_mask": mask, "rssi_dbm": rssi, "gw_ts_ms": ts}
+        nid = node.get("node_id")
+        if nid is not None:
+            if (not isinstance(nid, str) or len(nid) != 12 or
+                    any(c not in "0123456789abcdefABCDEF" for c in nid)):
+                return None
+            r["node_id"] = nid.lower()
+        for k in ("gw_epoch", "time_ok"):
+            v = d.get(k)
+            if v is not None:
+                if not _is_int(v):
+                    return None
+                r[k] = v
+        # Gateway chi gui hr/spo2 khi do duoc (key presence = valid).
+        hr = node.get("hr", 0)
+        if _is_int(hr) and 0 < hr <= 300:
+            r["hr"] = hr
+        spo2 = node.get("spo2", 0xFFFF)
+        if _is_int(spo2) and spo2 != 0xFFFF:
+            if not 0 < spo2 <= 10000:
+                return None
+            r["spo2"] = spo2
+        for k in ("temp_c", "hum_rh", "press_hpa", "tvoc_ppb",
+                  "eco2_ppm", "lat", "lon"):
+            src = node.get(k, d.get(k, None))
+            if src is None:
+                continue
+            if not _is_num(src):
+                return None
+            r[k] = src
+        if "utc" in node or "utc" in d:
+            u = node.get("utc", d.get("utc"))
+            if not isinstance(u, str) or len(u) > 32:
+                return None
+            r["utc"] = u
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return r
+
+
+class Store:
+    def __init__(self, path=None):
+        self._lock = threading.Lock()
+        self.events = collections.deque(maxlen=MAX_EVENTS)
+        self.alerts = collections.deque(maxlen=MAX_ALERTS)
+        self.status = {}
+        self.drops = 0
+        self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
+        self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
+        self._path = path
+        if path:
+            self.load()
+
+    def _drop(self):
+        with self._lock:
+            self.drops += 1
+        return False
+
+    def count_drop(self):
+        """Ghi nhan 1 tin bi bo ngoai parse (topic la, queue tran). Khong bao gio raise."""
+        with self._lock:
+            self.drops += 1
+
+    def add(self, record):
+        if not isinstance(record, dict):
+            return self._drop()
+        for k in ("seq", "event", "conf", "label"):
+            if k not in record:
+                return self._drop()
+        key = (record.get("node_id"), record.get("seq"))
+        with self._lock:
+            if key in self._seen:
+                self.drops += 1
+                return False
+            self.events.appendleft(record)
+            if len(self._seen) >= MAX_SEEN_KEYS:
+                self._seen.clear()
+                self._last_alert_ts.clear()
+            self._seen.add(key)
+            level = ALERT_EVENTS.get(record.get("event"))
+            if level and record.get("conf", 0) >= ALERT_MIN_CONF:
+                ts = record.get("gw_ts_ms")
+                last = self._last_alert_ts.get(key[0])
+                if (isinstance(ts, (int, float)) and isinstance(last, (int, float))
+                        and 0 <= ts - last < ALERT_COOLDOWN_MS):
+                    pass  # trong cooldown 30s -> ghi event, khong bao lap
+                else:
+                    self._last_alert_ts[key[0]] = ts
+                    self.alerts.appendleft({
+                        "level": level,
+                        "seq": record.get("seq"),
+                        "conf": record.get("conf", 0),
+                        "label": record.get("label"),
+                        "ts": record.get("gw_ts_ms"),
+                    })
+        return True
+
+    def snapshot(self):
+        """Copy duoi lock cho Qt timer (khong iterate deque dang bi ghi)."""
+        with self._lock:
+            st = dict(self.status)
+            st["drops"] = self.drops  # drop cuc bo luon hien thi, khong phu thuoc broker
+            return ([dict(e) for e in self.events],
+                    [dict(a) for a in self.alerts],
+                    st)
+
+    def save(self):
+        """Ghi lich su ra disk (ghi atomic qua file tam). Khong bao gio raise."""
+        if not self._path:
+            return False
+        try:
+            import os
+            tmp = self._path + ".tmp"
+            with self._lock:
+                data = {"events": [dict(e) for e in self.events],
+                        "alerts": [dict(a) for a in self.alerts],
+                        "last_alert_ts": dict(self._last_alert_ts)}
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._path)
+            return True
+        except (OSError, ValueError, TypeError):
+            return False
+
+    def load(self):
+        """Nap lich su tu disk (chi o khoi dong). Khong bao gio raise."""
+        if not self._path:
+            return False
+        try:
+            with open(self._path, encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                return False
+            with self._lock:
+                for e in data.get("events", [])[:MAX_EVENTS]:
+                    if isinstance(e, dict) and "seq" in e:
+                        self.events.append(e)
+                        self._seen.add((e.get("node_id"), e.get("seq")))
+                for a in data.get("alerts", [])[:MAX_ALERTS]:
+                    if isinstance(a, dict):
+                        self.alerts.append(a)
+                lat = data.get("last_alert_ts", {})
+                if isinstance(lat, dict):
+                    for k, v in lat.items():
+                        if isinstance(v, (int, float)):
+                            self._last_alert_ts[k] = v
+            return True
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False
+
+    def set_status(self, status):
+        if isinstance(status, dict):
+            with self._lock:
+                self.status = status

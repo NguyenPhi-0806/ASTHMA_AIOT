@@ -1,0 +1,26 @@
+NGHI VAN DOMAIN SHORTCUT LOP COUGH (can cu audit ngoai yeu cau kiem chung)
+Thi nghiem (may local, model v2.0 float32 + T=0.783, khong train lai):
+- 150 file cough.wav Coswara ngaunhien (sarabhian subset), moi file 1 cua so dau 5s.
+- Cua so TO (rms>0.10, n=65): Cough 100%.
+- Cua so YEN (rms<0.03, duoi ho/ho hap, n=7): Cough 100%.
+Nhan xet: mo hinh bao Cough cho MOI THU tu file Coswara, ke ca doan yen tinh.
+Mau yen n=7 qua nho de ket luan chac, nhung huong rat ro: Cough 99-100% tren
+test co the mot phan la 'nhan ra mic dien thoai' (Coswara) thay vi tieng ho
+(ICBHI = ong nghe). Can 1 thi nghiem quyet dinh: thu 30s phong/ho hap bang
+DIEN THOAI (khong ho), chay model — neu bao Cough thi shortcut duoc chung minh.
+Den khi co ket qua do, moi con so Cough ~100% phai di kem chu thich domain-confound.
+Bao cao chinh phai dua Wheeze-F1 (0.58) len truoc Accuracy (91%).
+
+--- CAP NHAT (thi nghiem quyet dinh, dien thoai that) ---
+3 file phong thu bang DIEN THOAI (moi file 30s, 6 cua so, rms 0.014-0.093,
+khong ho): 18/18 cua so -> Normal, Cough toi da 6.0% (1 cua so), con lai ~0%.
+Ket luan: kenh mic dien thoai KHONG kich hoat Cough. 100%-Cough tren file
+Coswara la do nang luong burst ho that, khong phai dau van mic. Nghi van
+shortcut duoc BAC BO o muc cua so yen tinh; ton tai du (train thieu phone-
+non-cough negatives) van giu 1 cau chu thich trong bao cao.
+
+--- XAC NHAN KHOANG CACH (file 20.15, ho di sat dien thoai) ---
+win0 (rms 0.065, centroid 1736Hz): Cough 87.0%. Cac win xa/yen: Normal.
+Ket luan cuoi: model nhan ra ho khi du nang luong cao tan (gan mic), bo sot
+khi ho xa/duc — van de KHOANG CACH + dieu kien thu, khong phai kenh mic.
+Dieu kien trien khai (near-field, nhu repo mau) la bat buoc, khong phai tuy chon.

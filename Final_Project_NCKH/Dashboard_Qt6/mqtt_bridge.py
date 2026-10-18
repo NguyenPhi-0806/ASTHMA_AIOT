@@ -1,0 +1,75 @@
+"""MQTT bridge: paho client, handler injectable for brokerless tests."""
+from .store import parse_record
+
+TOPIC_EVENTS = "asthma/events"
+TOPIC_STATUS = "asthma/status"
+
+
+class Bridge:
+    def __init__(self, store, host, port):
+        self.store = store
+        self.host = host
+        self.port = port
+        self.state = "offline"
+        self._client = None
+
+    def feed(self, topic, payload):
+        """Route one message (used by paho callback AND tests). Never raises."""
+        try:
+            return self._feed_inner(topic, payload)
+        except Exception:
+            return False
+
+    def _feed_inner(self, topic, payload):
+        if topic == TOPIC_EVENTS:
+            return self.store.add(parse_record(payload)) if self.store else False
+        if topic == TOPIC_STATUS:
+            import json
+            if isinstance(payload, (bytes, bytearray)):
+                payload = bytes(payload)
+                if len(payload) > 2048:
+                    return False
+                payload = payload.decode("utf-8")
+            elif not isinstance(payload, str):
+                return False
+            d = json.loads(payload)
+            if isinstance(d, dict) and self.store is not None:
+                allow = ("uptime_ms", "events", "dups", "drops", "pub_ok",
+                         "pub_pending", "wifi", "mqtt")
+                self.store.set_status({k: d[k] for k in allow if k in d})
+                return True
+            return False
+        return False  # unknown topic: ignore, no drop counted
+
+    def start(self):
+        import paho.mqtt.client as mqtt
+
+        def on_connect(client, userdata, flags, rc, properties=None):
+            if rc == 0:
+                self.state = "online"
+                client.subscribe([(TOPIC_EVENTS, 0), (TOPIC_STATUS, 0)])
+            else:
+                self.state = "offline"
+
+        def on_disconnect(client, userdata, flags, rc, properties=None):
+            self.state = "offline"
+
+        def on_message(client, userdata, msg):
+            self.feed(msg.topic, msg.payload)
+
+        self._client = mqtt.Client()
+        self._client.on_connect = on_connect
+        self._client.on_disconnect = on_disconnect
+        self._client.on_message = on_message
+        self._client.connect_async(self.host, self.port)
+        self._client.loop_start()
+
+    def stop(self):
+        if self._client is not None:
+            try:
+                self._client.loop_stop()
+                self._client.disconnect()
+            except Exception:
+                pass
+            self._client = None
+        self.state = "offline"

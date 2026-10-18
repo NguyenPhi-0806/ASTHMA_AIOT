@@ -1,0 +1,11 @@
+ASTHMA AI TINYML — TEST REPORT (freeze v2.0, 100% du lieu that)
+DSP: 16000Hz / 5.0s / bandpass 100-2000Hz order5 SOS / pre 0.97 / mel 64x129 Slaney top_db 80 / norm [-80,0]
+Model: DS-CNN 4-block GAP + SpecAugment + SparseFocalLoss(g2, weight uniform) + oversample Wheeze x8 + mask>=80%/opp=0, checkpoint val_macroF1
+Data: Normal 2720 ICBHI that / Cough 2312 Coswara that / Wheeze 1012 ICBHI that (mask loai 6410 cua so lan nhan). Dedup SHA-256 + group-split patient.
+Test(1698.0 mau): acc=0.9099 bal=0.8306 brier=0.1638
+PR-AUC: {'Normal': 0.937869998412227, 'Cough': 1.0, 'Wheeze': 0.4154107996892109}
+Confusion: [[259, 2, 25], [0, 222, 0], [24, 0, 34]]
+Threshold(VAL): t_alert=0.05 t_confirm=0.45 | Temperature=0.783 (VAL-only)
+Deploy: FLOAT32 102,104 bytes (PTQ INT8 sut 11-17% tren 4 checkpoint x 2 quantizer -> khong dat; float Delta 0%, vua flash/PSRAM ESP32-S3).
+Rule: argmax mac dinh; p>=t_confirm+debounce->WHEEZE; debounce 2/3 p>=t_alert+vote3+cooldown30s->SUSPECTED; max<0.4->UNCERTAIN; quality fail->BAD_AUDIO.
+ vignette: audit 49 ca Normal<->Wheeze tap trung BN151/110 (nhan ICBHI nhieu, model nghe dung) — ghi nhan han che.

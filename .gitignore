@@ -1,0 +1,41 @@
+# ============================================================
+# Repo goc workspace AI_Train.
+# KHONG chua ASTHMA_AIOT/ (thu muc do co git repo rieng).
+# ============================================================
+
+# --- ASTHMA_AIOT: co repo rieng, khong long vao repo nay ---
+ASTHMA_AIOT/
+
+# --- Moi truong / du lieu nang, khong phai ma nguon ---
+# --- report_build: chi giu script sinh bao cao, bo venv/node_modules/anh build ---
+report_build/*
+!report_build/*.js
+!report_build/*.json
+!report_build/*.py
+!report_build/*.xml
+.colab_local/
+bin/
+.codegraph/
+.superpowers/
+
+# --- Cache Python ---
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- Build output ---
+.pio/
+**/.pio/
+build/
+**/build/
+
+# --- Secrets (khong bao gio commit) ---
+secrets.h
+**/secrets.h
+*.key
+.env
+
+# --- OS / IDE ---
+.DS_Store
+.vscode/

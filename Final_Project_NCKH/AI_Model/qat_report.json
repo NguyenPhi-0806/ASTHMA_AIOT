@@ -1,0 +1,12 @@
+{
+  "test_accuracy": 0.8939929328621908,
+  "wheeze_recall": 0.603448275862069,
+  "base_accuracy": 0.9010600447654724,
+  "delta_pct": 0.7067111903281575,
+  "data_source": "ICBHI+COSWARA-real",
+  "using_synthetic": false,
+  "calibration": "train-only-200/class",
+  "epochs": 8,
+  "lr": 0.0001,
+  "temperature": 0.3147966440542411
+}
