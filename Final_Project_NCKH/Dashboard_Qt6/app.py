@@ -37,20 +37,54 @@ except ImportError:
 
 def _view_session(events):
     if not events:
-        return {"label": "-", "conf": 0, "hr": -1, "temp": -1}
+        return {"label": "-", "conf": 0, "hr": -1, "temp": -1, "sub": "", "ts": ""}
     e = events[0]
-    return {"label": e.get("label", "-"), "conf": e.get("conf", 0),
-            "hr": e.get("hr", -1), "temp": e.get("temp_c", -1)}
+    label = e.get("label", "-")
+    conf = e.get("conf", 0)
+    if label in ("UNCERTAIN", "BAD_AUDIO"):
+        sub = "Kiem tra mic / do lai"
+    elif e.get("event") == 2:
+        sub = "Ho"
+    elif e.get("event") in (3, 4):
+        sub = "Kho khe"
+    elif conf < 30:
+        sub = "Do tin cay thap"
+    else:
+        sub = ""
+    return {"label": label, "conf": conf,
+            "hr": e.get("hr", -1), "temp": e.get("temp_c", -1), "sub": sub,
+            "ts": _view_ts(e)}
+
+
+def _view_ts(e):
+    """Chuoi thoi gian event: utc GPS > epoch NTP > uptime GW. Khong bao gio raise."""
+    try:
+        u = e.get("utc")
+        if isinstance(u, str) and u:
+            return u
+        ep = e.get("gw_epoch")
+        if isinstance(ep, (int, float)) and ep > 1700000000:
+            import datetime
+            dt = datetime.datetime.utcfromtimestamp(ep)
+            ok = " (NTP)" if e.get("time_ok") else " (chua sync)"
+            return dt.strftime("%H:%M:%S") + ok
+        ms = e.get("gw_ts_ms")
+        if isinstance(ms, (int, float)):
+            return "+%ds uptime GW (chua sync)" % int(ms // 1000)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return ""
 
 
 def push_to_window(win, store, broker_state="offline"):
     """Day store -> QML root props. QML tu refresh (property var co notify mac dinh)."""
-    events, alerts, _ = store.snapshot()  # snapshot duoi lock (paho thread ghi song song)
+    events, alerts, status = store.snapshot()  # snapshot duoi lock (paho thread ghi song song)
     win.setProperty("session", _view_session(events))
-    win.setProperty("events", [dict(e) for e in events])
+    win.setProperty("events", [dict(e) for e in events[:50]])  # QML chi ve 50 moi nhat, full giu disk/log
     win.setProperty("alerts", [dict(a) for a in alerts])
     win.setProperty("status", {"broker": broker_state.upper(),
                                "events": len(events),
+                               "drops": status.get("drops", 0),
                                "mask": events[0].get("valid_mask", 0) if events else 0})
 
 
@@ -103,7 +137,10 @@ def main():
     broker = os.environ.get("GW_MQTT_HOST", "127.0.0.1")
     port = int(os.environ.get("GW_MQTT_PORT", "1883"))
 
-    store = Store()
+    store_path = os.environ.get("DASHBOARD_STORE",
+                                os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                             "dashboard_store.json"))
+    store = Store(path=store_path)  # restart khong mat lich su
     bridge = Bridge(store, broker, port)
     bridge.start()
     app = QApplication([])
@@ -116,14 +153,21 @@ def main():
         print("QML load failed:", comp.errors(), file=sys.stderr)
         return 1
 
+    tick = 0
+
     def refresh():
+        nonlocal tick
+        tick += 1
         push_to_window(win, store, bridge.state)
+        if tick % 10 == 0:  # ~5s/lan, khong ghi disk moi 500ms
+            store.save()
 
     timer = QTimer()
     timer.timeout.connect(refresh)
     timer.start(500)
     refresh()
     rc = app.exec()
+    store.save()  # giu lich su truoc khi thoat
     bridge.stop()
     return rc
 

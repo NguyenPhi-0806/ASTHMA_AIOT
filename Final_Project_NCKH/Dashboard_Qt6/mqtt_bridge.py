@@ -35,11 +35,13 @@ class Bridge:
             d = json.loads(payload)
             if isinstance(d, dict) and self.store is not None:
                 allow = ("uptime_ms", "events", "dups", "drops", "pub_ok",
-                         "pub_pending", "wifi", "mqtt")
+                         "pub_pending", "qdrop", "ack_fail", "wifi", "mqtt")
                 self.store.set_status({k: d[k] for k in allow if k in d})
                 return True
             return False
-        return False  # unknown topic: ignore, no drop counted
+        if self.store is not None:
+            self.store.count_drop()  # topic la: dem, khong im lang
+        return False  # unknown topic: ignore
 
     def start(self):
         import paho.mqtt.client as mqtt
@@ -57,7 +59,11 @@ class Bridge:
         def on_message(client, userdata, msg):
             self.feed(msg.topic, msg.payload)
 
-        self._client = mqtt.Client()
+        try:
+            from paho.mqtt.client import CallbackAPIVersion
+            self._client = mqtt.Client(callback_api_version=CallbackAPIVersion.VERSION1)
+        except (ImportError, AttributeError, TypeError):
+            self._client = mqtt.Client()  # paho 1.x: khong co versioned API
         self._client.on_connect = on_connect
         self._client.on_disconnect = on_disconnect
         self._client.on_message = on_message
