@@ -4,10 +4,10 @@ import collections
 import json
 import threading
 
-EVENT_LABELS = {0: "NON_ASTHMA", 1: "NON_ASTHMA", 2: "COUGH",
+EVENT_LABELS = {0: "NON_ASTHMA", 1: "NON_ASTHMA", 2: "ASTHMA_LIKE",
                 3: "ASTHMA_LIKE", 4: "ASTHMA_LIKE",
-                5: "UNCERTAIN", 6: "BAD_AUDIO"}  # 5/6: nhan rieng mau xam, khong bao, khong hieu la am tinh
-ALERT_EVENTS = {3: "watch", 4: "high"}
+                5: "UNCERTAIN", 6: "BAD_AUDIO"}  # 2 Ho / 3 nghi kho khe / 4 kho khe = giong hen; 5/6 hien mau xam, khong bao
+ALERT_EVENTS = {2: "watch", 3: "watch", 4: "high"}  # Ho = watch (chua chac chan), kho khe = high
 
 ALERT_MIN_CONF = 30  # conf duoi nguong: ghi event, khong bao (chong spam SUSPECTED yeu)
 ALERT_COOLDOWN_MS = 30000  # theo gw_ts_ms moi node; ts chay nguoc (reboot GW) -> reset

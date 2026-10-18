@@ -47,14 +47,14 @@ def test_rejects_not_crash():
 
 def test_alert_levels_cover_all_events():
     s = Store()
-    for ev in (0, 1, 2, 5, 6):
+    for ev in (0, 1, 5, 6):  # bo 2 ra: ho gio cung canh bao
         s.add(parse_record(('{"seq":%d,"node":{"event":%d,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}' % (ev, ev)).encode()))
-    assert len(s.alerts) == 0  # chi 3/4 bao dong
+    assert len(s.alerts) == 0  # chi 2/3/4 bao dong
     s.add(parse_record(b'{"seq":10,"node":{"event":3,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}'))
     assert len(s.alerts) == 1 and s.alerts[0]["level"] == "watch"
     assert s.events[0]["label"] == "ASTHMA_LIKE"
     assert parse_record(b'{"seq":11,"node":{"event":5,"conf":50},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":1}')["label"] == "UNCERTAIN"
-    assert parse_record(b'{"seq":12,"node":{"event":2,"conf":55},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":2}')["label"] == "COUGH"
+    assert parse_record(b'{"seq":12,"node":{"event":2,"conf":55},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":2}')["label"] == "ASTHMA_LIKE"
 
 
 def test_concurrent_add_snapshot_no_race():
@@ -102,6 +102,19 @@ def test_alert_conf_threshold_and_cooldown():
     assert len(s.alerts) == 1  # trong cooldown 30s -> khong bao lap
     assert s.add(parse_record(_rec(4, 4, 80, 31000))) is True
     assert len(s.alerts) == 2  # het cooldown -> bao lai
+
+
+def test_cough_alerts_asthma_like():
+    """Ho (event 2) bao ASTHMA_LIKE muc watch, van ton trong nguong conf va cooldown."""
+    from dashboard.store import Store, parse_record
+    s = Store()
+    assert s.add(parse_record(_rec(1, 2, 20, 0))) is True  # ho, conf 20 < 30
+    assert len(s.alerts) == 0  # khong bao, nhung van ghi su kien
+    assert s.events[0]["label"] == "ASTHMA_LIKE"
+    assert s.add(parse_record(_rec(2, 2, 70, 0))) is True
+    assert len(s.alerts) == 1 and s.alerts[0]["level"] == "watch"
+    assert s.add(parse_record(_rec(3, 2, 70, 5000))) is True  # trong cooldown 30s
+    assert len(s.alerts) == 1  # khong bao lap
 
 
 def test_dedup_same_node_seq():
