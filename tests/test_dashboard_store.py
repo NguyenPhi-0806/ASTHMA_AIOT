@@ -117,6 +117,20 @@ def test_cough_alerts_asthma_like():
     assert len(s.alerts) == 1  # khong bao lap
 
 
+def test_cooldown_tach_theo_node():
+    """Hai node khac nhau khong duoc chan cooldown cua nhau (Review Focus #3)."""
+    from dashboard.store import Store, parse_record
+    s = Store()
+    assert s.add(parse_record(_rec(1, 2, 70, 0, nid="aaaaaaaaaaaa"))) is True
+    assert len(s.alerts) == 1
+    # cung moc thoi gian nhung node khac -> van phai bao
+    assert s.add(parse_record(_rec(1, 2, 70, 1, nid="bbbbbbbbbbbb"))) is True
+    assert len(s.alerts) == 2
+    # node A trong cooldown -> ghi event, khong bao lap
+    assert s.add(parse_record(_rec(2, 2, 70, 5000, nid="aaaaaaaaaaaa"))) is True
+    assert len(s.alerts) == 2
+
+
 def test_dedup_same_node_seq():
     from dashboard.store import Store, parse_record
     s = Store()

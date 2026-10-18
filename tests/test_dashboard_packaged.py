@@ -3,9 +3,18 @@ import importlib.util
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PKG = os.path.join(ROOT, "Final_Project_NCKH", "Dashboard_Qt6")
+PKG = os.path.join(ROOT, "Final_Project_NCKH", "dashboard")
 LIVE = os.path.join(ROOT, "dashboard")
 FILES = ["store.py", "app.py", "mqtt_bridge.py", "qml/Main.qml"]
+
+
+def test_dong_goi_chay_duoc_theo_readme():
+    """README goi 'python3 app.py' trong thu muc dashboard -> phai chay that."""
+    import subprocess
+    r = subprocess.run(["python3", "app.py", "--selftest"], cwd=PKG,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-500:]
+    assert "SELFTEST events=3 alerts=1" in r.stdout
 
 
 def test_dong_goi_giong_ban_chay():
