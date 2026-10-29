@@ -88,11 +88,14 @@ Ba bộ số dưới đây khác nhau, **không được trộn**:
   rò rỉ. Các bộ khác (HF_Lung, KAUH, COVID-19 Sounds) cũng thiếu nhãn wheeze.
 - Đã thử và loại: v7a/b/c (thêm hard negative, split theo bệnh nhân, cân bằng lớp
   nhưng **chưa sửa bug đơn vị**) → AUC 0.797 / 0.838 / 0.848, không hơn v5.
-- Giới hạn: tập sạch chỉ 38 ca wheeze → CI 95% của AUC là 0.806–0.914 (v5). Cần tự
-  thu thêm clip bằng chính mạch ESP32 để chốt ngưỡng trên mic thật.
+- Giới hạn: tập sạch chỉ 38 ca wheeze → bootstrap 10.000 lần (seed 20261029): AUC
+  **0.883** (CI 95% 0.837–0.923), recall@T=0.40 **97.4%** (91.4–100), spec **71.6%**
+  (65.5–77.9). Cần tự thu thêm clip bằng chính mạch ESP32 để chốt ngưỡng trên mic thật.
 - QAT INT8 (không triển khai): giữ lại làm ghi nhận mất mát do lượng tử hoá.
-- Ngưỡng đang dùng: `AI_WHEEZE_T_ALERT` 0.40, `AI_WHEEZE_T_CONFIRM` 0.70, không temperature
-  (val chọn 0.25 theo ràng buộc recall ≥ 90%, nhưng trên bộ ngoài 0.40 cân bằng hơn).
+- Ngưỡng đang dùng (thang **đã hiệu chỉnh**): `AI_WHEEZE_T_ALERT` **0.093** ⇔ p_raw 0.40,
+  `AI_WHEEZE_T_CONFIRM` **0.200** ⇔ p_raw 0.70. Không còn temperature; xem mục Calibration.
+  Báo cáo nộp kèm: `Bao_cao_Asthma_AI_v8.0.docx` (sinh bằng
+  `report_build/generate_v8.js`, đọc `report_v8_ci.json`).
 - Đo thực địa: `normal_001.wav` (300 s, mic INMP441, chưa qua train) cắt 60 cửa sổ
   5 s → Normal đúng 50/60 (83.3%), domain-gap ~7 điểm so với Normal F1 trên test
   ICBHI (`Train_last/EXTERNAL_VALIDATION_SELFREC.txt`).
