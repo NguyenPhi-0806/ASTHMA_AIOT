@@ -40,16 +40,59 @@ Model phân loại 3 lớp trên mỗi cửa sổ 5 giây: `NORMAL` (thở bình
 
 Cảnh báo chỉ được ghi khi độ tin cậy ≥ 30% và cách lần báo trước ≥ 30 giây.
 
-## Acceptance numbers (measured)
+## Acceptance numbers (measured 10/2026 — model v8 float32)
 
-- Bản đang chạy trên mạch: **float32** (`AI_USE_FLOAT_MODEL=1`), accuracy **91.0**%,
-  macro F1 **0.829**; Normal F1 0.910 / Ho F1 0.996 / Khò khè F1 **0.581**
-  (test n=58 cửa sổ Wheeze, PR-AUC 0.415), 100% dữ liệu thật
-  (`Train_last/models/test_results.json`).
-- QAT INT8 (không triển khai): acc **89.4**%, delta **0.71**% so với float —
-  giữ lại làm ghi nhận mất mát do lượng tử hoá.
-- Ngưỡng (VAL): t_alert 0.05, t_confirm 0.45, temperature 0.783 (float32 đang chạy;
-  QAT int8 dùng 0.315).
+Ba bộ số dưới đây khác nhau, **không được trộn**:
+
+| Bộ đo | n | v5 (cũ) | **v8 (đang chạy)** |
+|---|---|---|---|
+| Test nội bộ, split theo bệnh nhân | 1392 / 1134 | acc 82.3%, AUC 0.907 | acc **88.5%**, AUC **0.969** |
+| External SPRSound Detection — toàn bộ | 664 | AUC 0.892 (bị thổi phồng: 351/664 file trùng byte, 180/266 bệnh nhân trùng train) | — (bỏ, không dùng) |
+| External SPRSound Detection — **sạch** (bệnh nhân không có trong train) | 232 (38 wheeze) | AUC 0.865; @T=0.40 **92.1 / 64.4 / F1 0.758** | AUC **0.883**; @T=0.40 **97.4 / 71.6 / F1 0.826** |
+
+- Recall tại cùng specificity (tập sạch): spec 60% → v5 94.7% vs v8 **100%**;
+  spec 70% → 84.2% vs **97.4%**; spec 80% → 81.6% vs 81.6%.
+- ΔAUC v8−v5 = +0.018 (bootstrap 95% CI −0.023…+0.064, P(v8>v5)=0.79) → AUC chưa
+  khác biệt có ý nghĩa, nhưng **điểm làm việc tốt hơn rõ** (cùng spec 70%, recall
+  +13 điểm). Đây là lý do chọn v8, không phải AUC.
+- Nguyên nhân gốc đã sửa (v8): `wheeze_windows()` so sánh **mili-giây với sample**,
+  nên từ v5→v7 cửa sổ "canh theo event" luôn rơi vào ~0.1 s đầu file, không phải
+  chỗ có wheeze; nhãn wheeze vì thế phần lớn là nhiễu. v8 lấy đúng đơn vị và dùng
+  annotation sự kiện ICBHI (1845 file .txt) để cắt cửa sổ + sinh hard negative ngay
+  trong bản ghi có wheeze.
+- Spec theo loại âm nền (tập sạch, T=0.40): Normal 73.8% (n=172), crackle 64.7% (n=17),
+  rhonchi 20% (n=5) — đều tăng so với v5 (68.0 / 41.2 / 20.0). Điểm yếu còn lại:
+  rhonchi và crackle.
+- ICBHI trong test nội bộ: Normal spec 16.7% @0.40 (v5: 10.8%) — vẫn kém vì ICBHI
+  thu 4 kHz (lệch miền thiết bị). SPRSound nội bộ: 94.2%. Không dùng số ICBHI để
+  nghiệm thu; ghi rõ là hạn chế đã biết.
+- Calibration: **Platt scaling** fit trên VAL (a=0.7169, b=−1.9913) áp trong firmware;
+  ECE trên tập sạch giảm **0.205 → 0.039** (VAL: 0.174 → 0.020). Ngưỡng đã quy đổi
+  sang thang đã hiệu chỉnh: `T_ALERT` 0.093 ⇔ p_raw 0.40; `T_CONFIRM` 0.200 ⇔ p_raw 0.70.
+  (Temperature-only đã thử và **không** sửa được: ECE 0.174 → 0.190 — lỗi là lệch nền,
+  không phải quá tự tin.)
+- Quy tắc quyết định: bỏ **vote3 lặp** sau debounce (trước đây 2 lớp 2/3 nối tiếp).
+  Đo trên tập sạch với cửa sổ trượt 2.5 s: recall **86.8% → 92.1%**, spec 57.7% → 56.7%.
+  Debounce 2/3 giữ nguyên (nó đáng giá: bỏ hẳn debounce thì spec rơi 56.7% → 44.8%).
+- ICBHI: AUC 0.805 nhưng **lệch thang xác suất** (71% ca âm có p>0.5), không phải lỗi
+  xếp hạng. Hiệu chỉnh theo miền (Platt riêng cho ICBHI) → tại T=0.30: recall **76%** /
+  spec **75%** / F1 0.755. Firmware chỉ dùng 1 bộ calibration (mic ESP32), nên số ICBHI
+  chỉ dùng để kết luận "xếp hạng tổng quát hoá được, thang xác suất thì không".
+- Đã loại: augmentation băng hẹp (lowpass 2 kHz) để "chữa" ICBHI — **vô nghĩa** vì mel
+  đã giới hạn `fmax = 2000 Hz`; ICBHI 4 kHz sau resample cũng chỉ tới 2 kHz.
+- Miền thiết bị khác (mic điện thoại): 2029 clip ho Coswara **chưa dùng khi train** →
+  v5 báo nhầm WHEEZE **4.5%**, v8 **0.3%** (15× ít hơn), COUGH 95.6%. Dùng làm bằng
+  chứng tổng quát hoá sang thiết bị khác, không dùng để tính recall.
+- Test set công khai **không** dùng được: Kaggle "Asthma Detection Dataset v2" gán nhãn
+  theo *bệnh* (Asthma/COPD/Pneumonia), không phải wheeze, và 212 mẫu lấy từ ICBHI →
+  rò rỉ. Các bộ khác (HF_Lung, KAUH, COVID-19 Sounds) cũng thiếu nhãn wheeze.
+- Đã thử và loại: v7a/b/c (thêm hard negative, split theo bệnh nhân, cân bằng lớp
+  nhưng **chưa sửa bug đơn vị**) → AUC 0.797 / 0.838 / 0.848, không hơn v5.
+- Giới hạn: tập sạch chỉ 38 ca wheeze → CI 95% của AUC là 0.806–0.914 (v5). Cần tự
+  thu thêm clip bằng chính mạch ESP32 để chốt ngưỡng trên mic thật.
+- QAT INT8 (không triển khai): giữ lại làm ghi nhận mất mát do lượng tử hoá.
+- Ngưỡng đang dùng: `AI_WHEEZE_T_ALERT` 0.40, `AI_WHEEZE_T_CONFIRM` 0.70, không temperature
+  (val chọn 0.25 theo ràng buộc recall ≥ 90%, nhưng trên bộ ngoài 0.40 cân bằng hơn).
 - Đo thực địa: `normal_001.wav` (300 s, mic INMP441, chưa qua train) cắt 60 cửa sổ
   5 s → Normal đúng 50/60 (83.3%), domain-gap ~7 điểm so với Normal F1 trên test
   ICBHI (`Train_last/EXTERNAL_VALIDATION_SELFREC.txt`).
