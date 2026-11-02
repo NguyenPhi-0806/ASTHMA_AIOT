@@ -144,6 +144,31 @@ của buổi 10-11.
 - năng lượng 100–2000 Hz phải **≥ 10 %** (A chỉ 0,4–2,9 %)
 - ghi đủ dài ≥ 3 s, không đặt máy lên mặt bàn rung
 
+## Đánh giá chéo buổi (leave-one-session-out)
+
+Chia fold theo **file** không trả lời được câu "sang phòng khác còn dùng được không", vì trong mọi fold
+model vẫn thấy clip cùng buổi với tập test. Muốn biết phải giữ lại **nguyên một buổi**.
+
+```bash
+# 1. chia fold theo buổi thu (mtime của file .wav gốc)
+~/.venv-ai/bin/python tools/make_session_folds.py \
+    --indomain trainV8/features_v84_indomain.npz \
+    --out trainV8/folds_session.json --sessions-out trainV8/sessions.json
+
+# 2. notebook riêng, cùng code, chỉ khác folds
+python3 make_colab_kfold_v83.py \
+    --folds trainV8/folds_session.json --sessions trainV8/sessions.json \
+    --nb-out KSession_Colab.ipynb --name kfold_cs
+```
+
+Kết quả đọc y như v8.3, nhưng cột `indomain_fp` theo từng fold giờ là **buổi bị giữ lại**, không phải
+"một phần của mọi buổi".
+
+Điều kiện: cần **ít nhất 2 buổi có clip normal**. Hiện mới có 2 buổi (10-11 và 11-02) và buổi 10-11 là
+bản ghi lỗi, nên **chưa chạy được** — phải thu buổi C.
+
+File kết quả dùng tiền tố riêng (`kfold_cs_*`) để không lẫn với lượt chia theo file (`kfold_v83_*`).
+
 ## Chọn ngưỡng theo ngân sách false-positive
 
 `sweep_val` lúc train chọn `T` để tối đa F-beta trên tập val (gần như toàn ICBHI sạch), nên không trả lời

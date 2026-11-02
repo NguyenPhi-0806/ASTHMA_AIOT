@@ -25,13 +25,14 @@ import kfold_v83_data as KD
 
 OUT = os.environ.get("KFOLD_OUT", "/content/kfold")
 TAG = os.environ.get("KFOLD_TAG", "base")
+NAME = os.environ.get("KFOLD_NAME", "kfold_v83")   # tien to file ket qua
 ARM = os.environ.get("KFOLD_ARM", TAG)          # base | ind
 INCLUDE_IND = (ARM == "ind")
 FEAT = os.environ["KFOLD_FEATURES"]
 FOLDS = os.environ["KFOLD_FOLDS_JSON"]
 IND_REPEAT = float(os.environ.get("KFOLD_IND_REPEAT", "4")) if INCLUDE_IND else 0.0
 SEED = 42
-N_FOLDS = 5
+N_FOLDS = None          # suy ra tu folds json (5 fold thuong, 2+ fold theo buoi)
 CAP_NORMAL = 3000
 BETA = 1.5
 REC_MIN = 0.85
@@ -47,6 +48,7 @@ D = KD.load_arm(FEAT, FOLDS)
 X, y, src, groups = D["X"], D["y"], D["src"], D["groups"]
 NCLS = int(y.max()) + 1
 assert NCLS == 4, "can features 4 lop (v8.2)"
+N_FOLDS = int(D["fold"].max()) + 1
 log("[%s] arm=%s include_ind=%s | %s %s | nhan %s | ind_repeat %.1f"
     % (TAG, ARM, INCLUDE_IND, FEAT, X.shape, np.bincount(y, minlength=4).tolist(), IND_REPEAT))
 log("[%s] fold: %s | group: %d" % (TAG, np.bincount(D["fold"], minlength=N_FOLDS).tolist(), len(groups)))
@@ -100,7 +102,7 @@ def sweep_val(pv_wz, yva_wz):
     return sw, best_old, best_new
 
 
-summary = dict(seed=SEED, n_folds=N_FOLDS, tag=TAG, arm=ARM, include_ind=INCLUDE_IND,
+summary = dict(seed=SEED, n_folds=N_FOLDS, tag=TAG, arm=ARM, name=NAME, include_ind=INCLUDE_IND,
                features=FEAT, folds=FOLDS,
                protocol="v8.3: fold dong bang + uu tien normal in-domain (ind_repeat=%.1f), "
                         "con lai giu nguyen v8.2" % IND_REPEAT,
@@ -134,7 +136,7 @@ for k in range(N_FOLDS):
     ytr = (y[tr], (y[tr] == 2).astype(np.float32))
     Xva = X[va].astype(np.float32)[..., None]
     yva_wz = (y[va] == 2).astype(int)
-    path = f"{OUT}/kfold_v83_{TAG}_fold{k}.keras"
+    path = f"{OUT}/{NAME}_{TAG}_fold{k}.keras"
 
     ds_tr = (tf.data.Dataset.from_tensor_slices((Xtr, ytr)).shuffle(4096, seed=SEED + k)
              .map(aug, num_parallel_calls=4).batch(64).prefetch(2))
@@ -168,7 +170,7 @@ for k in range(N_FOLDS):
     pv_wz = pv_wz[:, 0]
     val_auc = float(roc_auc_score(yva_wz, pv_wz))
     sw, best_old, best_new = sweep_val(pv_wz, yva_wz)
-    np.save(f"{OUT}/kfold_v83_{TAG}_fold{k}_sweep.npy", sw)
+    np.save(f"{OUT}/{NAME}_{TAG}_fold{k}_sweep.npy", sw)
     T_old, T_new = float(best_old[0]), float(best_new[0])
     log("  val: T_old=%.2f rec=%.3f spec=%.3f | T_new=%.2f rec=%.3f prec=%.3f"
         % (T_old, best_old[1], best_old[3], T_new, best_new[1], best_new[2]))
@@ -177,7 +179,7 @@ for k in range(N_FOLDS):
     te_wz = te_wz[:, 0]
     soft = te_cls.argmax(1)
     yt = y[te]
-    np.savez(f"{OUT}/kfold_v83_{TAG}_fold{k}_probs.npz",
+    np.savez(f"{OUT}/{NAME}_{TAG}_fold{k}_probs.npz",
              cls=te_cls, wz=te_wz, y=yt, source=src[te], groups=groups[te],
              val_cls=pv_cls, val_wz=pv_wz, val_y=yva_wz, T_old=T_old, T_new=T_new)
 
@@ -206,7 +208,7 @@ for k in range(N_FOLDS):
                 other_rec_new=m_new["other_rec"], normal_rec_new=m_new["normal_rec"],
                 minutes=round((time.time() - t0) / 60, 1))
     summary["folds_done"].append(fold)
-    json.dump(summary, open(f"{OUT}/kfold_v83_{TAG}_summary.json", "w"), indent=1)
+    json.dump(summary, open(f"{OUT}/{NAME}_{TAG}_summary.json", "w"), indent=1)
     log("  FOLD %d [%s] done: %s" % (k + 1, TAG, json.dumps(fold)))
 
 keys = [k for k, v in summary["folds_done"][0].items() if isinstance(v, float) and k != "T"]
@@ -217,7 +219,7 @@ summary["aggregate"] = {k: dict(
     max=float(np.max([f[k] for f in summary["folds_done"] if f[k] is not None])))
     for k in keys if sum(f[k] is not None for f in summary["folds_done"]) >= 2}
 summary["total_minutes"] = round((time.time() - t_all) / 60, 1)
-json.dump(summary, open(f"{OUT}/kfold_v83_{TAG}_summary.json", "w"), indent=1)
+json.dump(summary, open(f"{OUT}/{NAME}_{TAG}_summary.json", "w"), indent=1)
 log("\n===== AGGREGATE %s" % TAG)
 for k, v in summary["aggregate"].items():
     log("  %-24s %.4f +- %.4f  [%.4f - %.4f]" % (k, v["mean"], v["sd"], v["min"], v["max"]))
