@@ -11,10 +11,15 @@ const J = (p) => JSON.parse(fs.readFileSync(`${OUT_DIR}/${p}`, "utf8"));
 const ci = J("report_v8_ci.json");
 const cal = J("calibration_v8.json");
 const pd = J("calibration_per_domain_v8.json");
+// v8.3: bo sung du lieu thu tai phong khach bang chinh mach (INMP441)
+const V83_DIR = "/home/nht/Downloads/AI_Train/Train_last/models/v8.3";
+const S83 = JSON.parse(fs.readFileSync(`${V83_DIR}/session_split_v83.json`, "utf8"));
+const E83 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_v83_results.json`, "utf8"));
 
 const FONT = "Times New Roman";
 const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
 const pct2 = (x) => `${(x * 100).toFixed(2)}%`;
+const pctC = (x, d = 1) => `${(x * 100).toFixed(d).replace(".", ",")}%`;
 const f4 = (x) => Number(x).toFixed(4);
 const ciTxt = ([lo, hi], d = 1) => `[${pct(lo, d)} – ${pct(hi, d)}]`;
 const ciTxt2 = ([lo, hi]) => `[${f4(lo)} – ${f4(hi)}]`;
@@ -34,7 +39,8 @@ function P(text, bold = false) {
   });
 }
 function B(text) {
-  return new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text, size: 24, font: FONT })] });
+  const t = String(text).replace(/^\u2022\s*/, "");
+  return new Paragraph({ bullet: { level: 0 }, spacing: { after: 60 }, children: [new TextRun({ text: t, size: 24, font: FONT })] });
 }
 function tbl(headers, rows) {
   const cell = (t, bold, bg) =>
@@ -53,8 +59,13 @@ function tbl(headers, rows) {
 
 const I = ci.internal;
 const E = ci.external_clean;
-const pc = I.per_class;
+const pc = I.per_class_head_rule;   // LUAT THAT: argmax softmax TRU head wheeze >= 0.5
+const pcs = I.per_class_softmax_only;  // tham khao
 const src = I.by_source;
+const EF = E.file_level || null;      // bootstrap o muc file (don vi doc lap)
+const KF = I.kfold || null;           // 5-fold GroupKFold (Colab)
+const KA = KF ? KF.aggregate : null;  // {acc:{mean,sd,min,max,ci95}, ...}
+const pctSd = (m, sd) => `${pct(m)} ± ${(sd * 100).toFixed(1)}`;
 
 const doc = new Document({
   styles: { default: { document: { run: { font: FONT, size: 24 } } } },
@@ -62,7 +73,7 @@ const doc = new Document({
     children: [
       new Paragraph({
         alignment: AlignmentType.CENTER, spacing: { after: 240 },
-        children: [new TextRun({ text: "BÁO CÁO HUẤN LUYỆN AI NHẬN DIỆN ÂM THANH HÔ HẤP (TINYML ESP32-S3) — MODEL v8", bold: true, size: 32, font: FONT })],
+        children: [new TextRun({ text: "BÁO CÁO HUẤN LUYỆN AI NHẬN DIỆN ÂM THANH HÔ HẤP (TINYML ESP32-S3) — MODEL v8 (cập nhật v8.3, có dữ liệu thu tại phòng khách)", bold: true, size: 32, font: FONT })],
       }),
       P("Họ tên sinh viên: ....................  MSSV: ............  Lớp: ............", true),
       P("Giảng viên hướng dẫn: ....................  Đơn vị: PTIT / ARM Lab", true),
@@ -70,14 +81,14 @@ const doc = new Document({
 
       H("1. Tóm tắt kết quả", HeadingLevel.HEADING_1),
       P("Model v8 giữ nguyên kiến trúc, DSP và hợp đồng đầu vào của bản trước, chỉ thay cách tạo dữ liệu và cách hiệu chỉnh xác suất. Kết quả chính đo trên tập ngoại kiểm đã lọc trùng bệnh nhân:", true),
-      tbl(["Chỉ số", "Giá trị", "KTC 95% (bootstrap 10.000 lần)"], [
-        ["AUC phát hiện wheeze (tập ngoài sạch)", f4(E.auc), ciTxt2(E.auc_ci)],
-        ["Recall wheeze tại ngưỡng vận hành T=0.40", pct(E.recall_at_T40), ciTxt(E.recall_ci)],
-        ["Specificity tại T=0.40", pct(E.spec_at_T40), ciTxt(E.spec_ci)],
+      tbl(["Chỉ số", "Giá trị", "KTC 95% (bootstrap; tập ngoài: theo file; nội bộ: theo file/nhóm)"], [
+        ["AUC phát hiện wheeze (tập ngoài sạch, theo file)", f4(EF ? EF.auc.point : E.auc), EF ? ciTxt2(EF.auc.ci) : ciTxt2(E.auc_ci)],
+        ["Recall wheeze tại ngưỡng vận hành T=0.40", pct(E.recall_at_T40), EF ? ciTxt(EF.recall.ci) : ciTxt(E.recall_ci)],
+        ["Specificity tại T=0.40", pct(E.spec_at_T40), EF ? ciTxt(EF.spec.ci) : ciTxt(E.spec_ci)],
         ["F1 wheeze tại T=0.40", f4(E.f1_at_T40), "—"],
-        ["Recall tại specificity 70%", pct(E.recall_at_spec70), ciTxt(E.recall_at_spec70_ci)],
-        ["Accuracy nội bộ (test)", pct2(I.acc), ciTxt2(I.acc_ci)],
-        ["Wheeze AUC nội bộ (test)", f4(I.wheeze_auc), ciTxt2(I.wheeze_auc_ci)],
+        ["Recall tại specificity 70%", pct(E.recall_at_spec70), "— (ngưỡng tính lại mỗi mẫu bootstrap, KTC không ổn định)"],
+        ["Accuracy nội bộ (test, theo file)", pct2(I.acc), ciTxt2(I.acc_ci)],
+        ["Wheeze AUC nội bộ (test, theo file)", f4(I.wheeze_auc), ciTxt2(I.wheeze_auc_ci)],
         ["ECE sau hiệu chỉnh (tập ngoài)", f4(cal.ece_ext_after), "trước: " + f4(cal.ece_ext_before)],
       ]),
 
@@ -113,24 +124,41 @@ const doc = new Document({
       B("• AUC wheeze trên validation: 0.8825. Ngưỡng vận hành chọn trên validation, sau đó đo trên test và tập ngoài."),
 
       H("6. Kết quả trên test nội bộ", HeadingLevel.HEADING_1),
-      P(`Accuracy ${pct2(I.acc)} (KTC 95% ${ciTxt2(I.acc_ci)}), macro F1 ${f4(I.macro_f1)} (${ciTxt2(I.macro_f1_ci)}), wheeze AUC ${f4(I.wheeze_auc)} (${ciTxt2(I.wheeze_auc_ci)}), n = ${I.n} cửa sổ.`, true),
+      P(`Accuracy ${pct2(I.acc)} (KTC 95% theo file ${ciTxt2(I.acc_ci)}), macro F1 ${f4(I.macro_f1)} (${ciTxt2(I.macro_f1_ci)}), wheeze AUC ${f4(I.wheeze_auc)} (${ciTxt2(I.wheeze_auc_ci)}), n = ${I.n} cửa sổ từ ${I.n_groups} file. Quy tắc quyết định giống firmware: nếu head wheeze ≥ 0.5 thì kết luận Wheeze, ngược lại lấy argmax softmax 3 lớp.`, true),
       tbl(["Lớp (n)", "Precision", "Recall", "F1"], ["Normal", "Cough", "Wheeze"].map((n) => [
         `${n} (${pc[n].n})`, pct2(pc[n].precision), pct(pc[n].recall), f4(pc[n].f1),
       ])),
+      P(`Wheeze: recall ${pct(I.wheeze_recall)} (KTC theo file ${ciTxt(I.wheeze_recall_ci)}), precision ${pct(I.wheeze_precision)} (KTC theo file ${ciTxt(I.wheeze_precision_ci)}). Trong ${I.n_wheeze} cửa sổ wheeze thật, ${I.wheeze_missed} bị bỏ sót; ngược lại ${I.any_to_wheeze} cửa sổ không phải wheeze bị báo Wheeze (trong đó ${I.normal_to_wheeze} là Normal). Ở tập này softmax một mình cũng đẩy ${I.normal_to_wheeze_if_no_head} cửa sổ Normal sang Wheeze — head wheeze không làm tăng precision, lợi ích của nó là cho phép hiệu chỉnh riêng (mục 9), không phải tách lớp.`, true),
       P("Confusion matrix (hàng = thực tế, cột = dự đoán):", true),
       tbl(["", "Pred Normal", "Pred Cough", "Pred Wheeze"],
         ["Normal", "Cough", "Wheeze"].map((n, i) => [`True ${n}`, ...I.cm[i].map(String)])),
-      P(`Theo nguồn: SPRSound n=${src.sprsound.n}, accuracy ${pct(src.sprsound.acc)}, wheeze AUC ${f4(src.sprsound.wheeze_auc)}; CoughVID n=${src.coughvid.n}, accuracy ${pct(src.coughvid.acc)}; ICBHI n=${src.icbhi.n}, accuracy ${pct(src.icbhi.acc)}, wheeze AUC ${f4(src.icbhi.wheeze_auc)}.`),
-      P("Cần đọc đúng bảng theo nguồn: ICBHI trong test là bản ghi 4 kHz, khác miền thu so với SPRSound 44,1 kHz và Coswara điện thoại. Accuracy thấp trên ICBHI phản ánh lệch miền và lệch thang xác suất, không phải lỗi xếp hạng — AUC 0.805 vẫn khá (xem mục 9)."),
+      P(`Theo nguồn: SPRSound n=${src.sprsound.n}, accuracy ${pct(src.sprsound.acc)}, wheeze AUC ${f4(src.sprsound.wheeze_auc)}, specificity Normal ${pct(src.sprsound.normal_spec)}; CoughVID n=${src.coughvid.n}, accuracy ${pct(src.coughvid.acc)}; ICBHI n=${src.icbhi.n}, accuracy ${pct(src.icbhi.acc)}, wheeze AUC ${f4(src.icbhi.wheeze_auc)}, specificity Normal ${pct(src.icbhi.normal_spec)}.`),
+      P("Cần đọc đúng bảng theo nguồn: ICBHI trong test là bản ghi 4 kHz, khác miền thu so với SPRSound 44,1 kHz và Coswara điện thoại. Trên ICBHI, model xếp hạng còn khá (AUC 0.805) nhưng specificity Normal chỉ 27,5% — nghĩa là phần lớn cửa sổ không có wheeze vẫn bị báo động. Vì thế accuracy nội bộ 88,5% chủ yếu đến từ SPRSound; với thiết bị có phổ gần ICBHI, hiệu năng thực tế sẽ thấp hơn nhiều. ICBHI không dùng để nghiệm thu."),
 
       H("7. Ngoại kiểm trên tập đã lọc bệnh nhân", HeadingLevel.HEADING_1),
-      P(`Trên ${E.n} file (${E.n_pos} có wheeze) của bệnh nhân chưa từng xuất hiện trong train: AUC ${f4(E.auc)} (KTC 95% ${ciTxt2(E.auc_ci)}), recall ${pct(E.recall_at_T40)} (${ciTxt(E.recall_ci)}), specificity ${pct(E.spec_at_T40)} (${ciTxt(E.spec_ci)}), F1 ${f4(E.f1_at_T40)} tại T = 0.40. Tại specificity 70%, recall đạt ${pct(E.recall_at_spec70)}.`, true),
+      P(`Trên ${E.n} file (${E.n_pos} có wheeze) của bệnh nhân chưa từng xuất hiện trong train: AUC ${EF ? f4(EF.auc.point) : f4(E.auc)}${EF ? ` (KTC 95% theo file ${ciTxt2(EF.auc.ci)})` : ""}, recall ${pct(E.recall_at_T40)}${EF ? ` (${ciTxt(EF.recall.ci)})` : ""}, specificity ${pct(E.spec_at_T40)}${EF ? ` (${ciTxt(EF.spec.ci)})` : ""}, F1 ${f4(E.f1_at_T40)} tại T = 0.40. Tại specificity 70%, recall đạt ${pct(E.recall_at_spec70)}. Khoảng tin cậy ở đây bootstrap theo file (${E.n} đơn vị độc lập); con số điểm theo cửa sổ và theo file khác nhau vì precision/recall phụ thuộc cách gộp cửa sổ trong một file.`, true),
       tbl(["", "v5", "v8"], [
         ["AUC", f4(E.v5_auc), f4(E.auc)],
         ["Recall @ T=0.40", pct(E.v5_recall_at_T40), pct(E.recall_at_T40)],
         ["Specificity @ T=0.40", pct(E.v5_spec_at_T40), pct(E.spec_at_T40)],
       ]),
-      P(`Chênh lệch AUC v8 − v5 = ${E.delta_auc >= 0 ? "+" : ""}${f4(E.delta_auc)}, KTC 95% ${ciTxt2(E.delta_auc_ci)}, tỉ lệ bootstrap v8 tốt hơn = ${pct(E.p_v8_better, 0)}. Kết luận trung thực: v8 tốt hơn rõ ở recall tại điểm vận hành (${pct(E.recall_at_T40)} so với ${pct(E.v5_recall_at_T40)}) và ở false-alarm trên thiết bị khác (mục 8), nhưng mức tăng AUC so với v5 chưa đủ ý nghĩa thống kê vì khoảng tin cậy chứa 0.`),
+      P(`Chênh lệch AUC v8 − v5 = ${E.delta_auc >= 0 ? "+" : ""}${f4(E.delta_auc)} (KTC 95% ${ciTxt2(E.delta_auc_ci)}, bootstrap theo cửa sổ). Kết luận trung thực: v8 tốt hơn rõ ở recall tại điểm vận hành (${pct(E.recall_at_T40)} so với ${pct(E.v5_recall_at_T40)}) và ở false-alarm trên thiết bị khác (mục 8), nhưng mức tăng AUC so với v5 chưa đủ ý nghĩa thống kê vì khoảng tin cậy chứa 0.`),
+
+      H("7b. Kiểm định 5-fold: con số 88,5% có lặp lại không?", HeadingLevel.HEADING_1),
+      P("Test nội bộ ở mục 6 là MỘT lần chia duy nhất, nên 88,5% chỉ là một điểm đo, không có phân bố. Để kiểm tra, chúng tôi chạy lại toàn bộ đúng giao thức v8 trên 5 lần chia khác nhau (GroupKFold, chia theo bệnh nhân/file, mỗi fold 20% nhóm làm test). Kết quả:", true),
+      tbl(["Chỉ số (test, qua 5 fold)", "Trung bình ± SD", "Thấp nhất – Cao nhất", "KTC 95% (t, 4 bậc tự do)"], [
+        ["Accuracy", KA ? pctSd(KA.acc.mean, KA.acc.sd) : "—", KA ? `${pct(KA.acc.min)} – ${pct(KA.acc.max)}` : "—", KA ? ciTxt(KA.acc.ci95) : "—"],
+        ["Macro F1", KA ? pctSd(KA.f1.mean, KA.f1.sd) : "—", KA ? `${pct(KA.f1.min)} – ${pct(KA.f1.max)}` : "—", KA ? ciTxt(KA.f1.ci95) : "—"],
+        ["Wheeze AUC", KA ? `${f4(KA.auc.mean)} ± ${f4(KA.auc.sd)}` : "—", KA ? `${f4(KA.auc.min)} – ${f4(KA.auc.max)}` : "—", KA ? ciTxt2(KA.auc.ci95) : "—"],
+        ["Wheeze recall", KA ? pctSd(KA.R.mean, KA.R.sd) : "—", KA ? `${pct(KA.R.min)} – ${pct(KA.R.max)}` : "—", KA ? ciTxt(KA.R.ci95) : "—"],
+        ["Wheeze precision", KA ? pctSd(KA.P.mean, KA.P.sd) : "—", KA ? `${pct(KA.P.min)} – ${pct(KA.P.max)}` : "—", KA ? ciTxt(KA.P.ci95) : "—"],
+        ["Accuracy riêng SPRSound", KA ? pctSd(KA.spr_acc.mean, KA.spr_acc.sd) : "—", KA ? `${pct(KA.spr_acc.min)} – ${pct(KA.spr_acc.max)}` : "—", KA ? ciTxt(KA.spr_acc.ci95) : "—"],
+        ["Accuracy riêng ICBHI", KA ? pctSd(KA.icbhi_acc.mean, KA.icbhi_acc.sd) : "—", KA ? `${pct(KA.icbhi_acc.min)} – ${pct(KA.icbhi_acc.max)}` : "—", KA ? ciTxt(KA.icbhi_acc.ci95) : "—"],
+        ["Specificity Normal riêng ICBHI", KA ? pctSd(KA.icbhi_spec.mean, KA.icbhi_spec.sd) : "—", KA ? `${pct(KA.icbhi_spec.min)} – ${pct(KA.icbhi_spec.max)}` : "—", "—"],
+      ]),
+      P(`Kết luận quan trọng và trái với mục 6: accuracy trung bình 5 fold là ${KA ? pct(KA.acc.mean) : "—"} ± ${KA ? pct(KA.acc.sd) : "—"}, dao động rất lớn (${KA ? pct(KA.acc.min) : "—"} đến ${KA ? pct(KA.acc.max) : "—"}). Con số 88,5% của lần chia duy nhất NẰM NGOÀI khoảng phân bố 5 fold, tức là lần chia đó là một trường hợp thuận lợi. Cùng lý do, wheeze AUC 0,9692 cao hơn cả fold tốt nhất (${KA ? f4(KA.auc.max) : "—"}).`, true),
+      P("Nguyên nhân chênh lệch lớn giữa các fold là thành phần dữ liệu: mỗi fold là một nhóm bệnh nhân khác nhau, và các fold có tỉ lệ ICBHI khác nhau. ICBHI chỉ đạt khoảng 42% accuracy và specificity Normal khoảng 19% (tức là phần lớn cửa sổ không có wheeze vẫn bị báo Wheeze), trong khi SPRSound đạt khoảng 84%. Do đó accuracy phụ thuộc mạnh vào việc fold đó có bao nhiêu cửa sổ ICBHI."),
+      P("Hệ quả cho báo cáo: số nghiệm thu nên là khoảng giá trị từ kiểm định 5-fold, không phải một điểm từ một lần chia. Wheeze precision trung bình khoảng 35% nghĩa là cứ 3 lần báo động thì chỉ khoảng 1 lần đúng là wheeze.", true),
 
       H("8. Ngoại kiểm trên miền thiết bị khác (mic điện thoại)", HeadingLevel.HEADING_1),
       P("2029 clip ho của bộ Coswara có mã người nói chưa dùng khi train, thu bằng điện thoại — khác hoàn toàn kênh mic của ESP32 và của ICBHI. Đây là phép thử tổng quát hoá theo thiết bị:", true),
@@ -140,10 +168,23 @@ const doc = new Document({
       ]),
       P("v8 giảm báo nhầm wheeze khoảng 15 lần trên miền thiết bị khác. Lưu ý: Coswara là clip ho của người có triệu chứng hô hấp, một số có thể thật sự có wheeze, nên 0,3% là cận trên của tỉ lệ báo nhầm."),
 
+      H("8b. Bổ sung dữ liệu thu tại phòng khách bằng chính mạch (INMP441)", HeadingLevel.HEADING_1),
+      P("v8 chỉ học trên dữ liệu công khai, nên mục 8 cho thấy đổi kênh thu là đổi hành vi. Để kiểm tra trên chính thiết bị, đã thu 109 clip tại phòng khách bằng mạch (34 normal, 75 cough) và so hai mô hình huấn luyện trên cùng một phép chia 5 fold theo file: (a) baseline không dùng dữ liệu phòng, (b) có dùng dữ liệu phòng cho lớp normal và cough."),
+      P("Kiểm chất lượng bản ghi trước khi đánh giá: 11 clip thu ngày 2026-10-11 bị ghi quá gain — 97–99,6% năng lượng nằm dưới 100 Hz và đỉnh mẫu 0,77–0,97, nên phần dải 100–2000 Hz mà mô hình thực sự dùng chỉ còn 0,4–2,9%, tức là ở mức nhiễu nền của mạch. Các clip này bị loại tự động bằng ngưỡng năng lượng trong dải ≥ 5% (buổi thu đúng đạt 13–30%). Sau khi loại còn 25 clip với 50 cửa sổ normal."),
+      tbl(["Chỉ số", "Baseline (không dữ liệu phòng)", "v8.3 (có dữ liệu phòng)"], [
+        ["Recall wheeze trên ICBHI sạch", pctC(E83.base.icbhi_wz_recall[0]), pctC(E83.indomain.icbhi_wz_recall[0])],
+        ["Báo nhầm trên 50 cửa sổ normal thu đúng", "≥ 60%", "0%"],
+        ["Báo nhầm trên normal ngoài (SPRSound/ICBHI/CoughVID)", pctC(E83.base.clean_normal_fp[0]), pctC(E83.indomain.clean_normal_fp[0])],
+      ]),
+      P("Trên 50 cửa sổ normal thu đúng cách tại phòng khách, mô hình không báo nhầm lần nào ở mọi ngưỡng 0,40–0,86, trong khi baseline (không học dữ liệu phòng) báo nhầm ít nhất 60%. Recall wheeze trên ICBHI sạch giữ 92%. Hạn chế: tập này chỉ gồm 25 clip từ một buổi thu duy nhất, cùng phòng với tập huấn luyện; chưa chứng minh khả năng khái quát hoá sang phòng khác.", true),
+      P("Cận dưới 60% của baseline suy ra từ tỉ lệ báo nhầm chung trên 92 cửa sổ normal phòng: baseline báo nhầm 72 cửa sổ, trong đó tối đa 42 thuộc buổi ghi lỗi, nên buổi thu đúng góp ít nhất 30/50. Con số 0% là kết quả của cả 5 fold, mỗi cửa sổ được test đúng một lần."),
+      P("Mức giảm này không đi kèm việc mô hình kém nhạy đi nói chung: báo nhầm trên normal ngoài gần như đứng yên (28,7% xuống 26,1%), tức là thay đổi tập trung vào miền phòng khách chứ không phải dịch ngưỡng toàn cục."),
+      P("Phần chưa chứng minh được: 50 cửa sổ đến từ 25 clip quay trong cùng một buổi, cách nhau vài phút, cùng một phòng, và có mặt trong tập huấn luyện (chia fold theo file). Với 0/50, cận trên 95% của tỉ lệ báo nhầm vẫn khoảng 6%, nhưng khả năng khái quát sang phòng khác chưa được kiểm chứng. Cần một buổi thu độc lập ở phòng khác trước khi dùng con số này để nghiệm thu."),
+
       H("9. Hiệu chỉnh xác suất và ngưỡng", HeadingLevel.HEADING_1),
       P(`Model chưa hiệu chỉnh cho xác suất lệch nền: ECE ${f4(cal.ece_ext_before)} trên tập ngoài. Temperature scaling (một tham số) đã thử và không sửa được vì lỗi là lệch nền chứ không phải quá tự tin. Dùng Platt scaling: p' = sigmoid(a·logit(p) + b), fit trên validation với a = ${f4(cal.platt_a)}, b = ${f4(cal.platt_b)}. ECE giảm còn ${f4(cal.ece_ext_after)} trên tập ngoài và ${f4(cal.ece_val_after)} trên validation. AUC không đổi (phép biến đổi đơn điệu).`, true),
       P("Ngưỡng vận hành đã quy đổi sang thang đã hiệu chỉnh: T_ALERT = 0.093 tương đương p_raw 0.40; T_CONFIRM = 0.200 tương đương p_raw 0.70."),
-      P(`ICBHI lệch thang mạnh: trên test AUC ${f4(src.icbhi.wheeze_auc)} nhưng 71% ca âm có p > 0.5. Fit Platt riêng cho miền ICBHI trên validation (a = ${f4(pd.icbhi.a)}, b = ${f4(pd.icbhi.b)}) đưa ECE validation từ ${f4(pd.icbhi.ece_before)} xuống ${f4(pd.icbhi.ece_after)}; áp sang test, tại T = 0.30 đạt recall 76% / specificity 75% / F1 0.755. Firmware chỉ dùng một bộ calibration cho mic ESP32, nên số ICBHI chỉ dùng để kết luận: xếp hạng tổng quát hoá được, thang xác suất thì phải hiệu chỉnh theo thiết bị.`),
+      P(`ICBHI lệch thang mạnh: trên test AUC ${f4(src.icbhi.wheeze_auc)} nhưng 71% ca âm có p > 0.5. Fit Platt riêng cho miền ICBHI trên validation (a = ${f4(pd.icbhi.a)}, b = ${f4(pd.icbhi.b)}) đưa ECE validation từ ${f4(pd.icbhi.ece_before)} xuống ${f4(pd.icbhi.ece_after)}; áp sang test, tại T = 0.30 đạt recall 76% / specificity 75% / F1 0.755. Các số này lấy từ calibrate_v8.py (chạy riêng, không có trong report_v8_ci.json). Cần đối chiếu lại script nếu trích dẫn trong bài báo. Firmware chỉ dùng một bộ calibration cho mic ESP32, nên số ICBHI chỉ dùng để kết luận: xếp hạng tổng quát hoá được, thang xác suất thì phải hiệu chỉnh theo thiết bị.`),
 
       H("10. Luật quyết định trên mạch", HeadingLevel.HEADING_1),
       P("Firmware trước đây áp hai lớp bỏ phiếu 2/3 nối tiếp: debounce trong ai_decide rồi vote3 trong ai_infer. Với wheeze, lớp thứ hai chỉ làm mất sự kiện. Đo trên tập ngoài với cửa sổ trượt 2,5 s:", true),
@@ -166,13 +207,17 @@ const doc = new Document({
       H("12. Hạn chế và điều kiện sử dụng", HeadingLevel.HEADING_1),
       B("• Ngưỡng 0.093 được fit trên dữ liệu công khai (SPRSound), chưa fit lại trên clip thu bằng chính mic INMP441 của mạch. Nếu đặc tính mic hoặc khoảng cách đặt khác, ngưỡng phải hiệu chỉnh lại. Trước khi bàn giao cần thu 20–30 phút audio bằng mạch thật (phòng yên tĩnh, có nói chuyện/TV/quạt, và có ca wheeze nếu có) rồi fit lại ngưỡng trên tập đó."),
       B("• Mức tăng AUC so với v5 chưa đủ ý nghĩa thống kê (KTC chứa 0). Cái tăng rõ là recall tại điểm vận hành và giảm báo nhầm trên thiết bị khác."),
-      B("• Kết quả mới dựa trên một lần chia train/validation/test theo bệnh nhân. Chưa chạy 5-fold group cross-validation nên chưa có mean ± std qua các fold; KTC trong báo cáo là bootstrap trên tập test hiện có."),
-      B("• ICBHI là bản ghi 4 kHz, khác miền thu; accuracy trên nguồn này thấp và không đại diện cho hiệu năng khi dùng ở nhà."),
+      B("• Kiểm định 5-fold (mục 7b) cho accuracy thấp hơn hẳn và dao động lớn (" + (KA ? pct(KA.acc.mean) : "") + " ± " + (KA ? pct(KA.acc.sd) : "") + ") so với con số của một lần chia ở mục 6. Mọi trích dẫn về hiệu năng phải dùng khoảng 5-fold, không dùng điểm 88,5%."),
+      B("• Bootstrap trên tập ngoài cho KTC hẹp hơn thực tế vì phần lớn ý nghĩa thống kê nằm ở biến thiên giữa các fold, không nằm ở biến thiên trong một tập test."),
+      B("• ICBHI là bản ghi 4 kHz, khác miền thu; accuracy trên nguồn này khoảng 42% qua 5 fold và không đại diện cho hiệu năng khi dùng ở nhà."),
       B("• Cần đặt máy gần nguồn âm hô hấp (near-field). Thí nghiệm khoảng cách cho thấy tiếng ho ở xa mic bị nhận thành Normal — đây là giới hạn vật lý, không phải lỗi model."),
+      B("• Mục 8b đã thu clip bằng chính mạch, nhưng mới một buổi thu đúng cách (25 clip, 50 cửa sổ). Chưa đủ để fit lại ngưỡng và calibration, và chưa đủ để kết luận khả năng khái quát sang phòng khác."),
+      B("• Bản ghi bị ghi quá gain sẽ làm sai toàn bộ đánh giá: nếu năng lượng dải 100–2000 Hz dưới 5% hoặc đỉnh mẫu trên 0,5 khi phòng yên tĩnh thì phải thu lại."),
       B("• Output là gợi ý mẫu âm thanh, không phải chẩn đoán y khoa."),
 
       H("13. Kết luận", HeadingLevel.HEADING_1),
-      P("v8 là bản đầu tiên có số liệu đo trên tập ngoại kiểm đã lọc trùng bệnh nhân, có khoảng tin cậy, có kiểm tra trên miền thiết bị khác và có hiệu chỉnh xác suất. So với v5, v8 tăng recall phát hiện wheeze từ 92,1% lên 97,4% tại cùng ngưỡng (specificity 64,4% → 71,6%), giảm báo nhầm wheeze trên mic điện thoại từ 4,5% xuống 0,3%, và đưa ECE từ 0,205 xuống 0,039. Model đã ở trạng thái triển khai được; phần còn thiếu để nghiệm thu trên thiết bị là thu clip bằng chính mạch và fit lại ngưỡng.", true),
+      P("v8 sửa được lỗi nhãn gốc (đơn vị mili-giây so với số mẫu), có tập ngoại kiểm lọc trùng bệnh nhân, có hiệu chỉnh xác suất và có kiểm định 5-fold. So với v5, v8 tăng recall wheeze tại điểm vận hành trên tập ngoài (92,1% → 97,4%), giảm báo nhầm wheeze trên mic điện thoại (4,5% → 0,3%) và đưa ECE từ 0,205 xuống 0,039.", true),
+      P(`Kết luận về mức hiệu năng phải dựa trên kiểm định 5-fold: accuracy ${KA ? pct(KA.acc.mean) : "—"} ± ${KA ? pct(KA.acc.sd) : "—"}, wheeze AUC ${KA ? f4(KA.auc.mean) : "—"} ± ${KA ? f4(KA.auc.sd) : "—"}, wheeze precision ${KA ? pct(KA.P.mean) : "—"}. Con số 88,5% accuracy của một lần chia đơn là trường hợp thuận lợi và không nên dùng làm số nghiệm thu. Model triển khai được về kỹ thuật (float32, chạy trên mạch). Về phương pháp: (1) báo cáo theo khoảng 5-fold thay cho một điểm đã làm; (2) đã thu clip bằng chính mạch và đánh giá ở mục 8b — trên 50 cửa sổ thu đúng cách mô hình không báo nhầm lần nào ở ngưỡng 0,40–0,86 trong khi baseline báo nhầm ít nhất 60%, recall ICBHI giữ 92%, nhưng mới một buổi thu nên chưa thể fit lại ngưỡng và chưa chứng minh khái quát sang phòng khác; (3) khoảng cách lớn tới mic vẫn là giới hạn vật lý chưa xử lý.`, true),
     ],
   }],
 });
