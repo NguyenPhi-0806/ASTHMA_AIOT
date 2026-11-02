@@ -47,7 +47,7 @@ def log(*a):
 D = KD.load_arm(FEAT, FOLDS)
 X, y, src, groups = D["X"], D["y"], D["src"], D["groups"]
 NCLS = int(y.max()) + 1
-assert NCLS == 4, "can features 4 lop (v8.2)"
+assert NCLS in (3, 4), "features phai co 3 hoac 4 lop, dang thay %d" % NCLS
 N_FOLDS = int(D["fold"].max()) + 1
 log("[%s] arm=%s include_ind=%s | %s %s | nhan %s | ind_repeat %.1f"
     % (TAG, ARM, INCLUDE_IND, FEAT, X.shape, np.bincount(y, minlength=4).tolist(), IND_REPEAT))

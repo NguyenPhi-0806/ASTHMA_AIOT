@@ -78,7 +78,8 @@ def metrics(th):
     # 2b. ban tron nhieu phong (chi co khi build --noise-all) — augmentation,
     #     khong phai mau that, bao rieng de khong lam dep ti le FP
     s = (src == "indomain_noisy") & (y == 0)
-    m["indomain_noisy_fp"] = wilson(int((pred[s] == 2).sum()), int(s.sum()))
+    if s.any():
+        m["indomain_noisy_fp"] = wilson(int((pred[s] == 2).sum()), int(s.sum()))
     # 3. wheeze recall tren wheeze + nhieu phong
     s = (src == "indomain_wz") & (y == 2)
     m["indomain_wz_recall"] = wilson(int((pred[s] == 2).sum()), int(s.sum()))
@@ -90,7 +91,8 @@ def metrics(th):
     s = y == 2
     m["all_wz_recall"] = wilson(int((pred[s] == 2).sum()), int(s.sum()))
     m["acc"] = wilson(int((pred == y).sum()), len(y))
-    m["macro_f1"] = (macro_f1(y, pred), None, None)
+    ncls = int(max(y.max(), pred.max())) + 1
+    m["macro_f1"] = (macro_f1(y, pred, ncls), None, None)
     return m, pred
 
 
@@ -159,6 +161,7 @@ def main():
     lines = []
     lines.append("| metric | base v8.2 | +in-domain | delta |")
     lines.append("|---|---|---|---|")
+    keys = [k for k in keys if k in mb and k in mi]
     for k in keys:
         d = mi[k][0] - mb[k][0] if (mi[k][0] == mi[k][0] and mb[k][0] == mb[k][0]) else float("nan")
         dstr = "n/a" if d != d else f"{d:+.3f}"

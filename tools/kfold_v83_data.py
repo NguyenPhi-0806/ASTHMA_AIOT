@@ -95,7 +95,7 @@ def choose_normals(tr, data, rng, cap=3000, ind_repeat=8.0, ind_share_max=0.25):
 
 def oversample_to(idx, y, rng, cls, target):
     pool = idx[y[idx] == cls]
-    if len(pool) >= target:
+    if len(pool) >= target or len(pool) == 0:   # lop khong ton tai (vd arm 3 lop: khong co cls 3)
         return idx
     return np.concatenate([idx, rng.choice(pool, target - len(pool), replace=True)])
 
