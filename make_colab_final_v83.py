@@ -37,7 +37,12 @@ os.makedirs(OUT, exist_ok=True)
 SEED = 42
 CAP = 3000
 IND_REPEAT = float(os.environ.get("KFOLD_IND_REPEAT", "4"))
+# "1" (mac dinh) = giu wheeze tron nhieu (bien the B)
+# "0"           = bo wheeze tron nhieu, chi hoc normal/cough phong (bien the A)
+KEEP_WZ = os.environ.get("KHOA_INROOM_WZ", "1") != "0"
 TARGET_FPR = float(os.environ.get("TARGET_FPR", "0.02"))
+SUFFIX = "A" if not KEEP_WZ else "B"
+HEADER_NAME = "Asthma_Model_v83_f32.h" if KEEP_WZ else "Asthma_Model_v83A_f32.h"
 
 
 def log(*a):
@@ -80,6 +85,9 @@ def oversample_to(idx, cls, target):
 tr = oversample_to(tr, 2, int(1.3 * CAP))
 tr = oversample_to(tr, 1, int(0.35 * CAP))
 tr = np.sort(tr)
+if not KEEP_WZ:
+    tr = tr[src[tr] != "indomain_wz"]
+    log("KHONG dung wheeze tron nhieu (KHOA_INROOM_WZ=0) -> bien the A")
 log("train", np.bincount(y[tr], minlength=3).tolist(), "| val", np.bincount(y[va], minlength=3).tolist())
 log("normal in-domain trong train: %d cua so (%.1f%% lop normal), wheeze nhieu: %d"
     % (st["ind_norm_used"], 100.0 * st["ind_norm_used"] / max(len(keep), 1),
@@ -129,7 +137,7 @@ Xtr = X[tr].astype(np.float32)[..., None]
 ytr = (y[tr], (y[tr] == 2).astype(np.float32))
 Xva = X[va].astype(np.float32)[..., None]
 yva_wz = (y[va] == 2).astype(int)
-path_keras = f"{OUT}/model_v83_final.keras"
+path_keras = f"{OUT}/model_v83_{SUFFIX}_final.keras"
 
 ds_tr = (tf.data.Dataset.from_tensor_slices((Xtr, ytr)).shuffle(4096, seed=SEED)
          .map(aug, num_parallel_calls=4).batch(64).prefetch(2))
@@ -235,7 +243,7 @@ else:
 # ---------- 5) export ---------------------------------------------------------
 conv = tf.lite.TFLiteConverter.from_keras_model(model)
 tfl = conv.convert()
-open(f"{OUT}/asthma_v83_float32.tflite", "wb").write(tfl)
+open(f"{OUT}/asthma_v83_{SUFFIX}_float32.tflite", "wb").write(tfl)
 log("tflite:", len(tfl), "bytes")
 
 it = tf.lite.Interpreter(model_content=tfl)
@@ -269,7 +277,7 @@ calib = dict(version="v8.3-final", date=time.strftime("%Y-%m-%d"), seed=SEED,
              protocol="3 lop (khop firmware), epochs 100, checkpoint val wheeze-AUC, "
                       "choose_normals uu tien du lieu phong, train tat ca tru 12.5% group val",
              features=os.path.basename(FEAT), n_windows=int(len(y)),
-             ind_repeat=IND_REPEAT, inroom_train=dict(
+             ind_repeat=IND_REPEAT, keep_wz_noisy=KEEP_WZ, inroom_train=dict(
                  normal=int(st["ind_norm_used"]), wheeze_noisy=int((src[tr] == "indomain_wz").sum())),
              platt_a=a_, platt_b=b_,
              ece_val_before=round(ece(pv_wz, yva_wz), 4),
@@ -277,9 +285,9 @@ calib = dict(version="v8.3-final", date=time.strftime("%Y-%m-%d"), seed=SEED,
              anchors=anchors, inroom_val=inroom,
              val_wheeze_auc=round(float(roc_auc_score(yva_wz, pv_wz)), 4),
              n_train=int(len(tr)), n_val=int(len(va)))
-json.dump(calib, open(f"{OUT}/calibration_v83.json", "w"), indent=1)
-np.savez(f"{OUT}/val_v83_probs.npz", cls=pv_cls, wz=pv_wz, y=y[va], src=src_va, groups=groups[va])
-log("xong: model + tflite + header + calibration_v83.json")
+json.dump(calib, open(f"{OUT}/calibration_v83_{SUFFIX}.json", "w"), indent=1)
+np.savez(f"{OUT}/val_v83_{SUFFIX}_probs.npz", cls=pv_cls, wz=pv_wz, y=y[va], src=src_va, groups=groups[va])
+log("xong: model + tflite + header + calibration_v83_%s.json" % SUFFIX)
 '''
 
 DRIVER = '''# Chay trong subprocess: log realtime, khong mat ket qua neu cell bi ngat.
@@ -357,6 +365,8 @@ if not os.path.exists(CAND):
 print("dung:", CAND, "| %.0f MB" % (os.path.getsize(CAND) / 1e6))
 os.environ["KFOLD_FEATURES"] = CAND
 os.environ["KFOLD_OUT"] = "/content/kfold"
+os.environ["KHOA_INROOM_WZ"] = "0"     # bien the A: khong hoc wheeze tron nhieu
+os.environ["KFOLD_VARIANT"] = "A"
 os.makedirs("/content/kfold", exist_ok=True)"""),
         mk("markdown", "## Train + Platt + ngưỡng + xuất header"),
         code("SCRIPT_B64 = " + repr(base64.b64encode(SCRIPT.encode()).decode()) + "\n"
@@ -372,12 +382,18 @@ for name, v in c["anchors"].items():
 print("in-room val:", json.dumps(c["inroom_val"], ensure_ascii=False))
 print("tflite:", os.path.getsize(f"{OUT}/asthma_v83_float32.tflite"), "bytes | header:",
       os.path.getsize(f"{OUT}/Asthma_Model_v83_f32.h"), "bytes")"""),
-        code(f"""# Sao luu san pham ve Drive
-import shutil
-for f in ("model_v83_final.keras", "asthma_v83_float32.tflite", "Asthma_Model_v83_f32.h",
-          "calibration_v83.json", "val_v83_probs.npz"):
-    shutil.copy(f"{{OUT}}/{{f}}", f"{DRIVE}/{{f}}")
-    print("backup", f)
+        code(f"""# Sao luu san pham ve Drive (ten file doi theo bien the A/B)
+import glob, os, shutil
+SUFFIX = "A" if os.environ.get("KFOLD_VARIANT", "B") == "A" else "B"
+files = (glob.glob(f"{{OUT}}/model_v83{{SUFFIX}}_final.keras")
+         + glob.glob(f"{{OUT}}/asthma_v83{{SUFFIX}}_float32.tflite")
+         + glob.glob(f"{{OUT}}/Asthma_Model_v83{{SUFFIX}}*_f32.h")
+         + glob.glob(f"{{OUT}}/calibration_v83{{SUFFIX}}.json")
+         + glob.glob(f"{{OUT}}/val_v83{{SUFFIX}}_probs.npz"))
+assert files, "khong thay san pham trong {{OUT}}"
+for f in files:
+    shutil.copy(f, f"{DRIVE}/")
+    print("backup", os.path.basename(f))
 print("xong —", "{DRIVE}")"""),
     ]
     nb = {"cells": cells,

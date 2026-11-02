@@ -38,12 +38,21 @@ def load(path, default=None):
         return default
 
 
+VARIANTS = [
+    # (tag, calibration, header) — dung bien the SAU CUNG co ca hai file
+    ("v8.3A", "Train_last/models/v8.3/calibration_v83_A.json",
+     "Train_last/esp32_headers/Asthma_Model_v83A_f32.h"),
+    ("v8.3B", "Train_last/models/v8.3/calibration_v83.json",
+     "Train_last/esp32_headers/Asthma_Model_v83_f32.h"),
+]
+
+
 def detect_model():
-    """v8.3 chi duoc coi la dang trien khai khi co CA calibration va header."""
-    cal83 = os.path.join(ROOT, "Train_last/models/v8.3/calibration_v83.json")
-    head83 = os.path.join(ROOT, "Train_last/esp32_headers/Asthma_Model_v83_f32.h")
-    if os.path.exists(cal83) and os.path.exists(head83):
-        return "v8.3", load(cal83), head83
+    """Chi coi mot bien the la dang trien khai khi co CA calibration va header."""
+    for tag, calp, headp in VARIANTS:
+        cal, head = os.path.join(ROOT, calp), os.path.join(ROOT, headp)
+        if os.path.exists(cal) and os.path.exists(head):
+            return tag, load(cal), head
     return "v8.1", load(os.path.join(ROOT, "Train_last/models/v8.1_calibration.json")), \
         os.path.join(ROOT, "Train_last/esp32_headers/Asthma_Model.h")
 
@@ -62,7 +71,8 @@ def copy(src, dst, dry, log):
 
 
 def readme(version, cal, kf, cs):
-    deployed_header = "Asthma_Model.h" if version == "v8.1" else "Asthma_Model_v83_f32.h"
+    deployed_header = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83A_f32.h",
+                       "v8.3B": "Asthma_Model_v83_f32.h"}[version]
     acc = kf.get("aggregate", {}).get("acc_new", {}) if kf else {}
     wz = kf.get("aggregate", {}).get("wz_rec_new", {}) if kf else {}
     acc_s = "%.1f%% ± %.1f%%" % (100 * acc["mean"], 100 * acc["sd"]) if acc else "—"
@@ -152,6 +162,11 @@ def main():
 
     version, cal, header = detect_model()
     log("model dang trien khai: %s" % version)
+    if version == "v8.1":
+        log("\n[!] Chua co artifact v8.3 (can CA header + calibration trong")
+        log("    Train_last/esp32_headers/ va Train_last/models/v8.3/).")
+        log("    Chay Train_Final_v83 tren Colab -> chep ve -> chay lai script nay.")
+        log("    Van tiep tuc lam moi goi nop theo v8.1 (an toan, chi la chua nang cap model).")
     ai = os.path.join(BUNDLE, "AI_Model")
     os.makedirs(ARCHIVE, exist_ok=True)
 
@@ -168,8 +183,10 @@ def main():
 
     # 2. artifact moi
     log("\n[2] chep artifact AI dang dung:")
+    hdr_dst = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83A_f32.h",
+               "v8.3B": "Asthma_Model_v83_f32.h"}[version]
     pairs = [
-        (header, os.path.join(ai, "Asthma_Model.h" if version == "v8.1" else "Asthma_Model_v83_f32.h")),
+        (header, os.path.join(ai, hdr_dst)),
         (os.path.join(ROOT, "Train_last/esp32_headers/ai_config.h"), os.path.join(ai, "ai_config.h")),
     ]
     if version == "v8.1":
@@ -180,11 +197,12 @@ def main():
              os.path.join(ai, "calibration_v81.json")),
         ]
     else:
+        suffix = version[-1]                       # "A" hoac "B"
+        calp = f"Train_last/models/v8.3/calibration_v83{'' if suffix == 'B' else '_' + suffix}.json"
         pairs += [
-            (os.path.join(ROOT, "Train_last/models/v8.3/asthma_v83_float32.tflite"),
-             os.path.join(ai, "asthma_v83_float32.tflite")),
-            (os.path.join(ROOT, "Train_last/models/v8.3/calibration_v83.json"),
-             os.path.join(ai, "calibration_v83.json")),
+            (os.path.join(ROOT, f"Train_last/models/v8.3/asthma_v83{suffix}_float32.tflite"),
+             os.path.join(ai, f"asthma_v83{suffix}_float32.tflite")),
+            (os.path.join(ROOT, calp), os.path.join(ai, f"calibration_v83{suffix}.json")),
         ]
     for src, dst in pairs:
         copy(src, dst, dry, log)
