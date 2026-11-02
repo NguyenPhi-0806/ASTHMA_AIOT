@@ -30,6 +30,11 @@ __pycache__/
 build/
 **/build/
 
+# --- Feature cache / probs: hang tram MB, tai sinh duoc bang tools/ ---
+trainV8/*.npz
+trainV8/*.keras
+trainV8/*.npy
+
 # --- Secrets (khong bao gio commit) ---
 secrets.h
 **/secrets.h
