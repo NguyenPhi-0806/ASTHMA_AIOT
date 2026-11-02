@@ -69,7 +69,10 @@ va = np.where(np.isin(groups, vg))[0]
 tr = np.where(~np.isin(groups, vg))[0]
 assert not (set(groups[tr]) & set(groups[va]))
 
-data = dict(y=y, src=src, is_ind=is_ind)
+# `drop` = mau bi loai khoi train cua arm base. Bien the A giu wheeze tong hop
+# o ca 2 arm, chi loai normal/cough phong -> do duoc tac dong rieng cua kien truc.
+data = dict(y=y, src=src, is_ind=is_ind,
+            drop=is_ind if KEEP_WZ else (is_ind & (src != "indomain_wz")))
 keep, st = KD.choose_normals(tr, data, rng, cap=CAP, ind_repeat=IND_REPEAT)
 tr_non0 = tr[y[tr] != 0]
 tr = np.sort(np.concatenate([tr_non0, keep]))
