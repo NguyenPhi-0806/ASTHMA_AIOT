@@ -1,14 +1,14 @@
 {
  "0": {
-  "session": "2026-10-11",
-  "all": 11,
-  "cough": 2,
-  "normal": 9
+  "session": "2026-11-02 10:47",
+  "all": 134,
+  "cough": 109,
+  "normal": 25
  },
  "1": {
-  "session": "2026-11-02",
-  "all": 97,
-  "cough": 72,
-  "normal": 25
+  "session": "2026-11-02 16:22",
+  "all": 98,
+  "cough": 53,
+  "normal": 45
  }
 }
