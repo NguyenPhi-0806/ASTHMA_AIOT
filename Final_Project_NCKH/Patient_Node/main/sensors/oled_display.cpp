@@ -161,10 +161,19 @@ static void drawWaveform(const int16_t *wave, int waveLen) {
   // Duong co so
   display.drawFastHLine(0, midY, SCREEN_WIDTH, SSD1306_WHITE);
 
-  // Moi cot 1 diem mau cua man hinh = 1 sample
-  for (int x = 0; x < SCREEN_WIDTH && x < waveLen; x++) {
-
-    int32_t v = ((int32_t)wave[x] * halfH) / maxAmp;
+  // Moi cot = peak cua 1 stride (waveLen 8192 ~ 0.5s -> stride 64):
+  // dot noi nao cung kin ngang man hinh. Floor 300 nhu ban goc: im that xep.
+  int stride = waveLen / SCREEN_WIDTH;
+  if (stride < 1) stride = 1;
+  for (int x = 0; x < SCREEN_WIDTH; x++) {
+    int32_t peak = 0;
+    for (int k = 0; k < stride; k++) {
+      int idx = x * stride + k;
+      if (idx >= waveLen) break;
+      int32_t a = wave[idx] < 0 ? -(int32_t)wave[idx] : (int32_t)wave[idx];
+      if (a > peak) peak = a;
+    }
+    int32_t v = (peak * halfH) / maxAmp;
 
     if (v > halfH) {
       v = halfH;
@@ -176,11 +185,11 @@ static void drawWaveform(const int16_t *wave, int waveLen) {
 
     int y = midY - v;
 
-    if (y == midY) {
+    if (v == 0) {
       display.drawPixel(x, midY, SSD1306_WHITE);
     } else {
-      display.drawFastVLine(x, (y < midY ? y : midY), abs(v) + 1,
-                            SSD1306_WHITE);
+      // Doi xung tren-duoi: song kin man hinh.
+      display.drawFastVLine(x, y, 2 * v + 1, SSD1306_WHITE);
     }
   }
 }

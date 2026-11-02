@@ -7,6 +7,7 @@
 #include "ai_dsp.h"
 #include "ai_decision.h"
 #include "ai_vad.h"
+#include "ai_tflm.h"  // runner chung ai_tflm_run_float/int8 (dinh nghia 1 lan o .cpp)
 
 typedef void (*ai_tflm_invoke_fn)(const int8_t *in, float *prob_out);
 typedef void (*ai_tflm_invoke_f32_fn)(const float *in, float *prob_out);
@@ -24,6 +25,9 @@ static ai_tflm_invoke_fn ai_tflm_invoke __attribute__((unused)) = ai_tflm_stub;
 static ai_tflm_invoke_f32_fn ai_tflm_f32_invoke __attribute__((unused)) = ai_tflm_f32_stub;
 #ifndef AI_USE_FLOAT_MODEL
 #define AI_USE_FLOAT_MODEL 0
+#endif
+#ifndef AI_COOLDOWN_SUSPECT_SEC
+#define AI_COOLDOWN_SUSPECT_SEC 15
 #endif
 
 typedef enum {
@@ -74,12 +78,22 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
                 tin_f[_i * 129 + _f] = _v;
             }
     }
-    ai_tflm_f32_invoke(tin_f, prob);
+#ifdef ARDUINO
+    // Tren mach: con tro ai_tflm_f32_invoke la static theo TU (TU nay khong
+    // thay duoc ham that sau init) -> goi runner chung trong ai_tflm.cpp.
+    if (!ai_tflm_run_float(tin_f, prob)) ai_tflm_f32_invoke(tin_f, prob);
+#else
+    ai_tflm_f32_invoke(tin_f, prob);  // host-test tiem fake qua con tro
+#endif
 #else
     static int8_t tin[AI_N_MELS * 129];
     ai_mel_to_int8(mel_buf, AI_GLOBAL_MIN_DB, AI_GLOBAL_MAX_DB,
                    AI_INPUT_SCALE, AI_INPUT_ZERO_POINT, tin);
-    ai_tflm_invoke(tin, prob);
+#ifdef ARDUINO
+    if (!ai_tflm_run_int8(tin, prob)) ai_tflm_invoke(tin, prob);
+#else
+    ai_tflm_invoke(tin, prob);  // host-test tiem fake qua con tro
+#endif
 #endif
     s->last_prob[0] = prob[0];
     s->last_prob[1] = prob[1];
@@ -92,10 +106,22 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
     s->votes[2] = single;
     if (s->n_votes < 3) s->n_votes++;
 
-    if (s->n_votes < 3) return AI_EV_NONE;  // chua du 3 chu ky
-    int v = ai_vote3(s->votes[0], s->votes[1], s->votes[2]);
+    // Wheeze/suspected da qua debounce 2/3 trong ai_decide -> KHONG vote3 lan 2
+    // (do tren tap sach: bo vote3 tang recall 86.8% -> 92.1%, spec 57.7% -> 56.7%).
+    // Normal/Cough van qua vote3 de giam nhieu hien thi.
+    int v;
+    if (single == 2 || single == 3) {
+        v = single;
+    } else {
+        if (s->n_votes < 3) return AI_EV_NONE;  // chua du 3 chu ky
+        v = ai_vote3(s->votes[0], s->votes[1], s->votes[2]);
+    }
     if (v == 2 || v == 3) {
-        if (s->now_ms - s->last_alert_ms < (unsigned long)AI_COOLDOWN_SEC * 1000UL)
+        // Cooldown rieng: WHEEZE 30s, SUSPECTED 15s; NORMAL/COUGH khong cooldown.
+        // Con keo dai van co alert lap + trace, khong im lang.
+        unsigned long cd = (v == 2) ? (unsigned long)AI_COOLDOWN_SEC * 1000UL
+                                    : (unsigned long)AI_COOLDOWN_SUSPECT_SEC * 1000UL;
+        if (s->now_ms - s->last_alert_ms < cd)
             return AI_EV_NONE;  // cooldown chong bao don
         s->last_alert_ms = s->now_ms;
         return (v == 2) ? AI_EV_WHEEZE : AI_EV_SUSPECTED_WHEEZE;

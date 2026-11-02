@@ -23,12 +23,10 @@ static inline void ai_decision_reset(void) {
   ai_debounce_filled = 0;
 }
 
-// p[3]: xac suat sau temperature scaling + softmax. Tra ve quyet dinh + ghi label ra *is_suspected.
+// p[3]: xac suat sau temperature scaling + softmax.
+// Debounce truoc UNCERTAIN: cua so yeu (max<0.4) nhung p_wheeze>=t_alert
+// van duoc dem vao 2/3 -> SUSPECTED, khong bi nuot mat (tang recall sang loc).
 static inline ai_decision_t ai_decide(const float p[3], float t_alert, float t_confirm) {
-  float mx = p[0] > p[1] ? p[0] : p[1];
-  mx = mx > p[2] ? mx : p[2];
-  if (mx < AI_UNCERTAIN_THR) return AI_OUT_UNCERTAIN;
-
   ai_debounce_buf[ai_debounce_pos] = (p[AI_CLASS_WHEEZE] >= t_alert) ? 1.0f : 0.0f;
   ai_debounce_pos = (ai_debounce_pos + 1) % AI_DEBOUNCE_N;
   if (ai_debounce_filled < AI_DEBOUNCE_N) ai_debounce_filled++;
@@ -41,11 +39,15 @@ static inline ai_decision_t ai_decide(const float p[3], float t_alert, float t_c
       return AI_OUT_SUSPECTED_WHEEZE;
     }
   }
+  float mx = p[0] > p[1] ? p[0] : p[1];
+  mx = mx > p[2] ? mx : p[2];
+  if (mx < AI_UNCERTAIN_THR) return AI_OUT_UNCERTAIN;
   int arg = 0;
   if (p[1] > p[arg]) arg = 1;
   if (p[2] > p[arg]) arg = 2;
-  // Khong co muc confirm (t_confirm<0): argmax Wheeze cung chi la SUSPECTED.
-  if (arg == AI_CLASS_WHEEZE && t_confirm < 0.0f) return AI_OUT_SUSPECTED_WHEEZE;
+  // Khong co muc confirm (t_confirm<0) hoac chua dat nguong confirm: chi SUSPECTED.
+  if (arg == AI_CLASS_WHEEZE && (t_confirm < 0.0f || p[AI_CLASS_WHEEZE] < t_confirm))
+    return AI_OUT_SUSPECTED_WHEEZE;
   return (ai_decision_t)arg;
 }
 #endif

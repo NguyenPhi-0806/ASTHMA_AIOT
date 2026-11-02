@@ -1,13 +1,23 @@
 #ifndef APP_STATE_H
 #define APP_STATE_H
 // May trang thai Patient Node: IDLE / CHECK (thu 5s mot lan) / MONITOR (VAD lien tuc).
-// Logic thuan (khong Arduino) de test host. SLEEP uu tien huy moi luc.
+// Logic thuan (khong Arduino) de test host duoc.
+// Nut SLEEP thuc chat la STOP logic (ve IDLE + tat mic), KHONG phai esp light/deep-sleep.
+// Tu-STOP 30ph MONITOR khong event do main.ino dam nhiem (app_ctx_reset).
 // CHECK chay 1 capture qua session 3 lan (vote dong nhat) de dung chung pipeline debounce.
 // Bo dem check_buf (160KB) do main.ino cap trong PSRAM, header chi giu con tro.
 #include <stdint.h>
 #include <string.h>
 #include "ai_vad.h"
 #include "ai_infer.h"
+
+// Nhan watchdog giua 3 lan infer lien tiep o CHECK (moi lan ~1-2.5s DSP+AI).
+#if defined(ARDUINO)
+#include <Arduino.h>
+#define APP_YIELD() yield()
+#else
+#define APP_YIELD() ((void)0)
+#endif
 
 #define APP_DEBOUNCE_MS 50
 #define APP_CHECK_BLOCKS (AI_TOTAL_SAMPLES / AI_VAD_BLOCK)  // 50 khoi x 1600 mau
@@ -121,9 +131,15 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
         if (c->check_fill >= APP_CHECK_BLOCKS) {
             ai_event_t e = AI_EV_NONE;
             ai_decision_reset();
-            c->session.now_ms = now_ms;
-            for (int i = 0; i < 3; i++)
+            // 3 lan chay PHAI cach nhau > cooldown (WHEEZE 30s / SUSPECT 15s):
+            // dung chung now_ms thi neu lan 1 ra WHEEZE, lan 2-3 bi cooldown
+            // nuot -> e cuoi = NONE -> OLED khong bao gi hien ket qua CHECK.
+            for (int i = 0; i < 3; i++) {
+                c->session.now_ms = now_ms + (uint32_t)i *
+                    ((uint32_t)AI_COOLDOWN_SEC * 1000UL + 1000UL);
                 e = ai_session_run(&c->session, c->check_buf, c->mel);
+                APP_YIELD();
+            }
             c->check_fill = 0;
             c->state = APP_IDLE;
             c->last_event = e;

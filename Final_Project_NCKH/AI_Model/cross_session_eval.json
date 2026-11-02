@@ -1,0 +1,35 @@
+{
+  "note": "Danh gia cheo buoi (folds_session.json, 2 fold). So lieu tran tu kfold_cs_eval.md tren Colab; lam tron 1 chu so thap phan.",
+  "n_windows": { "ind_normal": 140, "ind_cough": 330, "icbhi_wz": 1318, "ind_wz": 1012 },
+  "folds": {
+    "0": "2026-11-02 10:47 - 25 clip normal (50 cua so), test voi train chi co buoi chieu",
+    "1": "2026-11-02 16:22 - 45 clip normal (90 cua so), test voi train chi co buoi sang"
+  },
+  "base": {
+    "icbhi_wz_recall": 0.948,
+    "indomain_fp": 0.764,
+    "indomain_fp_ci": [0.69, 0.83],
+    "indomain_wz_recall": 0.975,
+    "indomain_cough_recall": 0.933,
+    "clean_normal_fp": 0.333,
+    "acc": 0.520,
+    "macro_f1": 0.566
+  },
+  "indomain": {
+    "icbhi_wz_recall": 0.953,
+    "indomain_fp": 0.0,
+    "indomain_fp_ci": [0.0, 0.03],
+    "indomain_wz_recall": 0.994,
+    "indomain_cough_recall": 0.894,
+    "clean_normal_fp": 0.377,
+    "acc": 0.557,
+    "macro_f1": 0.582
+  },
+  "paired": {
+    "indomain_fp": { "per_fold": [-0.860, -0.711], "mean": -0.786, "sd": 0.105 },
+    "icbhi_wz_recall": { "per_fold": [-0.004, 0.011], "mean": 0.004, "sd": 0.011 },
+    "indomain_wz_recall": { "per_fold": [0.016, 0.021], "mean": 0.018, "sd": 0.003 },
+    "indomain_cough_recall": { "per_fold": [-0.058, 0.0], "mean": -0.029, "sd": 0.041 },
+    "clean_normal_fp": { "per_fold": [0.109, -0.023], "mean": 0.043, "sd": 0.094 }
+  }
+}

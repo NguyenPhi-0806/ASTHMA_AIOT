@@ -19,7 +19,7 @@ static int s_qhead = 0;
 static int s_qcount = 0;
 static int s_qdropped = 0;
 
-static uint32_t s_seen[SECURE_SEEN_DEPTH];
+static uint64_t s_seen[SECURE_SEEN_DEPTH];  // (nid<<32)|seq: dedup theo node
 static int s_seen_pos = 0;
 static int s_seen_n = 0;
 
@@ -177,11 +177,16 @@ int secure_queue_count(void) { return s_qcount; }
 int secure_queue_dropped(void) { return s_qdropped; }
 
 int secure_seen(uint32_t seq) {
+    return secure_seen_node(0, seq);  // legacy: nid=0
+}
+
+int secure_seen_node(uint32_t nid, uint32_t seq) {
+    uint64_t key = ((uint64_t)nid << 32) | seq;
     int i;
     for (i = 0; i < s_seen_n; i++) {
-        if (s_seen[i] == seq) return 1;
+        if (s_seen[i] == key) return 1;
     }
-    s_seen[s_seen_pos] = seq;
+    s_seen[s_seen_pos] = key;
     s_seen_pos = (s_seen_pos + 1) % SECURE_SEEN_DEPTH;
     if (s_seen_n < SECURE_SEEN_DEPTH) s_seen_n++;
     return 0;
@@ -233,7 +238,13 @@ static void on_espnow_recv(const uint8_t *mac, const uint8_t *data, int len) {
 
 int secure_espnow_init(void) {
     WiFi.mode(WIFI_STA);
-    WiFi.disconnect();
+    // ESP-NOW phai chung kenh voi STA: dung kenh AP hien tai neu da noi,
+    // chi dung WIFI_CHANNEL khi chua associate ( tranh de channel AP nhu ban cu).
+    uint8_t ch = WiFi.channel();
+    if (ch == 0) {
+        WiFi.disconnect();
+        ch = WIFI_CHANNEL;
+    }
     if (esp_now_init() != ESP_OK) return -1;
     esp_now_register_send_cb(on_espnow_sent);
     esp_now_register_recv_cb(on_espnow_recv);
@@ -241,15 +252,28 @@ int secure_espnow_init(void) {
     memset(&peer, 0, sizeof(peer));
     const uint8_t mac[6] = GATEWAY_MAC;
     memcpy(peer.peer_addr, mac, 6);
-    peer.channel = WIFI_CHANNEL;
+    peer.channel = ch;
     peer.encrypt = false;  // bao mat o lop AES-GCM, khong dung ESP-NOW encrypt
     if (esp_now_add_peer(&peer) != ESP_OK) return -2;
-    esp_wifi_set_channel(WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
     return 0;
+}
+
+// Dong bo lai kenh ESP-NOW theo STA (goi dinh ky: WiFi reconnect co the doi kenh).
+void secure_espnow_resync(void) {
+    uint8_t ch = WiFi.channel();
+    if (ch == 0) ch = WIFI_CHANNEL;  // OFFLINE: ve kenh khoi tao cua peer
+    esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
 }
 
 void secure_espnow_poll(uint32_t now_ms) {
     static const uint8_t mac[6] = GATEWAY_MAC;
+    // Gateway chua cau hinh (MAC = broadcast placeholder): khong goi — het loi
+    // "Peer channel ... send fail" spam, vi khong co ai nhan packet ca.
+    if (mac[0] == 0xFF && mac[1] == 0xFF && mac[2] == 0xFF &&
+        mac[3] == 0xFF && mac[4] == 0xFF && mac[5] == 0xFF) {
+        return;
+    }
     if (!s_inflight) {
         if (s_qcount == 0) return;
         Secure_Packet_t pkt;
@@ -275,7 +299,9 @@ void secure_espnow_poll(uint32_t now_ms) {
     }
     if (now_ms - s_last_send_ms < SECURE_ACK_TIMEOUT_MS) return;
     if (s_retries >= SECURE_RETRY_MAX) {
-        secure_queue_push_front(&s_inflight_pkt);  // tra hang doi
+        // Gateway chet: cho goi ket xuong cuoi (nhuong luot goi khac),
+        // khong push_front gay head-of-line blocking.
+        secure_queue_push(&s_inflight_pkt);
         s_inflight = 0;
         s_retries = 0;
         return;

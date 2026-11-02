@@ -9,9 +9,11 @@
 
 #define INMP441_SAMPLE_RATE 16000
 
-// Ring buffer 1 giay audio (int16 PCM), dung lam nguon "pre-roll" cho
-// auto-capture VA cho waveform OLED
-#define INMP441_RING_BUFFER_SIZE 16000
+// Ring buffer audio (int16 PCM), dung lam nguon "pre-roll" cho auto-capture
+// VA cho waveform OLED. 5 giay: phai chua duoc ca quang loop bi chan luc
+// DSP+AI chay (~3.7s) o task drain khac core -> khong mat audio.
+// Vung nho cap phat o PSRAM (160KB khong vua SRAM).
+#define INMP441_RING_BUFFER_SIZE 80000
 
 bool inmp441_init();
 void inmp441_update();

@@ -14,7 +14,7 @@
 // Push data moi 1 phut - va chi tinh la hop le neu finger duoc giu
 // LIEN TUC suot ca cua so 1 phut do (rut tay ra giua chung la coi nhu
 // cua so do khong hop le, gui 0 / NO FINGER)
-#define SEND_INTERVAL_MS 1000
+#define SEND_INTERVAL_MS 60000  // 1 phut/lan (ban cu 1000ms spam cloud + hao pin)
 
 // Virtual pins (tao trong Blynk Console -> Datastreams)
 // V0 = Heart Rate (BPM)

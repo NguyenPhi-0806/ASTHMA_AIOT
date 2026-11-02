@@ -53,6 +53,13 @@ bool ai_tflm_init(void);
 bool ai_tflm_run(const float *in585, float *prob_out);
 uint32_t ai_tflm_last_latency_ms(void);
 size_t ai_tflm_arena_used(void);
+int ai_tflm_model_bytes(void);
 const char *ai_tflm_error(void);
+// Duong chay CHUNG cho moi TU (dinh nghia 1 lan trong ai_tflm.cpp):
+// con tro ai_tflm_invoke/_f32_invoke la static theo TU nen TU khac khong
+// thay duoc ham that sau init — session THAT phai goi 2 ham nay.
+bool ai_tflm_is_ready(void);  // s_interp != null
+bool ai_tflm_run_float(const float *in, float *prob_out);
+bool ai_tflm_run_int8(const int8_t *in, float *prob_out);
 
 #endif

@@ -14,8 +14,9 @@
 #include "gps_parse.h"
 #include "config/secrets.h"
 
-static uint8_t s_node_mac[6];
-static bool s_have_peer = false;
+#define GW_MAX_PEERS 4  // nha nhieu node: hoc toi da 4 MAC
+static uint8_t s_peers[GW_MAX_PEERS][6];
+static int s_npeers = 0;
 static Secure_Packet_t s_last_pkt;
 static bool s_have_last = false;
 // Counter: ghi trong ESP-NOW callback (WiFi task), doc trong loop -> volatile.
@@ -26,7 +27,7 @@ static uint32_t s_last_env = 0, s_last_status = 0;
 static char s_json[512];
 
 // Event ACCEPT cho loop publish (khong goi WiFi/MQTT trong recv callback).
-#define GW_PEND_DEPTH 8
+#define GW_PEND_DEPTH 32
 static Node_Payload_t s_pend_payload[GW_PEND_DEPTH];
 static uint32_t s_pend_seq[GW_PEND_DEPTH];
 static volatile int s_pend_head = 0, s_pend_tail = 0;
@@ -37,6 +38,7 @@ static volatile uint32_t s_flag_dup_seq = 0;
 static HardwareSerial GpsSerial(1);
 static char s_gps_line[128];
 static int s_gps_len = 0;
+static bool s_ntp_try = false;  // NTP thu 1 lan/boot khi WiFi len (that bai -> time_ok=0)
 
 static void on_recv(const uint8_t *mac, const uint8_t *data, int len) {
     if (len != (int)sizeof(Secure_Packet_t)) { s_drops++; return; }
@@ -47,31 +49,44 @@ static void on_recv(const uint8_t *mac, const uint8_t *data, int len) {
     Secure_Packet_t ack;
     gw_verdict_t v = gw_on_packet(&pkt, &pl, &seq, &ack);
     if (v == GW_DROP) { s_drops++; s_flag_drop = true; return; }
-    // Hoc MAC Node tu goi dau tien de gui ACK (replay dung MAC da hoc).
-    const uint8_t *reply = mac ? mac : (const uint8_t *)s_node_mac;
-    if (!s_have_peer && mac) {
-        memcpy(s_node_mac, mac, 6);
-        esp_now_peer_info_t peer;
-        memset(&peer, 0, sizeof(peer));
-        memcpy(peer.peer_addr, mac, 6);
-        peer.channel = WIFI_CHANNEL;
-        peer.encrypt = false;
-        if (esp_now_add_peer(&peer) != ESP_OK) { s_ack_fail++; s_drops++; return; }
-        s_have_peer = true;
+    if (v == GW_DUP) {
+        if (mac) esp_now_send(mac, (const uint8_t *)&ack, sizeof(ack));
+        s_dups++; s_flag_dup = true; s_flag_dup_seq = seq; return;
     }
-    if (esp_now_send(reply, (const uint8_t *)&ack, sizeof(ack)) != ESP_OK) s_ack_fail++;
+    // ACCEPT: vao hang doi truoc, chi ACK khi vao duoc (backpressure).
+    // Hang day -> rot ban cu nhat (co dem s_pub_pending) roi moi nhan ban moi:
+    // seq da seen nen retry se DUP, bo la mat vinh vien neu return som o day.
+    int next = (s_pend_tail + 1) % GW_PEND_DEPTH;
+    if (next == s_pend_head) {
+        s_pend_head = (s_pend_head + 1) % GW_PEND_DEPTH;
+        s_pub_pending++;
+        next = (s_pend_tail + 1) % GW_PEND_DEPTH;
+    }
+    s_pend_payload[s_pend_tail] = pl;
+    s_pend_seq[s_pend_tail] = seq;
+    s_pend_tail = next;
+    s_events++;
+    // Hoc peer (toi da GW_MAX_PEERS) de gui ACK; qua han -> dem ack_fail.
+    const uint8_t *reply = mac;
+    if (mac) {
+        bool known = false;
+        for (int i = 0; i < s_npeers; i++)
+            if (memcmp(s_peers[i], mac, 6) == 0) { known = true; break; }
+        if (!known) {
+            if (s_npeers >= GW_MAX_PEERS) { s_ack_fail++; return; }
+            esp_now_peer_info_t peer;
+            memset(&peer, 0, sizeof(peer));
+            memcpy(peer.peer_addr, mac, 6);
+            peer.channel = WIFI_CHANNEL;
+            peer.encrypt = false;
+            if (esp_now_add_peer(&peer) != ESP_OK) { s_ack_fail++; return; }
+            memcpy(s_peers[s_npeers], mac, 6);
+            s_npeers++;
+        }
+    }
+    if (reply && esp_now_send(reply, (const uint8_t *)&ack, sizeof(ack)) != ESP_OK) s_ack_fail++;
     memcpy(&s_last_pkt, &pkt, sizeof(pkt));
     s_have_last = true;
-    if (v == GW_DUP) { s_dups++; s_flag_dup = true; s_flag_dup_seq = seq; return; }
-    s_events++;
-    int next = (s_pend_tail + 1) % GW_PEND_DEPTH;
-    if (next != s_pend_head) {
-        s_pend_payload[s_pend_tail] = pl;
-        s_pend_seq[s_pend_tail] = seq;
-        s_pend_tail = next;
-    } else {
-        s_pub_pending++;  // hang doi day: dem lai, khong publish (bao toan ACK)
-    }
 }
 
 // Drain event da ACCEPT -> JSON -> MQTT. Chay trong loop (context WiFi an toan).
@@ -80,7 +95,10 @@ static void drain_events(void) {
         Node_Payload_t pl = s_pend_payload[s_pend_head];
         uint32_t seq = s_pend_seq[s_pend_head];
         s_pend_head = (s_pend_head + 1) % GW_PEND_DEPTH;
-        int n = gw_pack_json(&pl, seq, &s_env, -100, millis(), s_json, sizeof(s_json));
+        time_t now_s = time(NULL);
+        uint32_t epoch = (now_s > (time_t)1700000000) ? (uint32_t)now_s : 0;
+        int n = gw_pack_json(&pl, seq, &s_env, -100, millis(), epoch, epoch != 0,
+                             s_json, sizeof(s_json));
         if (n > 0) {
             if (uplink_publish_record(s_json) == UPLINK_SENT) s_pub_ok++;
             else s_pub_pending++;
@@ -145,6 +163,15 @@ void loop() {
     uint32_t now = millis();
 
     uplink_poll(now);
+    // NTP + giu ESP-NOW cung kenh STA (WiFi reconnect doi kenh).
+    if (WiFi.status() == WL_CONNECTED) {
+        if (!s_ntp_try) {
+            s_ntp_try = true;
+            configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+        }
+        uint8_t ch = WiFi.channel();
+        if (ch != 0) esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+    }
     gps_poll();
     drain_events();
     if (s_flag_drop) { s_flag_drop = false; Serial.println("[GW] DROP (tag/type)"); }
@@ -163,12 +190,14 @@ void loop() {
 
     if (now - s_last_status >= GW_STATUS_INTERVAL_MS) {
         s_last_status = now;
-        char st[160];
+        char st[224];  // du cho qdrop/ack_fail (snprintf cat an toan neu tran)
         snprintf(st, sizeof(st),
                  "{\"uptime_ms\":%lu,\"events\":%lu,\"dups\":%lu,\"drops\":%lu,"
-                 "\"pub_ok\":%lu,\"pub_pending\":%lu,\"wifi\":%d,\"mqtt\":%d}",
+                 "\"pub_ok\":%lu,\"pub_pending\":%lu,\"qdrop\":%d,\"ack_fail\":%lu,"
+                 "\"wifi\":%d,\"mqtt\":%d}",
                  (unsigned long)now, (unsigned long)s_events, (unsigned long)s_dups,
                  (unsigned long)s_drops, (unsigned long)s_pub_ok, (unsigned long)s_pub_pending,
+                 uplink_queue_dropped(), (unsigned long)s_ack_fail,
                  WiFi.status() == WL_CONNECTED, uplink_connected());
         uplink_publish_status(st);
     }
@@ -182,8 +211,12 @@ void loop() {
                           (unsigned long)s_drops, (unsigned long)s_pub_ok,
                           (unsigned long)s_pub_pending, s_env.valid_mask);
         } else if (cmd == "replay" && s_have_last) {
+#ifdef GW_DEBUG_REPLAY
             Serial.println("[GW] replay last packet (DEV-GW02)");
             on_recv(NULL, (const uint8_t *)&s_last_pkt, sizeof(s_last_pkt));
+#else
+            Serial.println("[GW] replay tat (bat GW_DEBUG_REPLAY khi test DEV-GW02)");
+#endif
         }
     }
     delay(5);

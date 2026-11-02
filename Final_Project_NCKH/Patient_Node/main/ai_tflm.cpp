@@ -18,13 +18,14 @@
 static uint8_t *s_arena = nullptr;
 static tflite::MicroInterpreter *s_interp = nullptr;
 static TfLiteTensor *s_in = nullptr;
-static TfLiteTensor *s_out = nullptr;
+static TfLiteTensor *s_out = nullptr;      // softmax 3 lop [1,3] (Normal/Cough/Wheeze cu)
+static TfLiteTensor *s_out_wz = nullptr;   // sigmoid wheeze [1,1] (model 2 dau ra v4/v5)
 static uint32_t s_lat = 0;
 static size_t s_used = 0;
 static const char *s_err = "";
 
 static void ai_tflm_f32_real(const float *in, float *prob_out) {
-    if (!s_interp || !s_in || !s_out) {
+    if (!s_interp || !s_in || !s_out || !s_out_wz) {
         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
         return;
     }
@@ -35,19 +36,32 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
         return;
     }
     s_lat = millis() - t0;
-    float raw[3];
-    raw[0] = s_out->data.f[0];
-    raw[1] = s_out->data.f[1];
-    raw[2] = s_out->data.f[2];
-    ai_temp_renorm(raw, AI_TEMPERATURE);
-    prob_out[0] = raw[0];
-    prob_out[1] = raw[1];
-    prob_out[2] = raw[2];
+    // Model 2 dau ra doc lap: softmax 3 lop + sigmoid wheeze. Ghep thanh 1 vector
+    // 3 phan tong=1 de giu nguyen quyet dinh/debounce/OLED: p_wheeze giu nguyen,
+    // Normal/Cough lay tu softmax roi co lai theo (1-p_wheeze).
+    float pw = s_out_wz->data.f[0];
+    if (pw < 0.0f) pw = 0.0f;
+    if (pw > 1.0f) pw = 1.0f;
+    // Platt scaling fit tren VAL (v8): p' = sigmoid(a*logit(p)+b). Nguong trong
+    // ai_config.h da doi sang thang p' nen quyet dinh khong doi, chi con so tin
+    // cay hien thi la dung (ECE 0.205 -> 0.039 tren tap sach).
+    {
+        const float eps = 1e-4f;
+        float q = pw < eps ? eps : (pw > 1.0f - eps ? 1.0f - eps : pw);
+        float z = logf(q / (1.0f - q));
+        pw = 1.0f / (1.0f + expf(-(AI_PLATT_A * z + AI_PLATT_B)));
+    }
+    float rest = 1.0f - pw;
+    prob_out[0] = rest * s_out->data.f[0];
+    prob_out[1] = rest * s_out->data.f[1];
+    prob_out[2] = pw;
 }
 
 #if !AI_USE_FLOAT_MODEL
 static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
-    if (!s_interp || !s_in || !s_out) {
+    // model 2 dau ra chi deploy float32 -> int8 duong nay khong ho tro
+    // shortcut: int8 multi-task chua lam, nang len khi that su can ban int8
+    if (!s_interp || !s_in || !s_out || s_out_wz) {
         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
         return;
     }
@@ -90,6 +104,7 @@ bool ai_tflm_init(void) {
     resolver.AddRelu();
     resolver.AddMul();  // Dropout de lai phep nhan scale o inference (log: opcode MUL)
     resolver.AddAdd();  // Bias cong rieng chua fuse (log: opcode ADD)
+    resolver.AddLogistic();  // dau sigmoid wheeze cua model 2 dau ra (v4/v5)
 #if !AI_USE_FLOAT_MODEL
     resolver.AddQuantize();
     resolver.AddDequantize();
@@ -102,19 +117,32 @@ bool ai_tflm_init(void) {
         return false;
     }
     s_in = s_interp->input(0);
-    s_out = s_interp->output(0);
+    // Model 2 dau ra: thu tu output khong dam bao -> nhan dien bang kich thuoc
+    // (softmax 3 lop ket thuc bang 3; sigmoid wheeze ket thuc bang 1).
+    s_out = nullptr;
+    s_out_wz = nullptr;
+    for (size_t i = 0; i < s_interp->outputs_size(); i++) {
+        TfLiteTensor *t = s_interp->output(i);
+        if (!t) continue;
+        int last = t->dims->data[t->dims->size - 1];
+        if (last == AI_NUM_CLASSES)
+            s_out = t;
+        else if (last == 1)
+            s_out_wz = t;
+    }
 #if AI_USE_FLOAT_MODEL
-    if (!s_in || !s_out || s_in->type != kTfLiteFloat32 || s_out->type != kTfLiteFloat32) {
-        s_err = "IO khong phai float32 (sai model?)";
+    if (!s_in || !s_out || !s_out_wz || s_in->type != kTfLiteFloat32 ||
+        s_out->type != kTfLiteFloat32 || s_out_wz->type != kTfLiteFloat32) {
+        s_err = "IO khong phai float32 2 dau ra (sai model?)";
         s_interp = nullptr;
-        s_in = s_out = nullptr;
+        s_in = s_out = s_out_wz = nullptr;
         return false;
     }
 #else
     if (!s_in || !s_out || s_in->type != kTfLiteInt8 || s_out->type != kTfLiteInt8) {
         s_err = "IO khong phai int8 (sai model QAT?)";
         s_interp = nullptr;
-        s_in = s_out = nullptr;
+        s_in = s_out = s_out_wz = nullptr;
         return false;
     }
 #endif
@@ -141,4 +169,27 @@ bool ai_tflm_run(const float *in585, float *prob_out) {
 
 uint32_t ai_tflm_last_latency_ms(void) { return s_lat; }
 size_t ai_tflm_arena_used(void) { return s_used; }
+int ai_tflm_model_bytes(void) { return (int)model_data_len; }
 const char *ai_tflm_error(void) { return s_err; }
+
+bool ai_tflm_is_ready(void) { return s_interp != nullptr; }
+
+bool ai_tflm_run_float(const float *in, float *prob_out) {
+#if AI_USE_FLOAT_MODEL
+    ai_tflm_f32_real(in, prob_out);
+#else
+    (void)in;
+    prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
+#endif
+    return s_interp != nullptr;
+}
+
+bool ai_tflm_run_int8(const int8_t *in, float *prob_out) {
+#if AI_USE_FLOAT_MODEL
+    (void)in;
+    prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
+#else
+    ai_tflm_int8_real(in, prob_out);
+#endif
+    return s_interp != nullptr;
+}

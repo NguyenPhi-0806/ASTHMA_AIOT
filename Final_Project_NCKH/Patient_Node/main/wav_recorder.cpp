@@ -28,7 +28,7 @@ static String s_currentLabel = "normal";
 static int s_fileIndex[3] = {1, 1, 1};
 static bool s_waitingManualSend = false;
 
-static char s_serverIpBuf[16] = "192.168.100.129";
+static char s_serverIpBuf[16] = "192.168.1.46";
 static const char *s_serverIp = s_serverIpBuf;
 static uint16_t s_serverPort = 5005;
 
@@ -418,7 +418,7 @@ static void streamService()
 
 void wavRecorderSetServer(const char *ip, uint16_t port)
 {
-  s_serverIp = ip;
+  snprintf(s_serverIpBuf, sizeof(s_serverIpBuf), "%s", ip);
   s_serverPort = port;
 }
 
@@ -573,6 +573,8 @@ void wavRecorderHandleCommand(const String &cmd)
     // (mel 33KB tren stack nguy hiem -> dung buffer PSRAM, ep kieu cho tien)
     float (*mel)[129] = (float (*)[129])s_mel;
     ai_quality_t q = ai_process_pcm16(s_pcm, mel);
+    float prob[3] = {0, 0, 0};
+#if AI_USE_FLOAT_MODEL
     static float tin_f[64 * 129];
     {
       float range = AI_GLOBAL_MAX_DB - AI_GLOBAL_MIN_DB;
@@ -585,8 +587,14 @@ void wavRecorderHandleCommand(const String &cmd)
           tin_f[m * 129 + f] = v;
         }
     }
-    float prob[3] = {0, 0, 0};
-    ai_tflm_run(tin_f, prob);
+    ai_tflm_run_float(tin_f, prob);  // runner chung (con tro TU nay la stub)
+#else
+    // Build INT8: di duong int8 giong het ai_session_run.
+    static int8_t tin[64 * 129];
+    ai_mel_to_int8(mel, AI_GLOBAL_MIN_DB, AI_GLOBAL_MAX_DB,
+                   AI_INPUT_SCALE, AI_INPUT_ZERO_POINT, tin);
+    ai_tflm_run_int8(tin, prob);  // runner chung (con tro TU nay la stub)
+#endif
     Serial.printf("[infer] quality=%d latency=%lums arena=%u N=%.1f%% C=%.1f%% W=%.1f%%\n",
                   (int)q, (unsigned long)ai_tflm_last_latency_ms(),
                   (unsigned)ai_tflm_arena_used(),

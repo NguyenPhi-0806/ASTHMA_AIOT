@@ -11,7 +11,7 @@
 
 static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
                                const EnvSnapshot_t *env, int rssi_dbm,
-                               uint32_t gw_ts_ms,
+                               uint32_t gw_ts_ms, uint32_t epoch_s, int time_ok,
                                char *out, size_t outlen) {
     if (!node || !env || !out || outlen < 64) {
         if (out && outlen) out[0] = '\0';
@@ -21,6 +21,14 @@ static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
                      "{\"seq\":%lu,\"node\":{\"event\":%u,\"conf\":%u",
                      (unsigned long)seq, (unsigned)node->event, (unsigned)node->conf);
     if (n < 0 || (size_t)n >= outlen) { out[0] = '\0'; return 0; }
+    if (node->rfu[0] | node->rfu[1] | node->rfu[2] |
+        node->rfu[3] | node->rfu[4] | node->rfu[5]) {
+        int m = snprintf(out + n, outlen - n, ",\"node_id\":\"%02x%02x%02x%02x%02x%02x\"",
+                         node->rfu[0], node->rfu[1], node->rfu[2],
+                         node->rfu[3], node->rfu[4], node->rfu[5]);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
     if (node->vitals_valid) {
         int m = snprintf(out + n, outlen - n, ",\"hr\":%u", (unsigned)node->hr);
         if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
@@ -31,8 +39,10 @@ static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
             n += m;
         }
     }
-    int m = snprintf(out + n, outlen - n, "},\"valid_mask\":%u,\"rssi_dbm\":%d,\"gw_ts_ms\":%lu",
-                     (unsigned)env->valid_mask, rssi_dbm, (unsigned long)gw_ts_ms);
+    int m = snprintf(out + n, outlen - n, "},\"valid_mask\":%u,\"rssi_dbm\":%d,\"gw_ts_ms\":%lu,"
+                     "\"gw_epoch\":%lu,\"time_ok\":%d",
+                     (unsigned)env->valid_mask, rssi_dbm, (unsigned long)gw_ts_ms,
+                     (unsigned long)epoch_s, time_ok ? 1 : 0);
     if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
     n += m;
 

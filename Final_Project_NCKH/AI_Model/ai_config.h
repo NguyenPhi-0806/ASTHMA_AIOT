@@ -24,24 +24,50 @@
 #define AI_GLOBAL_MIN_DB       -80.0000f
 #define AI_GLOBAL_MAX_DB       0.0000f
 
-// v3.0: deploy QAT INT8 (89.4%, delta 0.71%, Wheeze R 60.3%, 100% data that).
-// Scales do truc tiep tu file .tflite (khong doan). Model 44,016 bytes.
+// Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32 (v8: 104,392 bytes).
+// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 v8.1 (2 dau ra, cung contract
+// input [1,64,129,1] / output softmax[1,3] + sigmoid[1,1] nhu v5).
+// Bat bang build flag: -DAI_USE_FLOAT_MODEL=1
 #ifndef AI_USE_FLOAT_MODEL
 #define AI_USE_FLOAT_MODEL       0
 #endif
+// Scales INT8 do truc tiep tu file .tflite (khong doan); khong dung khi FLOAT32.
 #define AI_INPUT_SCALE         0.0039216f
 #define AI_INPUT_ZERO_POINT    -128
 #define AI_OUTPUT_SCALE        0.00390625f
 #define AI_OUTPUT_ZERO_POINT   -128
 
-// Nguong quyet dinh Wheeze (chot tren VAL run Colab hien tai, T fit VAL-only)
-#define AI_WHEEZE_T_ALERT        0.05f
-#define AI_WHEEZE_T_CONFIRM      0.45f
-#define AI_UNCERTAIN_THR         0.40f
+// Nguong quyet dinh Wheeze cho model 2 dau ra (v8 float32), TINH TREN p DA CALIB.
+// Calibration Platt fit tren VAL v8 (calibration_v8.json): a=0.7169, b=-1.9913.
+// Tren tap ngoai sach (232 file / 38 wheeze), quy doi nguong:
+//   p_raw 0.40 -> p_cal 0.093 : recall 97.4%, spec 71.6%, F1 0.826
+//   p_raw 0.70 -> p_cal 0.200 : dung cho CONFIRM
+//   p_raw 0.50 -> p_cal 0.128 : recall 89.5%, spec 74.2%
+// (v5 cu: 92.1 / 64.4 / 0.758 tai T=0.40.)
+// CAN fit lai tren clip thu bang ESP32 truoc khi dung that (nguong lech theo mic).
+// Platt cua MODEL v8.1 (fit val 1570, 31/10/2026): a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011)
+#define AI_PLATT_A               0.6883f
+#define AI_PLATT_B              -1.6924f
+// v8.1 (2026-10-31): Platt a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011, val 1570)
+// T_ALERT 0.1222 <=> p_raw 0.40 (val rec 92.9% / spec 74.3%)
+// T_CONFIRM 0.2480 <=> p_raw 0.70 (val rec 76.1% / spec 85.4%)
+#define AI_WHEEZE_T_ALERT        0.1222f
+#define AI_WHEEZE_T_CONFIRM      0.2480f
+#define AI_UNCERTAIN_THR         0.10f
 #define AI_DEBOUNCE_K            2
 #define AI_DEBOUNCE_N            3
 #define AI_COOLDOWN_SEC          30
-#define AI_VAD_THRESH            0.03f // RMS trigger MONITOR (phong that ~0.01, ho 0.14-0.25)
-#define AI_TEMPERATURE           0.315f  // fit VAL-only (run Colab hien tai)
+#define AI_COOLDOWN_SUSPECT_SEC  15  // SUSPECTED bao lap nhanh hon WHEEZE (nhay hon, can theo doi sat)
+#define AI_VAD_THRESH            0.02f // RMS trigger MONITOR (do tren mach 10/2026: nen phong 0.013-0.025, ho o khoang cach thuong 0.03-0.09, di sat mic 0.24)
+// 01/11/2026: ha 0.015 -> 0.006 — mic hien tai ambient RMS ~0.005-0.010
+// (thap hon phong hieu chuan 10/2026). Do lai khi doi phong/mic.
+#define AI_Q_MIN_RMS             0.006f
+// Temperature cu fit cho model 3 lop; model 2 dau ra (v5) KHONG dung temperature
+// (ai_tflm.cpp ghep truc tiep prob tu 2 head). Giu define de build int8 cu khong vo.
+#if AI_USE_FLOAT_MODEL
+#define AI_TEMPERATURE           0.783f  // float32 v2.0 (models/temperature.json)
+#else
+#define AI_TEMPERATURE           0.315f  // QAT int8 v3.0 (models/qat_report.json)
+#endif
 
 #endif // AI_CONFIG_H

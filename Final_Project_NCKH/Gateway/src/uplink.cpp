@@ -16,7 +16,8 @@ static int s_attempt = 0;
 static char s_clientId[40];
 
 // Hang doi publish khi offline (JSON CompleteRecord ~<=512B).
-#define UPLINK_QUEUE_DEPTH 8
+// 32 ban x 512B = 16KB (nodemcu-32s du suc).
+#define UPLINK_QUEUE_DEPTH 32
 static char s_q[UPLINK_QUEUE_DEPTH][512];
 static int s_qh = 0, s_qc = 0;
 static int s_qdrop = 0;

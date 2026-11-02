@@ -27,10 +27,10 @@ int32_t rawSamples[BUFFER_SIZE];
 
 // Ring buffer RAW PCM int16 - dung cho waveform OLED va lam pre-roll
 // cho auto-capture
-static int16_t ringBuffer[INMP441_RING_BUFFER_SIZE];
-static uint32_t ringWriteIndex = 0;
+static int16_t *ringBuffer = nullptr;  // PSRAM, cap o inmp441_init
+static uint32_t volatile ringWriteIndex = 0;  // ghi o task drain (core 1), doc o loop (core 0)
 
-static uint32_t totalSamples = 0;
+static uint32_t volatile totalSamples = 0;  // moc tuyet doi cho nguoi tieu thu (readBlock)
 static uint32_t windowSamples = 0;
 static uint32_t measuredRate = 0;
 
@@ -119,9 +119,9 @@ bool inmp441_init()
 
       .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
 
-      // 16 x 128 = 2048 samples ~ 128 ms audio:
-      // du cho ca nhung luc bus I2C (OLED/MAX30102) dang ban
-      .dma_buf_count = 16,
+      // 32 x 128 = 4096 samples ~ 256 ms audio: du cho ca nhung luc bus I2C
+      // (OLED full-frame) + WiFi/Blynk chan loop lau (ban 16x128=128ms van hut).
+      .dma_buf_count = 32,
 
       .dma_buf_len = 128,
 
@@ -172,7 +172,16 @@ bool inmp441_init()
   // Mac dinh tat mic ngay tu dau - chi bat khi main.ino phat hien co finger
   i2s_stop(I2S_PORT);
 
-  memset(ringBuffer, 0, sizeof(ringBuffer));
+  if (!ringBuffer)
+    ringBuffer = (int16_t *)heap_caps_malloc(
+        sizeof(int16_t) * INMP441_RING_BUFFER_SIZE,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!ringBuffer) {
+    Serial.println("[INMP441] FAIL: ring buffer PSRAM malloc (PSRAM chua bat?)");
+    return false;
+  }
+
+  memset(ringBuffer, 0, sizeof(int16_t) * INMP441_RING_BUFFER_SIZE);
   ringWriteIndex = 0;
   totalSamples = 0;
   windowSamples = 0;
@@ -182,7 +191,7 @@ bool inmp441_init()
 
   Serial.println("[INMP441] OK");
   Serial.println("[INMP441] Sample rate: 16 kHz");
-  Serial.println("[INMP441] RAW PCM: int16, ring buffer 1 sec");
+  Serial.println("[INMP441] RAW PCM: int16, ring 5 sec (PSRAM)");
 
   return true;
 }
@@ -200,6 +209,11 @@ void inmp441_update()
   if (!audioActive)
   {
     return;
+  }
+
+  if (!ringBuffer)
+  {
+    return;  // init that bai (PSRAM)
   }
 
   int64_t sum = 0;
@@ -354,16 +368,6 @@ void inmp441_update()
       measuredRate = (uint32_t)(windowSamples / elapsed);
     }
 
-    Serial.println();
-    Serial.println("[AUDIO]");
-    Serial.printf("rate       = %u Hz\n", SAMPLE_RATE);
-    Serial.printf("measured   = %u S/s\n", measuredRate);
-    Serial.printf("samples    = %u\n", windowSamples);
-    Serial.printf("total      = %u\n", totalSamples);
-    Serial.printf("duration   = %.3f sec\n", elapsed);
-    Serial.printf("RMS        = %.0f\n", rmsValue);
-    Serial.printf("PEAK       = %d\n", peakValue);
-
     lastStatsMs = now;
     windowSamples = 0;
   }
@@ -429,6 +433,10 @@ int inmp441_readRaw(int16_t *dest, int maxSamples)
 {
 
   if (dest == NULL || maxSamples <= 0)
+  {
+    return 0;
+  }
+  if (!ringBuffer)
   {
     return 0;
   }
@@ -598,6 +606,8 @@ uint32_t inmp441_blockOverruns() { return blockOverruns; }
 int inmp441_readBlock(int16_t *dest1600)
 {
   if (dest1600 == NULL)
+    return 0;
+  if (!ringBuffer)
     return 0;
   uint32_t unread = totalSamples - blockConsumed;
   if (unread < 1600)

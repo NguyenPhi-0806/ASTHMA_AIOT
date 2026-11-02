@@ -31,7 +31,7 @@ static inline gw_verdict_t gw_on_packet(const Secure_Packet_t *in,
     resp.event = pl.event;  // echo event de Node doi chieu
     if (secure_encrypt(&resp, seq, SECURE_MSG_RESPONSE, &ack) != 0) return GW_DROP;
 
-    int dup = secure_seen(seq);
+    int dup = secure_seen_node(secure_nid_of(&pl), seq);
     if (payload_out) *payload_out = pl;
     if (seq_out) *seq_out = seq;
     if (ack_out) *ack_out = ack;

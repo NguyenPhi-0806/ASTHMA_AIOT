@@ -1,6 +1,14 @@
 #ifndef AI_DSP_H
 #define AI_DSP_H
-// Chuoi DSP C++ mirror dsp_utils.py / notebook (functional equivalence, khong doi bit-exact):
+// Do thoi gian tung cong doan DSP (chi tren ESP32; host-test la no-op).
+#if defined(ARDUINO)
+#include <Arduino.h>
+#define AI_T0() micros()
+#define AI_TP(tag, t) Serial.printf("[DSP] %s=%lums\n", tag, (micros() - (t)) / 1000UL)
+#else
+#define AI_T0() 0UL
+#define AI_TP(tag, t) ((void)0)
+#endif// Chuoi DSP C++ mirror dsp_utils.py / notebook (functional equivalence, khong doi bit-exact):
 // PCM16 80000 -> float -> peak-normalize -> Butterworth BP 100-2000Hz N=5 (SOS, DF-II-T)
 // -> pre-emphasis 0.97 -> reflect-pad 512 -> Hann (periodic) 1024 / hop 625
 // -> FFT -> Mel Slaney 64 (100-2000Hz, area-norm) -> dB ref=max top_db=80 -> mel[64][129].
@@ -50,6 +58,8 @@ static float ai_fft_re[AI_FFT_N];
 static float ai_fft_im[AI_FFT_N];
 static float ai_sos_state[AI_SOS_SECTIONS][2];
 static float *ai_sig_buf;  // 81024 float = 324KB (PSRAM tren ESP32)
+static unsigned long ai_dbg_fft_us;  // cong don de bao cao (host-test khong dung)
+static unsigned long ai_dbg_mel_us;
 
 static inline float ai_hz_to_mel(float f) {
     const float f_sp = 200.0f / 3.0f;
@@ -135,20 +145,30 @@ static inline void ai_pre_emphasis(float *x, int n, float coef) {
 // Hieu chuan tu phong that (INMP441, 10/2026): nen RMS ~0.01, burst ho 0.14-0.25.
 // Nguong RMS 0.03: giu burst/hoi tho ro, bo cua so im lang. Hieu chinh lai (x3 RMS nen)
 // khi doi phong/mic. Trong luong MONITOR, VAD da chon su kien to truoc gate.
-#define AI_Q_MIN_RMS 0.03f
+#ifndef AI_Q_MIN_RMS
+#define AI_Q_MIN_RMS 0.006f  // fallback — canon: ai_config.h 0.006 (01/11/2026)
+#endif
+#define AI_Q_HOT_WIN 8000  // 0.5s @16kHz: gate lay max RMS cua so hot, khong phaloang pre-trigger
 static inline ai_quality_t ai_quality_gate(const float *x, int n) {
-    double sum = 0.0;
-    float peak = 0.0f;
+    double peak = 0.0;
     int clip = 0, i;
     for (i = 0; i < n; i++) {
         float v = fabsf(x[i]);
-        sum += (double)v * (double)v;
-        if (v > peak) peak = v;
+        if ((double)v > peak) peak = v;
         if (v >= 0.99f) clip++;
     }
-    float rms = sqrtf((float)(sum / (double)n));
-    if (rms < AI_Q_MIN_RMS) return AI_Q_TOO_QUIET;
     if ((float)clip / (float)n > 0.005f) return AI_Q_CLIPPING;
+    // Max RMS tren cua so 0.5s truot (burst ngan giua nen im van qua gate).
+    float best = 0.0f;
+    int w = AI_Q_HOT_WIN;
+    if (w > n) w = n;
+    for (int off = 0; off + w <= n; off += w) {
+        double sum = 0.0;
+        for (i = 0; i < w; i++) { double v = x[off + i]; sum += v * v; }
+        float r = sqrtf((float)(sum / (double)w));
+        if (r > best) best = r;
+    }
+    if (best < AI_Q_MIN_RMS) return AI_Q_TOO_QUIET;
     return AI_Q_OK;
 }
 
@@ -191,15 +211,19 @@ static inline void ai_mel_frame(const float *sig_padded, int off, float *e64) {
         ai_fft_re[i] = sig_padded[off + i] * ai_hann[i];
         ai_fft_im[i] = 0.0f;
     }
+    unsigned long t = AI_T0();
     ai_fft(ai_fft_re, ai_fft_im, AI_FFT_N);
+    ai_dbg_fft_us += AI_T0() - t;
+    t = AI_T0();
     for (m = 0; m < AI_N_MELS; m++) {
-        double e = 0.0;
+        float e = 0.0f;
         for (k = 0; k < AI_FFT_BINS; k++) {
-            double p = (double)ai_fft_re[k] * ai_fft_re[k] + (double)ai_fft_im[k] * ai_fft_im[k];
-            e += p * (double)ai_mel_fb[m * AI_FFT_BINS + k];
+            float p = ai_fft_re[k] * ai_fft_re[k] + ai_fft_im[k] * ai_fft_im[k];
+            e += p * ai_mel_fb[m * AI_FFT_BINS + k];
         }
-        e64[m] = (float)e;
+        e64[m] = e;
     }
+    ai_dbg_mel_us += AI_T0() - t;
 }
 
 // Full chain tu PCM16 80000 mau -> mel dB [64][129]. Tra ve quality (van ghi mel de debug).
@@ -208,26 +232,31 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     int i, f;
     if (!ai_sig_buf) return AI_Q_TOO_QUIET;  // ai_dsp_init() chua chay/thieu bo nho
     float *sig = ai_sig_buf;
+    unsigned long t = AI_T0();
     for (i = 0; i < AI_TOTAL_SAMPLES; i++) sig[AI_PAD + i] = (float)pcm[i] / 32768.0f;
-    for (i = 0; i < AI_PAD; i++) {  // reflect pad (center=True nhu librosa)
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS: librosa >=0.10 mac dinh pad_mode='constant'
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
+    AI_TP("pcm+pad", t); t = AI_T0();
     float *body = sig + AI_PAD;
     ai_quality_t q = ai_quality_gate(body, AI_TOTAL_SAMPLES);
+    AI_TP("gate", t); t = AI_T0();
+    if (q != AI_Q_OK) return q;  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
     ai_peak_normalize(body, AI_TOTAL_SAMPLES);
     ai_sos_reset();
     ai_sos_filter(body, AI_TOTAL_SAMPLES);
     // pad lai sau loc (bien dang bien doi nhe o ria)
-    for (i = 0; i < AI_PAD; i++) {
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS (khop librosa pad_mode='constant')
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     ai_pre_emphasis(body, AI_TOTAL_SAMPLES, AI_PRE_EMPHASIS_COEF);
-    for (i = 0; i < AI_PAD; i++) {
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS (khop librosa pad_mode='constant')
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
+    AI_TP("norm+sos+pre", t); t = AI_T0();
     float peak = 0.0f;
     for (f = 0; f < 129; f++) {
         ai_mel_frame(sig, f * AI_HOP_LENGTH, frame_e);
@@ -236,13 +265,25 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
             mel[i][f] = frame_e[i];
         }
     }
+    AI_TP("mel129frames", t); t = AI_T0();
+#if defined(ARDUINO)
+    Serial.printf("[DSP]   trong mel: fft=%lums cum_mel=%lums\n",
+                  ai_dbg_fft_us / 1000UL, ai_dbg_mel_us / 1000UL);
+#endif
+    ai_dbg_fft_us = ai_dbg_mel_us = 0;
     if (peak < 1e-10f) peak = 1e-10f;
     float ref_db = 10.0f * log10f(peak);
-    float min_db = ref_db - 80.0f;
+    // San -80dB phai la TUONG DOI (db ben duoi da tru ref_db) — dung
+    // min_db = ref_db - 80 (absolute) la TRON THANG: voi ref_db > -10 thi san
+    // relative tro thanh -66..0dB -> nhieu gia o vung im, lech librosa top_db=80.
+    float min_db = -80.0f;
     for (f = 0; f < 129; f++)
         for (i = 0; i < AI_N_MELS; i++) {
             float e = mel[i][f];
-            if (e < 1e-10f) e = 1e-10f;
+            // Clamp TUONG DOI voi peak (khang scale, giong librosa): clamp tuyet
+            // doi 1e-10 lam noise o vung im nam tren san -80dB -> bao nang luong
+            // gia o cua so im lang (day la cho PARITY FAIL voi training pipeline).
+            if (e < peak * 1e-10f) e = peak * 1e-10f;
             float db = 10.0f * log10f(e) - ref_db;
             if (db < min_db) db = min_db;
             mel[i][f] = db;
