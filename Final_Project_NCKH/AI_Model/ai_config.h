@@ -46,13 +46,15 @@
 // (v5 cu: 92.1 / 64.4 / 0.758 tai T=0.40.)
 // CAN fit lai tren clip thu bang ESP32 truoc khi dung that (nguong lech theo mic).
 // Platt cua MODEL v8.1 (fit val 1570, 31/10/2026): a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011)
-#define AI_PLATT_A               0.6883f
-#define AI_PLATT_B              -1.6924f
-// v8.1 (2026-10-31): Platt a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011, val 1570)
-// T_ALERT 0.1222 <=> p_raw 0.40 (val rec 92.9% / spec 74.3%)
-// T_CONFIRM 0.2480 <=> p_raw 0.70 (val rec 76.1% / spec 85.4%)
-#define AI_WHEEZE_T_ALERT        0.1222f
-#define AI_WHEEZE_T_CONFIRM      0.2480f
+// v8.3 (2026-11-02): 3 lop + du lieu thu tai phong (INMP441), Platt a=0.6587 b=-1.3435
+// (ECE 0.1486 -> 0.0262, val 2051). Tren 162 cua so normal phong (cheo buoi):
+// bao nham 0%, baseline v8.2 la 63.0%.
+// T_ALERT 0.1665 <=> p_raw 0.40 (val rec 94.7% / spec 69.1%)
+// T_CONFIRM 0.3132 <=> p_raw 0.70 (val rec 81.3% / spec 84.4%)
+#define AI_PLATT_A               0.6587f
+#define AI_PLATT_B              -1.3435f
+#define AI_WHEEZE_T_ALERT        0.1665f
+#define AI_WHEEZE_T_CONFIRM      0.3132f
 #define AI_UNCERTAIN_THR         0.10f
 #define AI_DEBOUNCE_K            2
 #define AI_DEBOUNCE_N            3

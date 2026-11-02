@@ -25,7 +25,7 @@
 #define AI_GLOBAL_MAX_DB       0.0000f
 
 // Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32 (v8: 104,392 bytes).
-// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 v8 (2 dau ra, cung contract
+// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 v8.1 (2 dau ra, cung contract
 // input [1,64,129,1] / output softmax[1,3] + sigmoid[1,1] nhu v5).
 // Bat bang build flag: -DAI_USE_FLOAT_MODEL=1
 #ifndef AI_USE_FLOAT_MODEL
@@ -45,17 +45,25 @@
 //   p_raw 0.50 -> p_cal 0.128 : recall 89.5%, spec 74.2%
 // (v5 cu: 92.1 / 64.4 / 0.758 tai T=0.40.)
 // CAN fit lai tren clip thu bang ESP32 truoc khi dung that (nguong lech theo mic).
-#define AI_PLATT_A               0.7169f
-#define AI_PLATT_B              -1.9913f
-#define AI_WHEEZE_T_ALERT        0.093f
-#define AI_WHEEZE_T_CONFIRM      0.200f
+// Platt cua MODEL v8.1 (fit val 1570, 31/10/2026): a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011)
+// v8.3 (2026-11-02): 3 lop + du lieu thu tai phong (INMP441), Platt a=0.6587 b=-1.3435
+// (ECE 0.1486 -> 0.0262, val 2051). Tren 162 cua so normal phong (cheo buoi):
+// bao nham 0%, baseline v8.2 la 63.0%.
+// T_ALERT 0.1665 <=> p_raw 0.40 (val rec 94.7% / spec 69.1%)
+// T_CONFIRM 0.3132 <=> p_raw 0.70 (val rec 81.3% / spec 84.4%)
+#define AI_PLATT_A               0.6587f
+#define AI_PLATT_B              -1.3435f
+#define AI_WHEEZE_T_ALERT        0.1665f
+#define AI_WHEEZE_T_CONFIRM      0.3132f
 #define AI_UNCERTAIN_THR         0.10f
 #define AI_DEBOUNCE_K            2
 #define AI_DEBOUNCE_N            3
 #define AI_COOLDOWN_SEC          30
 #define AI_COOLDOWN_SUSPECT_SEC  15  // SUSPECTED bao lap nhanh hon WHEEZE (nhay hon, can theo doi sat)
 #define AI_VAD_THRESH            0.02f // RMS trigger MONITOR (do tren mach 10/2026: nen phong 0.013-0.025, ho o khoang cach thuong 0.03-0.09, di sat mic 0.24)
-#define AI_Q_MIN_RMS             0.015f  // gate 5s thap hon VAD: burst kich VAD nhung pha loang pre-trigger van qua
+// 01/11/2026: ha 0.015 -> 0.006 — mic hien tai ambient RMS ~0.005-0.010
+// (thap hon phong hieu chuan 10/2026). Do lai khi doi phong/mic.
+#define AI_Q_MIN_RMS             0.006f
 // Temperature cu fit cho model 3 lop; model 2 dau ra (v5) KHONG dung temperature
 // (ai_tflm.cpp ghep truc tiep prob tu 2 head). Giu define de build int8 cu khong vo.
 #if AI_USE_FLOAT_MODEL

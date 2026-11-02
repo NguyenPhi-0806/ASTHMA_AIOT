@@ -41,7 +41,7 @@ def load(path, default=None):
 VARIANTS = [
     # (tag, calibration, header) — dung bien the SAU CUNG co ca hai file
     ("v8.3A", "Train_last/models/v8.3/calibration_v83_A.json",
-     "Train_last/esp32_headers/Asthma_Model_v83A_f32.h"),
+     "Train_last/esp32_headers/Asthma_Model_v83_A_f32.h"),
     ("v8.3B", "Train_last/models/v8.3/calibration_v83.json",
      "Train_last/esp32_headers/Asthma_Model_v83_f32.h"),
 ]
@@ -71,7 +71,7 @@ def copy(src, dst, dry, log):
 
 
 def readme(version, cal, kf, cs):
-    deployed_header = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83A_f32.h",
+    deployed_header = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83_A_f32.h",
                        "v8.3B": "Asthma_Model_v83_f32.h"}[version]
     acc = kf.get("aggregate", {}).get("acc_new", {}) if kf else {}
     wz = kf.get("aggregate", {}).get("wz_rec_new", {}) if kf else {}
@@ -80,8 +80,18 @@ def readme(version, cal, kf, cs):
     fp = cs.get("indomain", {}).get("indomain_fp") if cs else None
     fp_base = cs.get("base", {}).get("indomain_fp") if cs else None
     n_in = cs.get("n_windows", {}).get("ind_normal") if cs else None
-    inroom = ("%d/%d → %.1f%%" % (round(fp * n_in), n_in, 100 * fp)) if (cs and fp is not None) else "—"
+    inroom = ("%.1f%% (0/%d)" % (100 * fp, n_in)) if (cs and fp is not None) else "—"
     inroom_base = ("%.1f%%" % (100 * fp_base)) if fp_base is not None else "—"
+    # ket qua ban 3 lop: lay tu eval cheo buoi cua chinh ban dang nap (neu co)
+    fp3 = fp3_base = "—"
+    if version == "v8.3B":
+        try:
+            e = json.load(open(os.path.join(ROOT, "Train_last/models/v8.3/eval_3class_cs.json")))
+            n3 = e.get("n_windows", {}).get("ind_normal", 162)   # 162 cua so theo .md
+            fp3 = "%.1f%% (0/%d)" % (100 * e["indomain"]["indomain_fp"][0], n3)
+            fp3_base = "%.1f%%" % (100 * e["base"]["indomain_fp"][0])
+        except Exception:
+            pass
     a = cal.get("platt_a") if cal else None
     b = cal.get("platt_b") if cal else None
     ece = cal.get("ece_val_after") if cal else None
@@ -116,8 +126,9 @@ Sinh lại bằng `tools/refresh_final_bundle.py`. Nguồn sống vẫn ở `AST
 
 | Bộ đo | Kết quả |
 |---|---|
-| 5-fold GroupKFold (theo bệnh nhân/file) | accuracy **{acc_s}**, wheeze recall **{wz_s}** |
-| Báo nhầm wheeze trên clip **thu bằng chính mạch** | baseline {inroom_base} → **{inroom}** |
+| 5-fold GroupKFold v8.1 (theo bệnh nhân/file, **kiến trúc 3 lớp, không có dữ liệu phòng**) | accuracy **{acc_s}**, wheeze recall **{wz_s}** |
+| Báo nhầm trên clip thu bằng mạch (v8.3 **4 lớp**, 140 cửa sổ) | baseline {inroom_base} → **{inroom}** |
+| Báo nhầm trên clip thu bằng mạch (**bản 3 lớp đang nạp**, 162 cửa sổ) | baseline {fp3_base} → **{fp3}** |
 
 Báo nhầm trên clip thu tại phòng khách là kết quả **kiểm định chéo buổi**
 (leave-one-session-out): mỗi fold giữ nguyên một buổi thu khỏi tập huấn luyện.
@@ -183,7 +194,7 @@ def main():
 
     # 2. artifact moi
     log("\n[2] chep artifact AI dang dung:")
-    hdr_dst = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83A_f32.h",
+    hdr_dst = {"v8.1": "Asthma_Model.h", "v8.3A": "Asthma_Model_v83_A_f32.h",
                "v8.3B": "Asthma_Model_v83_f32.h"}[version]
     pairs = [
         (header, os.path.join(ai, hdr_dst)),
@@ -197,12 +208,12 @@ def main():
              os.path.join(ai, "calibration_v81.json")),
         ]
     else:
-        suffix = version[-1]                       # "A" hoac "B"
-        calp = f"Train_last/models/v8.3/calibration_v83{'' if suffix == 'B' else '_' + suffix}.json"
+        tf = "" if version == "v8.3B" else "_A"      # cung quy uoc voi notebook
         pairs += [
-            (os.path.join(ROOT, f"Train_last/models/v8.3/asthma_v83{suffix}_float32.tflite"),
-             os.path.join(ai, f"asthma_v83{suffix}_float32.tflite")),
-            (os.path.join(ROOT, calp), os.path.join(ai, f"calibration_v83{suffix}.json")),
+            (os.path.join(ROOT, f"Train_last/models/v8.3/asthma_v83{tf}_float32.tflite"),
+             os.path.join(ai, f"asthma_v83{tf}_float32.tflite")),
+            (os.path.join(ROOT, f"Train_last/models/v8.3/calibration_v83{tf}.json"),
+             os.path.join(ai, f"calibration_v83{tf}.json")),
         ]
     for src, dst in pairs:
         copy(src, dst, dry, log)
