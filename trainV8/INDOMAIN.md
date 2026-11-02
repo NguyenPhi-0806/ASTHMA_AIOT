@@ -112,6 +112,38 @@ augmentation không lấn át dữ liệu thật.
 
 Không cần chạy lại `make_folds.py`: group `IND_*` giữ nguyên tên.
 
+## Kiểm chất lượng bản ghi (quan trọng)
+
+Buổi thu **2026-10-11** bị ghi quá gain: tiếng rùm dưới 100 Hz chiếm 97–99,6 % năng lượng và đẩy peak
+lên 0,77–0,97. Sau khi lọc bỏ dải đó, phần 100–2000 Hz mà model dùng chỉ còn **0,4–2,9 %** — tức là
+nhiễu nền của mạch, không phải âm thanh phòng.
+
+Hậu quả khi đánh giá: 42/92 cửa sổ "normal phòng khách" là bản ghi lỗi, và chúng gây ra gần như toàn bộ
+tỉ lệ false positive. Tách theo buổi:
+
+| | A — 10-11 (ghi lỗi) | B — 11-02 (đúng) |
+|---|---|---|
+| số cửa sổ normal | 42 | 50 |
+| FP @ T=0,4 | 81 % | **0 %** |
+| FP @ T=0,5 | 69 % | **0 %** |
+| FP @ T=0,86 | 19 % | **0 %** |
+
+Nên **luôn chạy cổng chất lượng** khi build:
+
+```bash
+~/.venv-ai/bin/python tools/build_features_indomain.py \
+    --out trainV8/features_v84_indomain.npz --min-inband 0.05
+```
+
+Ngưỡng 0,05 tách sạch hai buổi (A: 0,003–0,029 / B: 0,13–0,30) và loại đúng 9 clip normal + 2 clip cough
+của buổi 10-11.
+
+**Khi thu clip mới, kiểm ngay:**
+
+- `peak` phải **< 0,3** khi phòng yên tĩnh (A đạt 0,77–0,97 → sai)
+- năng lượng 100–2000 Hz phải **≥ 10 %** (A chỉ 0,4–2,9 %)
+- ghi đủ dài ≥ 3 s, không đặt máy lên mặt bàn rung
+
 ## Chọn ngưỡng theo ngân sách false-positive
 
 `sweep_val` lúc train chọn `T` để tối đa F-beta trên tập val (gần như toàn ICBHI sạch), nên không trả lời

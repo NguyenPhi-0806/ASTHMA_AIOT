@@ -57,6 +57,21 @@ def mix_noise(y, noise, rng, snr_db):
     return y * rng.uniform(0.6, 1.4) + a * n
 
 
+def inband_fraction(y):
+    """Ti le nang luong nam trong dai firmware (100-2000 Hz).
+
+    Ban ghi bi thu qua gain (tieng rum duoi 100 Hz lan at) se co ti le nay rat
+    thap: do tren 109 clip that, buoi thu 2026-10-11 roi vao 0.003-0.029 trong
+    khi buoi 2026-11-02 o 0.13-0.30. Sau khi loc bo dai thap, phan con lai chi
+    la nhieu nen cua mach -> khong phai mau "phong yen tinh" hop le.
+    """
+    e = float(np.mean(np.asarray(y, np.float64) ** 2))
+    if e <= 1e-12:
+        return 0.0
+    yb = B.D.apply_bandpass_filter(y).astype(np.float64)
+    return float(np.mean(yb ** 2)) / e
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
@@ -70,6 +85,9 @@ def main():
                          "cung dai SNR 5..15 dB -> nhieu khong con la dau hieu cua wheeze")
     ap.add_argument("--noisy-per-win", type=int, default=2,
                     help="so ban nhieu sinh ra cho moi cua so in-room (khi co --noise-all)")
+    ap.add_argument("--min-inband", type=float, default=0.0,
+                    help="loai clip co ti le nang luong 100-2000 Hz duoi nguong nay "
+                         "(ghi qua gain / rum lan at). Khuyen nghi 0.05")
     a = ap.parse_args()
 
     d = np.load(a.base, allow_pickle=True)
@@ -83,6 +101,7 @@ def main():
     # ---- 1. normal / cough thu tai phong khanh ----
     noise_pool = []
     inroom = []          # (wins, label, stem) de sinh ban nhieu o buoc 1b
+    dropped = []         # clip bi loai vi nang luong dai 100-2000 Hz qua thap
     for label, sub in ((0, "normal"), (1, "cough")):
         files = sorted(glob.glob(f"{a.dataset}/{sub}/*.wav"))
         n_clip = 0
@@ -90,6 +109,11 @@ def main():
             y = load(p)
             if y is None or len(y) < B.SR // 3:
                 continue
+            if a.min_inband > 0:
+                fr = inband_fraction(y)
+                if fr < a.min_inband:
+                    dropped.append((os.path.basename(p), fr))
+                    continue
             stem = os.path.splitext(os.path.basename(p))[0]
             rng = np.random.default_rng(
                 int.from_bytes(os.urandom(4), "little"))
@@ -109,6 +133,14 @@ def main():
             if sub == "normal":
                 noise_pool.append(y)
         print(f"  {sub}: {n_clip} file, +{len(X) - n0} cua so (tich luy)", flush=True)
+
+    if dropped:
+        print("  loai %d clip vi inband < %.3f (ghi qua gain / rum lan at):"
+              % (len(dropped), a.min_inband), flush=True)
+        for name, fr in dropped[:12]:
+            print("    %-28s inband=%.3f" % (name, fr), flush=True)
+        if len(dropped) > 12:
+            print("    ... va %d clip nua" % (len(dropped) - 12), flush=True)
 
     if not noise_pool:
         sys.exit("Khong co file normal nao trong dataset -> khong co noise de tron wheeze.")
