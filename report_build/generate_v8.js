@@ -16,6 +16,8 @@ const V83_DIR = "/home/nht/Downloads/AI_Train/Train_last/models/v8.3";
 const S83 = JSON.parse(fs.readFileSync(`${V83_DIR}/session_split_v83.json`, "utf8"));
 const E83 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_v83_results.json`, "utf8"));
 const CS = JSON.parse(fs.readFileSync(`${V83_DIR}/cross_session_eval.json`, "utf8"));
+// Ban 3 lop DANG NAP trong firmware (khop contract out [1,3]), chan doan cheo buoi:
+const C3 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_3class_cs.json`, "utf8"));
 
 const FONT = "Times New Roman";
 const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -181,9 +183,21 @@ const doc = new Document({
         ["Báo nhầm trên normal ngoài miền", pctC(CS.base.clean_normal_fp), pctC(CS.indomain.clean_normal_fp)],
         ["Macro-F1", CS.base.macro_f1.toFixed(3).replace(".", ","), CS.indomain.macro_f1.toFixed(3).replace(".", ",")],
       ]),
-      P("Trên 140 cửa sổ normal thuộc buổi bị giữ hoàn toàn khỏi tập huấn luyện, mô hình không báo nhầm lần nào (0/140, KTC 95% 0–3%), trong khi baseline báo nhầm 76,4%. Mức giảm giữ nguyên ở cả hai fold (−0,860 và −0,711), tức là mô hình học đặc tính âm thanh phòng khách chứ không học thuộc buổi thu. Recall wheeze trên ICBHI sạch không đổi (94,8% lên 95,3%).", true),
-      P("Cái giá phải trả: recall cough trong phòng giảm 3,9 điểm (93,3% xuống 89,4%), và báo nhầm trên normal ngoài miền tăng 4,4 điểm (33,3% lên 37,7%) — nhưng delta của chỉ số sau ở hai fold ngược chiều (+0,109 và −0,023) nên chưa kết luận được là tệ đi."),
-      P("Phần chưa chứng minh được: hai buổi kiểm định vẫn nằm trong cùng một phòng, cùng ngày và cùng một mạch. Kết quả 0/140 bác bỏ giả thuyết mô hình học thuộc từng file hay từng buổi thu, nhưng chưa trả lời được câu hỏi ở phòng khác. Với 0/140, cận trên 95% của tỉ lệ báo nhầm là 3%, nên con số này đủ chắc cho điều kiện đã đo và phải được phát biểu kèm giới hạn đó."),
+      P("Trên 140 cửa sổ normal thuộc buổi bị giữ hoàn toàn khỏi tập huấn luyện, mô hình 4 lớp không báo nhầm lần nào (0/140, KTC 95% 0–3%), trong khi baseline báo nhầm 76,4%. Mức giảm giữ nguyên ở cả hai fold (−0,860 và −0,711), tức là mô hình học đặc tính âm thanh phòng khách chứ không học thuộc buổi thu. Recall wheeze trên ICBHI sạch không đổi (94,8% lên 95,3%).", true),
+      P("Cái giá phải trả của bản 4 lớp: recall cough trong phòng giảm 3,9 điểm (93,3% xuống 89,4%), và báo nhầm trên normal ngoài miền tăng 4,4 điểm (33,3% lên 37,7%) — nhưng delta của chỉ số sau ở hai fold ngược chiều (+0,109 và −0,023) nên chưa kết luận được là tệ đi."),
+      P("Bản triển khai trong firmware là bản 3 lớp, vì mục 7b cho thấy lớp other_abnormal của bản 4 lớp bị dùng như bãi chứa cửa sổ Normal (31,7% cửa sổ Normal bị đẩy sang other, normal recall chỉ 44,1%), và vì contract của firmware là 3 lớp nên giữ 3 lớp thì không phải sửa ai_infer. Bản 3 lớp được kiểm định trên cùng dữ liệu, cùng phép chia chéo buổi, nhưng số cửa sổ normal của buổi bị giữ là 162 (121 clip normal, nhiều hơn bản 4 lớp vì cổng chất lượng lúc đó đã chạy sau buổi thu chiều):"),
+      tbl(["Chỉ số (bản 3 lớp, đang nạp)", "Baseline (bỏ dữ liệu phòng)", "v8.3 (dùng dữ liệu phòng)"], [
+        ["Báo nhầm trên 162 cửa sổ normal của buổi bị giữ", pctC(C3.base.indomain_fp[0]), pctC(C3.indomain.indomain_fp[0])],
+        ["Recall wheeze trên ICBHI sạch", pctC(C3.base.icbhi_wz_recall[0]), pctC(C3.indomain.icbhi_wz_recall[0])],
+        ["Recall cough thu tại phòng", pctC(C3.base.indomain_cough_recall[0]), pctC(C3.indomain.indomain_cough_recall[0])],
+        ["Recall wheeze trên indomain_wz", pctC(C3.base.indomain_wz_recall[0]), pctC(C3.indomain.indomain_wz_recall[0])],
+        ["Báo nhầm trên normal ngoài miền", pctC(C3.base.clean_normal_fp[0]), pctC(C3.indomain.clean_normal_fp[0])],
+        ["Macro-F1", C3.base.macro_f1[0].toFixed(3).replace(".", ","), C3.indomain.macro_f1[0].toFixed(3).replace(".", ",")],
+      ]),
+      P("Bản 3 lớp tái tạo đúng hành vi của bản 4 lớp ở chỉ số quan trọng nhất: báo nhầm trên 162 cửa sổ normal của buổi bị giữ là 0 (KTC 95% 0–2,3%) so với baseline 63,0%, giảm ở cả hai fold (−0,720 và −0,589). Đây là con số áp dụng cho thiết bị đang triển khai.", true),
+      P("Vì bản 3 lớp thay đổi nhiều hơn ở các chỉ số phụ, phần còn lại của mục này nêu rõ cái giá: recall wheeze trên ICBHI sạch giảm 5,9 điểm (93,6% xuống 87,7%; fold 0 −10,4, fold 1 −0,9), và recall cough trong phòng giảm 24,8 điểm (96,7% xuống 71,8%). Mức giảm cough của bản 3 lớp lớn hơn bản 4 lớp (3,9 điểm) và đây là hạn chế đã biết của thiết bị đang chạy, không phải kết quả của bản 4 lớp."),
+      P("Đã thử và loại một biến thể: bỏ các cửa sổ wheeze ICBHI trộn nhiễu khỏi tập huấn luyện (giữ nguyên normal/cough thu tại phòng). Biến thể đó làm báo nhầm vẫn 0 nhưng recall ICBHI sạch giảm 4,1 điểm (từ 93,6% xuống 89,5%) và specificity trên SPRSound giảm từ khoảng 73% của v8.1 xuống 62,6%; AUC riêng ICBHI còn 0,615 so với 0,696 của bản đang dùng. Vì kém hơn ở mọi nguồn, biến thể này không được triển khai."),
+      P("Phần chưa chứng minh được: hai buổi kiểm định vẫn nằm trong cùng một phòng, cùng ngày và cùng một mạch. Kết quả 0 báo nhầm bác bỏ giả thuyết mô hình học thuộc từng file hay từng buổi thu, nhưng chưa trả lời được câu hỏi ở phòng khác. Với 0/162, cận trên 95% của tỉ lệ báo nhầm là 2,3%, nên con số này đủ chắc cho điều kiện đã đo và phải được phát biểu kèm giới hạn đó."),
 
       H("9. Hiệu chỉnh xác suất và ngưỡng", HeadingLevel.HEADING_1),
       P(`Model chưa hiệu chỉnh cho xác suất lệch nền: ECE ${f4(cal.ece_ext_before)} trên tập ngoài. Temperature scaling (một tham số) đã thử và không sửa được vì lỗi là lệch nền chứ không phải quá tự tin. Dùng Platt scaling: p' = sigmoid(a·logit(p) + b), fit trên validation với a = ${f4(cal.platt_a)}, b = ${f4(cal.platt_b)}. ECE giảm còn ${f4(cal.ece_ext_after)} trên tập ngoài và ${f4(cal.ece_val_after)} trên validation. AUC không đổi (phép biến đổi đơn điệu).`, true),
