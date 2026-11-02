@@ -147,7 +147,7 @@ import subprocess, sys
 from pathlib import Path
 for tgt in (0.05, 0.10):
     print("\\n" + "=" * 70)
-    print("Ngan sach FPR = %.0f%" % (100 * tgt))
+    print("Ngan sach FPR = %.0f%%" % (100 * tgt))
     r = subprocess.run([sys.executable, str(Path(OUT, "pick_threshold.py")),
                         "--probs", "%s/kfold_v83_ind" % OUT, "--target-fpr", str(tgt)],
                        text=True, capture_output=True)
