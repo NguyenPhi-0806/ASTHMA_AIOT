@@ -15,6 +15,7 @@ const pd = J("calibration_per_domain_v8.json");
 const V83_DIR = "/home/nht/Downloads/AI_Train/Train_last/models/v8.3";
 const S83 = JSON.parse(fs.readFileSync(`${V83_DIR}/session_split_v83.json`, "utf8"));
 const E83 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_v83_results.json`, "utf8"));
+const CS = JSON.parse(fs.readFileSync(`${V83_DIR}/cross_session_eval.json`, "utf8"));
 
 const FONT = "Times New Roman";
 const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -168,18 +169,21 @@ const doc = new Document({
       ]),
       P("v8 giảm báo nhầm wheeze khoảng 15 lần trên miền thiết bị khác. Lưu ý: Coswara là clip ho của người có triệu chứng hô hấp, một số có thể thật sự có wheeze, nên 0,3% là cận trên của tỉ lệ báo nhầm."),
 
-      H("8b. Bổ sung dữ liệu thu tại phòng khách bằng chính mạch (INMP441)", HeadingLevel.HEADING_1),
-      P("v8 chỉ học trên dữ liệu công khai, nên mục 8 cho thấy đổi kênh thu là đổi hành vi. Để kiểm tra trên chính thiết bị, đã thu 109 clip tại phòng khách bằng mạch (34 normal, 75 cough) và so hai mô hình huấn luyện trên cùng một phép chia 5 fold theo file: (a) baseline không dùng dữ liệu phòng, (b) có dùng dữ liệu phòng cho lớp normal và cough."),
-      P("Kiểm chất lượng bản ghi trước khi đánh giá: 11 clip thu ngày 2026-10-11 bị ghi quá gain — 97–99,6% năng lượng nằm dưới 100 Hz và đỉnh mẫu 0,77–0,97, nên phần dải 100–2000 Hz mà mô hình thực sự dùng chỉ còn 0,4–2,9%, tức là ở mức nhiễu nền của mạch. Các clip này bị loại tự động bằng ngưỡng năng lượng trong dải ≥ 5% (buổi thu đúng đạt 13–30%). Sau khi loại còn 25 clip với 50 cửa sổ normal."),
-      tbl(["Chỉ số", "Baseline (không dữ liệu phòng)", "v8.3 (có dữ liệu phòng)"], [
-        ["Recall wheeze trên ICBHI sạch", pctC(E83.base.icbhi_wz_recall[0]), pctC(E83.indomain.icbhi_wz_recall[0])],
-        ["Báo nhầm trên 50 cửa sổ normal thu đúng", "≥ 60%", "0%"],
-        ["Báo nhầm trên normal ngoài (SPRSound/ICBHI/CoughVID)", pctC(E83.base.clean_normal_fp[0]), pctC(E83.indomain.clean_normal_fp[0])],
+      H("8b. Dữ liệu thu tại phòng khách và kiểm định chéo buổi (INMP441)", HeadingLevel.HEADING_1),
+      P("v8 chỉ học trên dữ liệu công khai, nên đổi kênh thu là đổi hành vi (mục 8). Để kiểm tra trên chính thiết bị, đã thu 79 clip normal và 165 clip cough tại phòng khách bằng mạch. Sau cổng chất lượng còn 70 clip normal (140 cửa sổ) và 163 clip cough (330 cửa sổ). Hai mô hình được huấn luyện trên cùng một phép chia fold: (a) baseline bỏ toàn bộ dữ liệu phòng khỏi tập train, (b) có dùng dữ liệu phòng cho lớp normal và cough. Cả hai chấm điểm trên đúng cùng một tập test."),
+      P("Kiểm chất lượng bản ghi trước khi đánh giá: 11 clip thu ngày 2026-10-11 bị ghi quá gain — 97–99,6% năng lượng nằm dưới 100 Hz và đỉnh mẫu 0,77–0,97, nên phần dải 100–2000 Hz mà mô hình thực sự dùng chỉ còn 0,4–2,9%, tức là ở mức nhiễu nền của mạch. Các clip này bị loại tự động bằng ngưỡng năng lượng trong dải ≥ 5% (các buổi thu đúng đạt 13–30%)."),
+      P("Chia fold theo buổi thu, không theo file. Chia theo file thì trong mọi fold mô hình vẫn thấy clip cùng buổi với tập test, và không phân biệt được “học bỏ nhiễu phòng” với “học nhận ra phòng này”. Mỗi fold giữ nguyên một buổi: fold 0 test trên buổi 2026-11-02 10:47 (25 clip normal) với train chỉ có buổi chiều, fold 1 test trên buổi 16:22 (45 clip normal) với train chỉ có buổi sáng. Hai buổi cách nhau 6 giờ."),
+      tbl(["Chỉ số", "Baseline (bỏ dữ liệu phòng)", "v8.3 (dùng dữ liệu phòng)"], [
+        ["Recall wheeze trên ICBHI sạch", pctC(CS.base.icbhi_wz_recall), pctC(CS.indomain.icbhi_wz_recall)],
+        ["Báo nhầm trên 140 cửa sổ normal của buổi bị giữ lại", pctC(CS.base.indomain_fp), pctC(CS.indomain.indomain_fp)],
+        ["Recall wheeze trên indomain_wz", pctC(CS.base.indomain_wz_recall), pctC(CS.indomain.indomain_wz_recall)],
+        ["Recall cough thu tại phòng", pctC(CS.base.indomain_cough_recall), pctC(CS.indomain.indomain_cough_recall)],
+        ["Báo nhầm trên normal ngoài miền", pctC(CS.base.clean_normal_fp), pctC(CS.indomain.clean_normal_fp)],
+        ["Macro-F1", CS.base.macro_f1.toFixed(3).replace(".", ","), CS.indomain.macro_f1.toFixed(3).replace(".", ",")],
       ]),
-      P("Trên 50 cửa sổ normal thu đúng cách tại phòng khách, mô hình không báo nhầm lần nào ở mọi ngưỡng 0,40–0,86, trong khi baseline (không học dữ liệu phòng) báo nhầm ít nhất 60%. Recall wheeze trên ICBHI sạch giữ 92%. Hạn chế: tập này chỉ gồm 25 clip từ một buổi thu duy nhất, cùng phòng với tập huấn luyện; chưa chứng minh khả năng khái quát hoá sang phòng khác.", true),
-      P("Cận dưới 60% của baseline suy ra từ tỉ lệ báo nhầm chung trên 92 cửa sổ normal phòng: baseline báo nhầm 72 cửa sổ, trong đó tối đa 42 thuộc buổi ghi lỗi, nên buổi thu đúng góp ít nhất 30/50. Con số 0% là kết quả của cả 5 fold, mỗi cửa sổ được test đúng một lần."),
-      P("Mức giảm này không đi kèm việc mô hình kém nhạy đi nói chung: báo nhầm trên normal ngoài gần như đứng yên (28,7% xuống 26,1%), tức là thay đổi tập trung vào miền phòng khách chứ không phải dịch ngưỡng toàn cục."),
-      P("Phần chưa chứng minh được: 50 cửa sổ đến từ 25 clip quay trong cùng một buổi, cách nhau vài phút, cùng một phòng, và có mặt trong tập huấn luyện (chia fold theo file). Với 0/50, cận trên 95% của tỉ lệ báo nhầm vẫn khoảng 6%, nhưng khả năng khái quát sang phòng khác chưa được kiểm chứng. Cần một buổi thu độc lập ở phòng khác trước khi dùng con số này để nghiệm thu."),
+      P("Trên 140 cửa sổ normal thuộc buổi bị giữ hoàn toàn khỏi tập huấn luyện, mô hình không báo nhầm lần nào (0/140, KTC 95% 0–3%), trong khi baseline báo nhầm 76,4%. Mức giảm giữ nguyên ở cả hai fold (−0,860 và −0,711), tức là mô hình học đặc tính âm thanh phòng khách chứ không học thuộc buổi thu. Recall wheeze trên ICBHI sạch không đổi (94,8% lên 95,3%).", true),
+      P("Cái giá phải trả: recall cough trong phòng giảm 3,9 điểm (93,3% xuống 89,4%), và báo nhầm trên normal ngoài miền tăng 4,4 điểm (33,3% lên 37,7%) — nhưng delta của chỉ số sau ở hai fold ngược chiều (+0,109 và −0,023) nên chưa kết luận được là tệ đi."),
+      P("Phần chưa chứng minh được: hai buổi kiểm định vẫn nằm trong cùng một phòng, cùng ngày và cùng một mạch. Kết quả 0/140 bác bỏ giả thuyết mô hình học thuộc từng file hay từng buổi thu, nhưng chưa trả lời được câu hỏi ở phòng khác. Với 0/140, cận trên 95% của tỉ lệ báo nhầm là 3%, nên con số này đủ chắc cho điều kiện đã đo và phải được phát biểu kèm giới hạn đó."),
 
       H("9. Hiệu chỉnh xác suất và ngưỡng", HeadingLevel.HEADING_1),
       P(`Model chưa hiệu chỉnh cho xác suất lệch nền: ECE ${f4(cal.ece_ext_before)} trên tập ngoài. Temperature scaling (một tham số) đã thử và không sửa được vì lỗi là lệch nền chứ không phải quá tự tin. Dùng Platt scaling: p' = sigmoid(a·logit(p) + b), fit trên validation với a = ${f4(cal.platt_a)}, b = ${f4(cal.platt_b)}. ECE giảm còn ${f4(cal.ece_ext_after)} trên tập ngoài và ${f4(cal.ece_val_after)} trên validation. AUC không đổi (phép biến đổi đơn điệu).`, true),
@@ -211,13 +215,13 @@ const doc = new Document({
       B("• Bootstrap trên tập ngoài cho KTC hẹp hơn thực tế vì phần lớn ý nghĩa thống kê nằm ở biến thiên giữa các fold, không nằm ở biến thiên trong một tập test."),
       B("• ICBHI là bản ghi 4 kHz, khác miền thu; accuracy trên nguồn này khoảng 42% qua 5 fold và không đại diện cho hiệu năng khi dùng ở nhà."),
       B("• Cần đặt máy gần nguồn âm hô hấp (near-field). Thí nghiệm khoảng cách cho thấy tiếng ho ở xa mic bị nhận thành Normal — đây là giới hạn vật lý, không phải lỗi model."),
-      B("• Mục 8b đã thu clip bằng chính mạch, nhưng mới một buổi thu đúng cách (25 clip, 50 cửa sổ). Chưa đủ để fit lại ngưỡng và calibration, và chưa đủ để kết luận khả năng khái quát sang phòng khác."),
+      B("• Mục 8b có 70 clip normal (140 cửa sổ) từ hai buổi trong cùng một ngày, kiểm chéo hoàn toàn giữa hai buổi. Chưa thử ở phòng khác nên chưa kết luận được khả năng khái quát theo phòng, và chưa đủ để fit lại ngưỡng và calibration."),
       B("• Bản ghi bị ghi quá gain sẽ làm sai toàn bộ đánh giá: nếu năng lượng dải 100–2000 Hz dưới 5% hoặc đỉnh mẫu trên 0,5 khi phòng yên tĩnh thì phải thu lại."),
       B("• Output là gợi ý mẫu âm thanh, không phải chẩn đoán y khoa."),
 
       H("13. Kết luận", HeadingLevel.HEADING_1),
       P("v8 sửa được lỗi nhãn gốc (đơn vị mili-giây so với số mẫu), có tập ngoại kiểm lọc trùng bệnh nhân, có hiệu chỉnh xác suất và có kiểm định 5-fold. So với v5, v8 tăng recall wheeze tại điểm vận hành trên tập ngoài (92,1% → 97,4%), giảm báo nhầm wheeze trên mic điện thoại (4,5% → 0,3%) và đưa ECE từ 0,205 xuống 0,039.", true),
-      P(`Kết luận về mức hiệu năng phải dựa trên kiểm định 5-fold: accuracy ${KA ? pct(KA.acc.mean) : "—"} ± ${KA ? pct(KA.acc.sd) : "—"}, wheeze AUC ${KA ? f4(KA.auc.mean) : "—"} ± ${KA ? f4(KA.auc.sd) : "—"}, wheeze precision ${KA ? pct(KA.P.mean) : "—"}. Con số 88,5% accuracy của một lần chia đơn là trường hợp thuận lợi và không nên dùng làm số nghiệm thu. Model triển khai được về kỹ thuật (float32, chạy trên mạch). Về phương pháp: (1) báo cáo theo khoảng 5-fold thay cho một điểm đã làm; (2) đã thu clip bằng chính mạch và đánh giá ở mục 8b — trên 50 cửa sổ thu đúng cách mô hình không báo nhầm lần nào ở ngưỡng 0,40–0,86 trong khi baseline báo nhầm ít nhất 60%, recall ICBHI giữ 92%, nhưng mới một buổi thu nên chưa thể fit lại ngưỡng và chưa chứng minh khái quát sang phòng khác; (3) khoảng cách lớn tới mic vẫn là giới hạn vật lý chưa xử lý.`, true),
+      P(`Kết luận về mức hiệu năng phải dựa trên kiểm định 5-fold: accuracy ${KA ? pct(KA.acc.mean) : "—"} ± ${KA ? pct(KA.acc.sd) : "—"}, wheeze AUC ${KA ? f4(KA.auc.mean) : "—"} ± ${KA ? f4(KA.auc.sd) : "—"}, wheeze precision ${KA ? pct(KA.P.mean) : "—"}. Con số 88,5% accuracy của một lần chia đơn là trường hợp thuận lợi và không nên dùng làm số nghiệm thu. Model triển khai được về kỹ thuật (float32, chạy trên mạch). Về phương pháp: (1) báo cáo theo khoảng 5-fold thay cho một điểm đã làm; (2) đã thu clip bằng chính mạch và kiểm định chéo buổi ở mục 8b — trên 140 cửa sổ normal của buổi bị giữ khỏi tập huấn luyện, mô hình không báo nhầm lần nào trong khi baseline báo nhầm 76,4%, recall ICBHI giữ 95,3%, nhưng hai buổi vẫn trong cùng một phòng nên chưa chứng minh khái quát sang phòng khác và chưa đủ để fit lại ngưỡng; (3) khoảng cách lớn tới mic vẫn là giới hạn vật lý chưa xử lý.`, true),
     ],
   }],
 });
