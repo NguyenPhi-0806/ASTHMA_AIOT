@@ -122,6 +122,13 @@ if SESS:
 # 4 = ~8%, 8 = ~16%. Tang thi co power hon nhung de overfit phong hon.
 IND_REPEAT = 4
 
+# KHOA_INROOM_WZ=1 (mac dinh): arm base bo HET du lieu phong, ke ca wheeze tron
+#   nhieu -> base la v8.2 sach.
+# KHOA_INROOM_WZ=0: chi bo normal/cough phong, GIU wheeze tron nhieu o ca 2 arm
+#   -> do xem recall ICBHI sup la do kien truc 3 lop hay do wheeze tong hop.
+os.environ["KHOA_INROOM_WZ"] = "@@KWZ@@"
+print("KHOA_INROOM_WZ =", os.environ["KHOA_INROOM_WZ"])
+
 ARMS = [("base", 0), ("ind", IND_REPEAT)]
 for tag, rep in ARMS:
     print("\\n" + "=" * 78)
@@ -203,6 +210,9 @@ def main():
     ap.add_argument("--nb-out", default="KFold_v83_Colab.ipynb")
     ap.add_argument("--name", default="kfold_v83", help="tien to file ket qua tren Colab")
     ap.add_argument("--note", default="", help="ghi chu chen ngay duoi tieu de")
+    ap.add_argument("--keep-wz-noisy", default="1",
+                    help="1 = base bo het du lieu phong (mac dinh); "
+                         "0 = giu wheeze tron nhieu o ca 2 arm (do tac dong kien truc)")
     ap.add_argument("--sessions", default="",
                     help="json tu make_session_folds.py --sessions-out, de in fold nao la buoi nao")
     a = ap.parse_args()
@@ -215,7 +225,8 @@ def main():
     def sub(s):
         return (s.replace("@@NAME@@", a.name)
                  .replace("@@FEATNAME@@", a.features)
-                 .replace("@@FOLDSFILE@@", folds_file))
+                 .replace("@@FOLDSFILE@@", folds_file)
+                 .replace("@@KWZ@@", a.keep_wz_noisy))
 
     sess_json = "null"
     if a.sessions:

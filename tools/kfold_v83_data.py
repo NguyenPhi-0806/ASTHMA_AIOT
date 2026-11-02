@@ -11,8 +11,12 @@ Diem khac v8.2:
     bi pha loang con ~1%).
 """
 import json
+import os
 
 import numpy as np
+
+# Giua ban 3 lop co/chen wheeze tron nhieu hay khong (xem docs trong load_arm)
+KEEP_WZ_NOISY = os.environ.get("KHOA_INROOM_WZ", "1") != "0"
 
 
 def load_arm(path, folds_path):
@@ -33,7 +37,14 @@ def load_arm(path, folds_path):
     # (de giu chong ro ri k-fold) nen neu chi xet group "IND_*" thi arm base se
     # van hoc 1012 cua so wheeze nhieu — hong mat phep so sanh.
     is_ind = np.array([s.startswith("indomain") for s in src])
-    return dict(path=path, X=X, y=y, groups=groups, src=src, fold=fold, is_ind=is_ind)
+    # `drop` = mau bi loai khoi TAP TRAIN cua arm ind. Mac dinh = moi thu in-domain.
+    # KHOA_INROOM_WZ=0 chi loai normal/cough phong, giu wheeze tron nhieu o lai
+    # (de do xem recall ICBHI sup la do kien truc hay do wheeze tong hop).
+    drop = is_ind.copy()
+    if not KEEP_WZ_NOISY:
+        drop &= (src != "indomain_wz")
+    return dict(path=path, X=X, y=y, groups=groups, src=src, fold=fold,
+                is_ind=is_ind, drop=drop)
 
 
 def split_fold(data, k, val_frac=0.125, seed=42):
@@ -63,7 +74,7 @@ def choose_normals(tr, data, rng, cap=3000, ind_repeat=8.0, ind_share_max=0.25):
 
     ind_repeat=1  -> chi giu nguyen, khong nhan ban (de doi chieu).
     """
-    y, is_ind, src = data["y"], data["is_ind"], data["src"]
+    y, is_ind, src = data["y"], data["drop"], data["src"]
     i0 = tr[(y[tr] == 0) & is_ind[tr]]
     ind_clean = i0[src[i0] == "indomain"]
     ind_noisy = i0[src[i0] != "indomain"]
@@ -111,7 +122,7 @@ def build_train_set(data, k, cap=3000, ind_repeat=8.0, seed=42, include_ind=True
     cung mot tap de so sanh con y nghia.
     """
     tr, va, te, rng = split_fold(data, k, seed=seed)
-    is_ind = data["is_ind"]
+    is_ind = data["drop"]
     va = va[~is_ind[va]]
     if not include_ind:
         tr = tr[~is_ind[tr]]

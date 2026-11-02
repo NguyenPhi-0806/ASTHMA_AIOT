@@ -49,8 +49,9 @@ X, y, src, groups = D["X"], D["y"], D["src"], D["groups"]
 NCLS = int(y.max()) + 1
 assert NCLS in (3, 4), "features phai co 3 hoac 4 lop, dang thay %d" % NCLS
 N_FOLDS = int(D["fold"].max()) + 1
-log("[%s] arm=%s include_ind=%s | %s %s | nhan %s | ind_repeat %.1f"
-    % (TAG, ARM, INCLUDE_IND, FEAT, X.shape, np.bincount(y, minlength=4).tolist(), IND_REPEAT))
+log("[%s] arm=%s include_ind=%s keep_wz_noisy=%s | %s %s | nhan %s | ind_repeat %.1f"
+    % (TAG, ARM, INCLUDE_IND, KD.KEEP_WZ_NOISY, FEAT, X.shape,
+       np.bincount(y, minlength=4).tolist(), IND_REPEAT))
 log("[%s] fold: %s | group: %d" % (TAG, np.bincount(D["fold"], minlength=N_FOLDS).tolist(), len(groups)))
 
 
@@ -103,6 +104,7 @@ def sweep_val(pv_wz, yva_wz):
 
 
 summary = dict(seed=SEED, n_folds=N_FOLDS, tag=TAG, arm=ARM, name=NAME, include_ind=INCLUDE_IND,
+               keep_wz_noisy=bool(KD.KEEP_WZ_NOISY),
                features=FEAT, folds=FOLDS,
                protocol="v8.3: fold dong bang + uu tien normal in-domain (ind_repeat=%.1f), "
                         "con lai giu nguyen v8.2" % IND_REPEAT,
