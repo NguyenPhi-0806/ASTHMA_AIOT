@@ -9,6 +9,12 @@ EVENT_LABELS = {0: "NON_ASTHMA", 1: "NON_ASTHMA", 2: "ASTHMA_LIKE",
                 5: "UNCERTAIN", 6: "BAD_AUDIO"}  # 2 Ho / 3 nghi kho khe / 4 kho khe = giong hen; 5/6 hien mau xam, khong bao
 ALERT_EVENTS = {2: "watch", 3: "watch", 4: "high"}  # Ho = watch (chua chac chan), kho khe = high
 
+# conf = XAC SUAT CUA CHINH LOP DUOC BAO (03/11/2026), khong con la max(3 lop) nhu firmware cu
+# (max cu lam "ho nhe" hien WHEEZE 97% trong khi p_wheeze chi 0.55):
+#   event 2 (ho)          -> p_cough
+#   event 3/4 (nghi/kho khe) -> p_wheeze DA PLATT
+# Platt la thang cua AI_WHEEZE_T_ALERT (0.3400) / T_CONFIRM (0.4650) nen khi event=4 thi
+# conf luon >= ~31%. Nguong 30 nay vi vay chi con tac dung voi event 2 (ho).
 ALERT_MIN_CONF = 30  # conf duoi nguong: ghi event, khong bao (chong spam SUSPECTED yeu)
 ALERT_COOLDOWN_MS = 30000  # theo gw_ts_ms moi node; ts chay nguoc (reboot GW) -> reset
 MAX_EVENTS = 500
