@@ -47,14 +47,23 @@
 // CAN fit lai tren clip thu bang ESP32 truoc khi dung that (nguong lech theo mic).
 // Platt cua MODEL v8.1 (fit val 1570, 31/10/2026): a=0.6883 b=-1.6924 (ECE 0.160 -> 0.011)
 // v8.3 (2026-11-02): 3 lop + du lieu thu tai phong (INMP441), Platt a=0.6587 b=-1.3435
+// v9   (2026-11-03): train lai tu audio that, chia theo benh nhan, Platt a=0.7010 b=0.2379
 // (ECE 0.1486 -> 0.0262, val 2051). Tren 162 cua so normal phong (cheo buoi):
 // bao nham 0%, baseline v8.2 la 63.0%.
-// T_ALERT 0.1665 <=> p_raw 0.40 (val rec 94.7% / spec 69.1%)
-// T_CONFIRM 0.3132 <=> p_raw 0.70 (val rec 81.3% / spec 84.4%)
-#define AI_PLATT_A               0.6587f
-#define AI_PLATT_B              -1.3435f
-#define AI_WHEEZE_T_ALERT        0.1665f
-#define AI_WHEEZE_T_CONFIRM      0.3132f
+// NGUONG (04/11/2026): FIT LAI cho Platt v9, khong con ke thua v8.x.
+// Truoc: 0.1665/0.3132 (quy doi tu p_raw 0.40/0.70 qua Platt v8.3). Duoi Platt v9
+// hai nguong do tuong duong p_raw 0.067/0.189 -> bao dong som hon thiet ke.
+// Moi: chon tren tap VAL cua v9 (942 cua so, 297 wheeze) theo yeu cau coverage:
+//   T_ALERT  = diem thap nhat co precision >= 0.50  -> 0.3400 (p_raw 0.217)
+//              val: recall 0.805 / precision 0.655 / spec 0.805
+//   T_CONFIRM= diem thap nhat co precision >= 0.70  -> 0.4650 (p_raw 0.368)
+//              val: recall 0.677 / precision 0.703 / spec 0.868
+// Kiem tren TEST: ICBHI @CONFIRM recall 0.761 / FPR 0.083 (truoc: 0.844 / 0.154),
+// board bao nham 0/70 (truoc 2/70 o T_ALERT).
+#define AI_PLATT_A               0.7010f
+#define AI_PLATT_B               0.2379f
+#define AI_WHEEZE_T_ALERT        0.3400f
+#define AI_WHEEZE_T_CONFIRM      0.4650f
 #define AI_UNCERTAIN_THR         0.10f
 #define AI_DEBOUNCE_K            2
 #define AI_DEBOUNCE_N            3

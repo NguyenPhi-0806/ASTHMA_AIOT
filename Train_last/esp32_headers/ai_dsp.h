@@ -219,9 +219,9 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     if (!ai_sig_buf) return AI_Q_TOO_QUIET;  // ai_dsp_init() chua chay/thieu bo nho
     float *sig = ai_sig_buf;
     for (i = 0; i < AI_TOTAL_SAMPLES; i++) sig[AI_PAD + i] = (float)pcm[i] / 32768.0f;
-    for (i = 0; i < AI_PAD; i++) {  // reflect pad (center=True nhu librosa)
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS: librosa >=0.10 mac dinh pad_mode='constant'
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     float *body = sig + AI_PAD;
     ai_quality_t q = ai_quality_gate(body, AI_TOTAL_SAMPLES);
@@ -230,14 +230,14 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     ai_sos_reset();
     ai_sos_filter(body, AI_TOTAL_SAMPLES);
     // pad lai sau loc (bien dang bien doi nhe o ria)
-    for (i = 0; i < AI_PAD; i++) {
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS (khop librosa pad_mode='constant')
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     ai_pre_emphasis(body, AI_TOTAL_SAMPLES, AI_PRE_EMPHASIS_COEF);
-    for (i = 0; i < AI_PAD; i++) {
-        sig[i] = sig[2 * AI_PAD - 1 - i];
-        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = sig[AI_PAD + AI_TOTAL_SAMPLES - 2 - i];
+    for (i = 0; i < AI_PAD; i++) {  // pad ZEROS (khop librosa pad_mode='constant')
+        sig[i] = 0.0f;
+        sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     float peak = 0.0f;
     for (f = 0; f < 129; f++) {
@@ -249,11 +249,14 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     }
     if (peak < 1e-10f) peak = 1e-10f;
     float ref_db = 10.0f * log10f(peak);
-    float min_db = ref_db - 80.0f;
+    // San -80dB phai la TUONG DOI (db da tru ref_db) — tron thang absolute lam
+    // nhieu gia vung im khi ref_db > -10 (lech librosa top_db=80).
+    float min_db = -80.0f;
     for (f = 0; f < 129; f++)
         for (i = 0; i < AI_N_MELS; i++) {
             float e = mel[i][f];
-            if (e < 1e-10f) e = 1e-10f;
+            // Clamp TUONG DOI voi peak (khang scale nhu librosa).
+            if (e < peak * 1e-10f) e = peak * 1e-10f;
             float db = 10.0f * log10f(e) - ref_db;
             if (db < min_db) db = min_db;
             mel[i][f] = db;

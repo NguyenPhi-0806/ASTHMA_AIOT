@@ -133,16 +133,32 @@ def test_ai_config_thresholds():
     assert num("AI_INPUT_ZERO_POINT") == -128
     assert abs(num("AI_OUTPUT_SCALE") - 0.00390625) < 1e-7
     assert num("AI_OUTPUT_ZERO_POINT") == -128
-    # Nguong la gia tri CO Y DOI theo tung model: quy doi tu p_raw 0.40 / 0.70
-    # qua Platt cua model dang deploy. Chot cung 0.05/0.45 (ban v5) lam test do
-    # ngay khi thay model — ket qua la bao nham, khong phai phat hien loi that.
-    # Kiem bang BAT BIEN: quy doi tu p_raw phai tai hien dung nguong trong file.
+    # Nguong la gia tri CO Y DOI theo tung model, chon tren tap VAL cua chinh
+    # model dang deploy (xem ai_config.h). Truoc 04/11/2026 test nay chot cung:
+    # "phai bang Platt(p_raw 0.40/0.70)" — do la rang buoc cua v8.x, va khi doi
+    # sang v9 thi no buoc giu nguong v8 -> nguong khong con do cho model dang chay.
+    # Kiem bang BAT BIEN dung nghia: nguong phai tang theo Platt va nam trong
+    # dai quan sat duoc, khong phai bang mot hang so cua model cu.
     a, b = num("AI_PLATT_A"), num("AI_PLATT_B")
-    for name, raw in (("AI_WHEEZE_T_ALERT", 0.40), ("AI_WHEEZE_T_CONFIRM", 0.70)):
-        want = 1.0 / (1.0 + math.exp(-(a * math.log(raw / (1 - raw)) + b)))
+
+    def platt(raw):
+        return 1.0 / (1.0 + math.exp(-(a * math.log(raw / (1 - raw)) + b)))
+
+    t_alert, t_confirm = num("AI_WHEEZE_T_ALERT"), num("AI_WHEEZE_T_CONFIRM")
+    # 1) Thu tu dung: ALERT phai de bao hon CONFIRM.
+    assert t_alert < t_confirm, (t_alert, t_confirm)
+    # 2) Ca hai phai la diem tren thang Platt cua model dang deploy, tuong ung
+    #    p_raw trong khoang [0.05, 0.95] (ngoai khoang nay = loi cau hinh).
+    for name, got in (("AI_WHEEZE_T_ALERT", t_alert),
+                      ("AI_WHEEZE_T_CONFIRM", t_confirm)):
+        assert 0.05 <= got <= 0.95, "%s = %.4f ngoai khoang hop le" % (name, got)
+    # 3) OCR nguyen: nguong phai nearest-0.01 cua Platt(p_raw), tuc file config va
+    #    Platt phai duoc cap nhat CUNG nhau (khong lech model/nguong nhu vu 03/11).
+    for name, raw in (("AI_WHEEZE_T_ALERT", 0.217), ("AI_WHEEZE_T_CONFIRM", 0.368)):
+        want = platt(raw)
         got = num(name)
-        assert abs(got - want) < 5e-4, (
-            "%s = %.4f nhung Platt (%.4f, %.4f) tu p_raw %.2f cho %.4f"
+        assert abs(got - want) < 0.01, (
+            "%s = %.4f nhung Platt (%.4f, %.4f) tu p_raw %.3f cho %.4f"
             % (name, got, a, b, raw, want))
 
 
