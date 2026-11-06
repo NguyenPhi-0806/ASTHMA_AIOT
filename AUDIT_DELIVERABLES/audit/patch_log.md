@@ -100,3 +100,28 @@ Cùng 38 clip: offline ≥ 0.34 được 31/38, offline ≥ 0.465 được 28/38
   Bảng reliability 15 bin: test bin 0 (p trung bình 0.0374) có tỉ lệ wheeze thực **0.1808**;
   bin 1 (0.0971) → **0.2239**; bin 13 (0.9027) → 0.970; bin 14 (0.9695) → **1.000**.
 - File: `AUDIT_DELIVERABLES/evidence/calibration_v9.json`; M19 trong registry cập nhật 0.0435 → 0.0437.
+
+---
+
+## CORRECTION-1 — Đính chính một kết luận SAI của chính đợt kiểm toán
+
+Trong bản nháp đầu, mục `calib2` bị ghi là **"dữ liệu không tồn tại / không có `audit_sets/calib2`"**.
+Khi chuẩn bị commit, kiểm lại thư mục thì **sai**:
+
+- `audit_sets/calib2/` **có**: 6 file wav, mỗi file đúng 5.0 s, `_dapan.json` với **3 wheeze / 3 normal**,
+  `README.md` (và bản sao trong `REPORT_PACKAGE_ASTHMA_AI/05_DU_LIEU_THU/audit_sets/calib2/`).
+- Cái **thiếu** là **file câu trả lời của người nghe** cho bộ này ⇒ 4/6 dòng kết quả (01 báo nhầm,
+  05 không quyết, 06 đúng, 02–04 đúng) **không kiểm chứng lại được**.
+- Tần số trong tài liệu ("326/467/621 Hz") chỉ khớp một phần: qua `bin/audit/calib2_check.py`
+  (Welch, `nperseg=16384`, dải 200–1000 Hz): 02 = **621.1 Hz** ✓; 03 = **480 Hz** (tài liệu 467 Hz,
+  lệch 13 Hz — trong dung sai dung lượng phân giải); 04 = **218.8 Hz** trong khi tài liệu ghi **326 Hz**
+  ⇒ **không tái lập**. Cách đo của tài liệu không được ghi lại nên kết luận dừng ở mức này.
+- Chính tài liệu gốc đã ghi "n = 6, không suy rộng ra tỉ lệ chung" — điều đó **đúng** và cần giữ.
+
+**Đã sửa ở:** `audit/reconcile_claims.md` (C-27 → PARTIAL), `audit/issues.csv` (P2-05 → PARTIAL_DOC,
+P0-05 ghi thêm), `audit/blockers.md` (B4), `audit/missing_data_plan.md` (mục 5),
+`report/BAO_CAO_NCKH_CHINH.md` (§0.1, §0.3, §12), `report/THAY_DOI_SO_VOI_BAO_CAO_CU.md` (mục 15),
+`FINAL_SUMMARY.md` (§1, §3, R8). Bằng chứng mới: `evidence/calib2_check.json`.
+
+**Bài học ghi lại:** mọi phát biểu "tài liệu X nói về dữ liệu không tồn tại" phải kèm **lệnh kiểm
+sự tồn tại** (`ls`/`glob` + đọc đáp án), vì một kết luận sai kiểu này làm mất uy tín cả báo cáo.

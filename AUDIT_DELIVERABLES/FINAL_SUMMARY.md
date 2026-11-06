@@ -20,7 +20,7 @@
 4. **Nguyên mẫu đầu-cuối gần như không hoạt động với đường âm hiện tại.** Cùng 38 clip: offline
    31/38 vượt ngưỡng cảnh báo, qua loa trên board **0/38** (trung vị p 0.689 → 0.051). Đã loại trừ
    mức âm của clip, dải tần của clip, sai kênh số, sai DSP ⇒ mất mát ở **loa → không khí → mic**.
-5. **Một số kết luận cũ không có dữ liệu đứng sau** (nghe mù 60/60 trống, bảng calib2 không tồn tại,
+5. **Một số kết luận cũ không có dữ liệu đứng sau** (nghe mù 60/60 trống, calib2 có dữ liệu nhưng không có câu trả lời,
    "65,6 % lỗi báo nhầm" bị hiểu sai, "12/129 khung bị cắt" sai với mã hiện tại, "3.133 dB trước
    sửa" không tái lập). Đã ghi rõ và đề xuất sửa/bỏ trong `report/THAY_DOI_SO_VOI_BAO_CAO_CU.md`.
 
@@ -56,7 +56,7 @@
 | 23 709 tham số | không tái lập | ~23.4k |
 | 3.133 dB trước khi sửa | không có artifact tái tạo | chỉ báo số sau sửa |
 | 0/37 cửa sổ báo nhầm (board) | không có file gốc; board không có wheeze | 69 cửa sổ dưới ngưỡng, không suy ra recall |
-| calib2 3/3 & 1/3 | dữ liệu không tồn tại | bỏ |
+| calib2 3/3 & 1/3 | dữ liệu có (6 wav + đáp án) nhưng **không có file câu trả lời**; 326 Hz không tái lập (219 Hz) | chỉ nêu "bộ hiệu chuẩn có tồn tại", không trích tỉ lệ |
 | "đã nghe mù xác nhận nhãn" | 60/60 câu trả lời trống | chưa làm |
 | Arena 1 063 016 B | là bộ nhớ đã dùng, không có log | cấp phát 1 433 600 B; BLOCKED |
 | Độ trễ trên board | `lat_ms` trống 38/38 | BLOCKED |
@@ -75,7 +75,7 @@
 | R5 | **Debounce vô hiệu + 1 cửa sổ quyết định** | `host_logic_test.c` T1 | Báo động giả từ một tiếng bất thường; trải nghiệm người dùng kém | Cao |
 | R6 | **Ngưỡng không sinh theo quy tắc công bố** | `threshold_fit.json` (0.1432 vs 0.34) | Mất tính tái lập khoa học; câu hỏi phản biện không trả lời được | Cao |
 | R7 | **Bản sửa firmware chưa commit** | `git status`, `firmware_working_tree.diff` | Clone repo mới → DSP sai (AI_PAD 512); kết quả trên không tái lập | Trung bình-cao |
-| R8 | **Tuyên bố không có dữ liệu** (nghe mù, calib2, 0/37) | C-11, C-15, C-18… | Rủi ro khiếu nại về tính liêm chính khoa học | Cao |
+| R8 | **Tuyên bố vượt quá dữ liệu** (nghe mù 0/60, calib2 thiếu câu trả lời, "0/37") | C-11, C-15, C-18… | Rủi ro khiếu nại về tính liêm chính khoa học | Cao |
 | R9 | **Không tái lập được dữ liệu/trọng số** (`os.urandom`, dữ liệu ngoài, không có TF) | `train_v9_clean.py:118` | Người khác không huấn luyện lại được; giảm tính khoa học | Trung bình |
 | R10 | **Hai bản `ai_config.h`** (v9 đúng và v8.3 cũ) | md5 hai file | Build sai nhầm phiên bản ngưỡng/Platt | Trung bình |
 

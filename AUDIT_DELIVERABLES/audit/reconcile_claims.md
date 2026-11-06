@@ -49,7 +49,7 @@ Ngày: 2026-11-06. Mỗi tuyên bố được **tính lại độc lập**; tr�
 |---|---|---|---|
 | C-25 | "Trong 30 cửa sổ nhãn Normal, 14 người nghe ra wheeze (46.7 %)" | Tính lại đúng 14/30 từ `answers.csv` ↔ `order_p104.csv`, **nhưng mã trả lời là `n/w/c/u` = mã chẩn đoán, không phải chứng thực nhãn**; `answers.csv` có 12 ô "c", 1 ô "u", 3 "n" cho nhãn Normal | **CONTRADICTED** (sai đơn vị phân tích) |
 | C-26 | "6/6 cửa sổ Wheeze được nghe là cough" | Đúng dữ liệu thô, cùng vấn đề như C-25 | **CONTRADICTED** |
-| C-27 | "calib2: 3/3 wheeze, 1/3 normal" | `audit_sets/calib2` và đáp án **không tồn tại** trong repo | **UNVERIFIED** (dữ liệu mất) |
+| C-27 | "calib2: 3/3 wheeze, 1/3 normal"; tần số "326/467/621 Hz" | **Bộ dữ liệu TỒN TẠI**: `audit_sets/calib2/` có 6 wav 5.0 s + `_dapan.json` đúng 3 wheeze / 3 normal (`evidence/calib2_check.json`). **Nhưng không có file câu trả lời** của người nghe ⇒ 4/6 dòng kết quả không kiểm lại được. Tần số: 02 = **621 Hz** (khớp), 03 = **480 Hz** (~467), 04 = **219 Hz** trong khi tài liệu ghi **326 Hz** ⇒ không tái lập. n = 6, chính tài liệu đã ghi không suy rộng | **PARTIAL** (dữ liệu có, kết quả & 1 tần số không kiểm được) |
 | C-28 | "Đã kiểm chứng nhãn bằng nghe mù 60 file" | `audit_blind/answers.csv` **60/60 trống**; `bin/audit_crosscheck.json` cũ ghi `n_listened=2` và `rate=1.0` (vô nghĩa) | **CONTRADICTED** |
 | C-29 | "Hiệu chỉnh FPR sau khi nghe: FPR thấp hơn" | Không có dữ liệu nghe ⇒ không có cơ sở | **CONTRADICTED** |
 

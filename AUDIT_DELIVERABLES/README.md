@@ -85,6 +85,7 @@ $PY bin/audit/calibration.py                 # → evidence/calibration_v9.json
 $PY bin/audit/baselines.py                   # → evidence/baselines.json
 $PY bin/audit/head_correlation.py            # → evidence/head_correlation.json
 $PY bin/audit/fpr_by_recording.py            # → evidence/fpr_by_recording.json
+$PY bin/audit/calib2_check.py                # → evidence/calib2_check.json (bộ hiệu chuẩn tai nghe)
 $PY bin/audit/offline_vs_board.py            # → evidence/offline_vs_board.json
 
 # 2. DSP (hai phép kiểm độc lập)

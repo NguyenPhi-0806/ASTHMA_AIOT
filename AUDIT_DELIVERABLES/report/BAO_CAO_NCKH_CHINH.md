@@ -29,7 +29,9 @@ có bằng chứng, ghi rõ điều chưa làm được.
    mô hình offline phát hiện **31/38**, replay qua loa trên board **0/38** (trung vị p 0.689 vs 0.051).
    ⇒ Mất mát nằm ở **kênh âm của nguyên mẫu**, không phải ở mô hình.
 4. **Chỉ ra rằng kết quả "không nhận sai" được tạo ra từ dữ liệu không tồn tại**: bộ nghe mù 60 file
-   trống hoàn toàn; bảng "calib2" không có dữ liệu; thí nghiệm nghe p104 dùng sai mã trả lời.
+   trống hoàn toàn; bộ "calib2" **có dữ liệu nhưng không có câu trả lời** của người nghe nên không kiểm
+   lại được (và tần số 326 Hz ghi trong tài liệu không tái lập — đo được 219 Hz); thí nghiệm nghe p104
+   dùng sai mã trả lời.
 5. **Dựng bộ test mới** (8 test logic firmware trên host, 6 test metric, 12 test script, 8 test đối
    chứng âm, 40 clip DSP độc lập) để chặn lỗi tái phát.
 
@@ -63,7 +65,7 @@ có bằng chứng, ghi rõ điều chưa làm được.
 | "3.133 dB trước khi sửa" | không có artifact tái tạo | **UNVERIFIED** — chỉ báo số hiện tại |
 | "0/37 cửa sổ báo nhầm wheeze (board)" | không có file kết quả này | board test **69 cửa sổ, 0 vượt ngưỡng**, nhưng **không có wheeze** trong dữ liệu |
 | "đã kiểm chứng nhãn bằng nghe mù" | 60/60 câu trả lời trống | **chưa làm được** |
-| "calib2: 3/3 wheeze, 1/3 normal" | dữ liệu không tồn tại | bỏ |
+| "calib2: 3/3 wheeze, 1/3 normal" | bộ dữ liệu có (6 wav + đáp án), **thiếu file câu trả lời**; tần số 326 Hz không tái lập (đo được 219 Hz) | chỉ dùng như "dữ liệu hiệu chuẩn có tồn tại", **không** trích 3/3 & 1/3 làm bằng chứng |
 
 ---
 
@@ -391,7 +393,7 @@ Danh sách đầy đủ kèm cách gỡ: `audit/blockers.md`.
 2. **Phần "hệ thống" (nguyên mẫu) chưa có bằng chứng hoạt động:** kênh âm không truyền được wheeze
    (31/38 → 0/38), không có log board, không có độ trễ, không có mẫu wheeze thật.
 3. **Một số kết luận cũ phải rút:** "0.892 normal recall", "kiểm chứng nhãn bằng nghe mù",
-   "calib2", "65.6 % là lỗi của p104", "12 khung bị cắt", "3.133 dB trước sửa".
+   kết quả nghe "calib2", "65.6 % là lỗi của p104", "12 khung bị cắt", "3.133 dB trước sửa".
 4. **Hướng đi khoa học đúng** là chuyển trọng tâm từ "thêm tính năng" sang:
    (a) sửa kênh âm và chứng minh bằng thí nghiệm dây, (b) thu wheeze thật, (c) tự động hoá tái lập.
    Ba việc này biến đề tài từ "mô hình có số đẹp" thành "nguyên mẫu có bằng chứng đầu-cuối".

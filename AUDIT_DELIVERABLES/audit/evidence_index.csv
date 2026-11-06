@@ -5,6 +5,7 @@ AUDIT_DELIVERABLES/evidence/before_fix/fpr_patient_ci.json,BAN CU JSON (CI sai p
 AUDIT_DELIVERABLES/evidence/before_fix/fpr_patient_ci.py,BAN CU cua fpr_patient_ci.py (truoc sua),tep goc cua du an truoc khi sua (sao luu),duoc trich trong audit/*.md,6042,8e11a171d192cb98
 AUDIT_DELIVERABLES/evidence/before_fix/replay_board.py,BAN CU replay_board.py (chua cho cooldown),tep goc cua du an truoc khi sua (sao luu),duoc trich trong audit/*.md,20817,849991c8563aa122
 AUDIT_DELIVERABLES/evidence/before_fix/replay_v9_metrics.json,JSON goc cua goi bao cao (de diff),JSON trong REPORT_PACKAGE_ASTHMA_AI/02_SO_LIEU (sao luu de diff),duoc trich trong audit/*.md,3417,227f3dba123a0430
+AUDIT_DELIVERABLES/evidence/calib2_check.json,"kiem bo hieu chuan tai nghe calib2 (6 wav, dapan, tan so troi)",khong ro (tep sinh tu truoc),duoc trich trong audit/*.md,2649,23ebe639b49dbef4
 AUDIT_DELIVERABLES/evidence/calibration_v9.json,xem ten tep,khong ro (tep sinh tu truoc),duoc trich trong audit/*.md,5801,d55336d021e58d7d
 AUDIT_DELIVERABLES/evidence/ci_by_recording.json,doi chieu hai dai luong pw vs pc,bin/audit/fpr_by_recording.py,"chi co trong index, chua duoc trich trong audit/*.md",803,c0fa84ec7d32bce2
 AUDIT_DELIVERABLES/evidence/cooldown_sim.json,mo phong anh huong cooldown len replay,bin/audit/cooldown_sim.py,duoc trich trong audit/*.md,461,ec3a75746286a14c
@@ -20,7 +21,7 @@ AUDIT_DELIVERABLES/evidence/inband_energy.json,ti le nang luong 100-2000 Hz tron
 AUDIT_DELIVERABLES/evidence/inventory.json,sha256 cua 34 artifact,bin/audit/inventory.py,duoc trich trong audit/*.md,8360,faa281002f83c60f
 AUDIT_DELIVERABLES/evidence/metrics_registry_before_update.csv,ban metrics_registry.csv truoc khi cap nhat M10/M16/M21/M22/M25/M30,backup thu cong truoc khi cap nhat,"chi co trong index, chua duoc trich trong audit/*.md",5232,71cb854b784b1493
 AUDIT_DELIVERABLES/evidence/model_identity.json,"header payload == tflite, hash, crc32",bin/audit/model_header.py,duoc trich trong audit/*.md,616,8da90cf67dbc4af9
-AUDIT_DELIVERABLES/evidence/mtime_crosscheck.json,artifact cu hon script,bin/audit/mtime_crosscheck.py,duoc trich trong audit/*.md,4465,5ba6481e53b61c5e
+AUDIT_DELIVERABLES/evidence/mtime_crosscheck.json,artifact cu hon script,bin/audit/mtime_crosscheck.py,duoc trich trong audit/*.md,4461,5f73aad0069db5e3
 AUDIT_DELIVERABLES/evidence/offline_vs_board.json,so sanh p offline vs board cung 38 clip,bin/audit/offline_vs_board.py,duoc trich trong audit/*.md,6426,44397ff2083f0941
 AUDIT_DELIVERABLES/evidence/probs.npz,"xac suat cho 11803 cua so (pw, pc, P3, y, split, source, patient)",bin/audit/probs.py,duoc trich trong audit/*.md,1441662,b6a0feffec1f6e34
 AUDIT_DELIVERABLES/evidence/replay_board_summary.json,"tong hop 2 CSV replay (D20, D5_vol15)",bin/audit/replay_board_summary.py,duoc trich trong audit/*.md,1066,3e556b252cc51833

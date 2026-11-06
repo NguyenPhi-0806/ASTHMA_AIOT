@@ -28,7 +28,9 @@ Toàn bộ mục ở đây đều ở trạng thái **BLOCKED / NOT MEASURED**, 
 
 ## B4. Kiểm chứng nhãn bằng người nghe chưa từng hoàn thành
 - **Chặn**: mọi hiệu chỉnh FPR dựa trên nghe; và tính hợp lệ của nhãn ICBHI (đặc biệt p104).
-- **Thiếu**: câu trả lời cho `audit_blind/answers.csv` (0/60), `audit_sets/p185` (0/37), `p136` (0/7).
+- **Thiếu**: câu trả lời cho `audit_blind/answers.csv` (0/60), `audit_sets/p185` (0/37), `p136` (0/7),
+  và `audit_sets/calib2` (0/6 — **bộ dữ liệu có thật**: 6 wav 5.0 s + `_dapan.json` 3 wheeze / 3 normal,
+  kiểm bằng `bin/audit/calib2_check.py` → `evidence/calib2_check.json`; chỉ thiếu file câu trả lời).
 - **Sai thêm**: `audit_sets/p104/answers.csv` dùng mã chẩn đoán `n/w/c/u` thay vì chứng thực nhãn.
 - **Đã thay thế**: `bin/audit_crosscheck.py` nay **từ chối** chạy khi < 30 câu hoặc < 50 % số file
   (trước đây báo `rate 1.0` với 2 ô dữ liệu) → `bin/audit_crosscheck_refused.json`.
