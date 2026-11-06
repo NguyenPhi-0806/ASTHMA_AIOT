@@ -1,0 +1,32 @@
+[
+ {
+  "file": "01.wav",
+  "label": "wheeze",
+  "f0": 420
+ },
+ {
+  "file": "02.wav",
+  "label": "wheeze",
+  "f0": 560
+ },
+ {
+  "file": "03.wav",
+  "label": "wheeze",
+  "f0": 690
+ },
+ {
+  "file": "04.wav",
+  "label": "normal",
+  "f0": null
+ },
+ {
+  "file": "05.wav",
+  "label": "normal",
+  "f0": null
+ },
+ {
+  "file": "06.wav",
+  "label": "normal",
+  "f0": null
+ }
+]
