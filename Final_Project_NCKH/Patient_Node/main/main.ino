@@ -44,6 +44,7 @@ static const char *ev_name(ai_event_t e) {
     case AI_EV_WHEEZE: return "WHEEZE";
     case AI_EV_UNCERTAIN: return "UNCERTAIN";
     case AI_EV_BAD_AUDIO: return "BAD_AUDIO";
+    case AI_EV_INFER_FAIL: return "INFER_FAIL";
     default: return "-";
   }
 }
@@ -101,7 +102,11 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(20);
   delay(1000);
-  Serial.println("ASTHMA AIoT - Patient Node v3.1 (model v8.1 + Platt 0.6883/-1.6924, T 0.1222/0.2480)");
+  // 06/11/2026: banner truoc day hard-code "model v8.1 + Platt 0.6883/-1.6924, T 0.1222/0.2480"
+  // -> sai hoan toan so voi firmware that (v9, Platt 0.7010/0.2379, T 0.3400/0.4650). In tu macro.
+  Serial.printf("ASTHMA AIoT - Patient Node v3.1 (Platt %.4f/%.4f, T_ALERT %.4f T_CONFIRM %.4f)\n",
+                (double)AI_PLATT_A, (double)AI_PLATT_B,
+                (double)AI_WHEEZE_T_ALERT, (double)AI_WHEEZE_T_CONFIRM);
 
   pinMode(BTN_CHECK, INPUT_PULLUP);
   pinMode(BTN_MONITOR, INPUT_PULLUP);
@@ -161,8 +166,10 @@ void setup() {
   Serial.printf("[DSP] %s\n", dsp_ok ? "OK: buffer PSRAM" : "FAIL: PSRAM malloc (BAD_AUDIO lien tuc)");
   bool tflm_ok = ai_tflm_init();
   if (tflm_ok) {
-    Serial.printf("[TFLM] OK: model %d bytes, arena %u bytes\n",
-                  ai_tflm_model_bytes(), (unsigned)ai_tflm_arena_used());
+    // Doi chieu voi docs/release/model_manifest.json (build.model_bytes / build.model_crc32).
+    Serial.printf("[TFLM] OK: model %d bytes crc32=%08lx arena %u bytes\n",
+                  ai_tflm_model_bytes(), (unsigned long)ai_tflm_model_crc32(),
+                  (unsigned)ai_tflm_arena_used());
   } else {
     Serial.printf("[TFLM] FAIL: %s\n", ai_tflm_error());
   }
@@ -171,7 +178,7 @@ void setup() {
   if (!g_ai_ok) {
     oled_showError("AI OFFLINE");
   }
-  wavRecorderSetServer("192.168.1.46", 5005);
+  wavRecorderSetServer("10.0.1.251", 5005);
   wavRecorderInit();
   Serial.println("[CMD] check | monitor | stop (thay nut bam vat ly)");
   if (g_ai_ok) {
@@ -221,14 +228,19 @@ void loop() {
       } else Serial.println("[VAD] cu phap: vad <0.001..0.5>");
     }
     else if (cmd == "dump") {
-      // Xuat dung 5s PCM VAD da dua vao AI (80000 mau int16) + xac suat cua
-      // lan suy luan tuong ung, de doi chieu voi pipeline Python tren may tinh.
-      Serial.printf("[DUMP] prob N=%.4f C=%.4f W=%.4f len=%d\n",
-                    g_app->session.last_prob[0], g_app->session.last_prob[1],
-                    g_app->session.last_prob[2], AI_TOTAL_SAMPLES);
-      Serial.write((const uint8_t *)g_app->vad.cap,
-                   (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
-      Serial.println("\n[DUMP] end");
+      // 06/11/2026: xuat DUNG 5 s PCM ma lan ai_session_run() gan nhat da dung
+      // (CHECK -> check_buf, MONITOR -> vad.cap). Truoc day luon xuat vad.cap nen
+      // sau CHECK tra ve toan 0. Khong co lan nao -> in loi, khong xuat rac.
+      const int16_t *pcm = g_app->last_pcm;
+      if (!pcm) {
+        Serial.println("[DUMP] none (chua chay CHECK/MONITOR lan nao)");
+      } else {
+        Serial.printf("[DUMP] prob N=%.4f C=%.4f W=%.4f len=%d\n",
+                      g_app->session.last_prob[0], g_app->session.last_prob[1],
+                      g_app->session.last_prob[2], AI_TOTAL_SAMPLES);
+        Serial.write((const uint8_t *)pcm, (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
+        Serial.println("\n[DUMP] end");
+      }
     }
     else wavRecorderHandleCommand(cmd);
   }

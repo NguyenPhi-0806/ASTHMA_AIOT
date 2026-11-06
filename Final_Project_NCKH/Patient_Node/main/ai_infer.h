@@ -37,7 +37,8 @@ typedef enum {
     AI_EV_SUSPECTED_WHEEZE = 3,
     AI_EV_WHEEZE = 4,
     AI_EV_UNCERTAIN = 5,
-    AI_EV_BAD_AUDIO = 6
+    AI_EV_BAD_AUDIO = 6,
+    AI_EV_INFER_FAIL = 7   // 06/11/2026: TFLM Invoke()/IO loi -> KHONG duoc dung 1/3 nhu la ket qua
 } ai_event_t;
 
 typedef struct {
@@ -81,7 +82,10 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
 #ifdef ARDUINO
     // Tren mach: con tro ai_tflm_f32_invoke la static theo TU (TU nay khong
     // thay duoc ham that sau init) -> goi runner chung trong ai_tflm.cpp.
-    if (!ai_tflm_run_float(tin_f, prob)) ai_tflm_f32_invoke(tin_f, prob);
+    // 06/11/2026: khi runner tra false nghia la Invoke()/IO loi. Truoc day no roi
+    // xuong stub ai_tflm_f32_invoke -> 1/3 (0.333) di thang vao ai_decide va median,
+    // khong ai biet. Gio tra AI_EV_INFER_FAIL de main.ino in ra va KHONG quyet dinh.
+    if (!ai_tflm_run_float(tin_f, prob)) return AI_EV_INFER_FAIL;
 #else
     ai_tflm_f32_invoke(tin_f, prob);  // host-test tiem fake qua con tro
 #endif
@@ -90,7 +94,7 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
     ai_mel_to_int8(mel_buf, AI_GLOBAL_MIN_DB, AI_GLOBAL_MAX_DB,
                    AI_INPUT_SCALE, AI_INPUT_ZERO_POINT, tin);
 #ifdef ARDUINO
-    if (!ai_tflm_run_int8(tin, prob)) ai_tflm_invoke(tin, prob);
+    if (!ai_tflm_run_int8(tin, prob)) return AI_EV_INFER_FAIL;  // xem ghi chu o nhanh float
 #else
     ai_tflm_invoke(tin, prob);  // host-test tiem fake qua con tro
 #endif

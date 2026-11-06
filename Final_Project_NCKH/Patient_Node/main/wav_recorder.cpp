@@ -28,7 +28,7 @@ static String s_currentLabel = "normal";
 static int s_fileIndex[3] = {1, 1, 1};
 static bool s_waitingManualSend = false;
 
-static char s_serverIpBuf[16] = "192.168.1.46";
+static char s_serverIpBuf[16] = "10.0.1.251";
 static const char *s_serverIp = s_serverIpBuf;
 static uint16_t s_serverPort = 5005;
 

@@ -55,6 +55,7 @@ uint32_t ai_tflm_last_latency_ms(void);
 size_t ai_tflm_arena_used(void);
 int ai_tflm_model_bytes(void);
 const char *ai_tflm_error(void);
+uint32_t ai_tflm_model_crc32(void);  // CRC32 IEEE cua model_data (doi chieu manifest)
 // Duong chay CHUNG cho moi TU (dinh nghia 1 lan trong ai_tflm.cpp):
 // con tro ai_tflm_invoke/_f32_invoke la static theo TU nen TU khac khong
 // thay duoc ham that sau init — session THAT phai goi 2 ham nay.

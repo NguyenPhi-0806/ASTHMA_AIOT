@@ -350,7 +350,15 @@ void inmp441_update()
     lastTimestampMs = millis();
   }
 
-  peakValue = peak;
+  // [SUA 06/11/2026] Truoc day dong nay chay VO DIEU KIEN: moi lan goi ham doc
+  // (ke ca lan DMA chua co du lieu -> readCount == 0, peak == 0) deu ghi de
+  // peakValue bang 0, lam mat dinh vua do. Log that te cho thay
+  // "[MIC] RMS=0.020 PEAK=0" - RMS > 0 ma PEAK = 0 la mau thuan khong the co.
+  // Dung cung dieu kien nhu rmsValue: chi cap nhat khi da doc duoc mau.
+  if (readCount > 0)
+  {
+    peakValue = peak;
+  }
 
   // =========================
   // SERIAL REPORT (1 sec)

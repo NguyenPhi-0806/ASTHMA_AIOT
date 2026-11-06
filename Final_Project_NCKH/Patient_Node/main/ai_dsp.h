@@ -24,7 +24,15 @@
 #define AI_SOS_SECTIONS 5
 #define AI_FFT_N 1024
 #define AI_FFT_BINS 513
-#define AI_PAD 512
+#define AI_FRAME_BUF_LEN (AI_TOTAL_SAMPLES + AI_N_FFT)  // 80000+1024: mel co 2 dau zero nua cua so (center=True)
+#define AI_PAD 0  /* PARITY FIX 06/11/2026: truoc day 512.
+                   * Duong DSP train (tools/train_v9_clean.py -> dsp_utils.mel) KHONG pad: librosa
+                   * melspectrogram mac dinh center=True + pad_mode='constant' = nua cua so (512) moi dau.
+                   * Pad 512 CU that ra la center=True NHUNG offset 0 = center=False.
+                   * Ket qua do duoc (tools/dsp_parity): 12 khung dau = 0 nang luong trong 129 khung
+                   * -> 9.3% cua so vao model la im lang gia -> lech phan bo train/serve.
+                   * AI_PAD=0 va khung f lay tai (f*AI_HOP_LENGTH - AI_FFT_N/2) = center=True, hop dung 625.
+                   */
 
 // b0 b1 b2 a0 a1 a2 (a0=1 chuan hoa). Gain da chuan hoa 0dB passband.
 static const float AI_SOS[AI_SOS_SECTIONS][6] = {
@@ -58,6 +66,7 @@ static float ai_fft_re[AI_FFT_N];
 static float ai_fft_im[AI_FFT_N];
 static float ai_sos_state[AI_SOS_SECTIONS][2];
 static float *ai_sig_buf;  // 81024 float = 324KB (PSRAM tren ESP32)
+static float *ai_frame_buf;  // 81024 float = 324KB: ban sao da xu ly + 2 dau zero (khung center=True)
 static unsigned long ai_dbg_fft_us;  // cong don de bao cao (host-test khong dung)
 static unsigned long ai_dbg_mel_us;
 
@@ -80,7 +89,9 @@ static inline int ai_dsp_init(void) {
         ai_mel_fb = (float *)AI_DSP_ALLOC(sizeof(float) * AI_N_MELS * AI_FFT_BINS);
     if (!ai_sig_buf)
         ai_sig_buf = (float *)AI_DSP_ALLOC(sizeof(float) * (AI_TOTAL_SAMPLES + 2 * AI_PAD));
-    if (!ai_mel_fb || !ai_sig_buf) return 0;  // het bo nho (PSRAM chua bat?)
+    if (!ai_frame_buf)
+        ai_frame_buf = (float *)AI_DSP_ALLOC(sizeof(float) * AI_FRAME_BUF_LEN);
+    if (!ai_mel_fb || !ai_sig_buf || !ai_frame_buf) return 0;  // het bo nho (PSRAM chua bat?)
     for (n = 0; n < AI_FFT_N; n++)
         ai_hann[n] = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)n / (float)AI_FFT_N);
     float mel_pts[AI_N_MELS + 2];
@@ -227,6 +238,9 @@ static inline void ai_mel_frame(const float *sig_padded, int off, float *e64) {
 }
 
 // Full chain tu PCM16 80000 mau -> mel dB [64][129]. Tra ve quality (van ghi mel de debug).
+// 06/11/2026: nho ma loi cua lan ai_process_pcm16 gan nhat, de main.ino in ra [Q] CODE=n
+// thay vi chi BAD_AUDIO chung chung (khong biet la TOO_QUIET hay CLIPPING).
+static int ai_last_quality = 0;
 static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_MELS][129]) {
     static float frame_e[AI_N_MELS];
     int i, f;
@@ -242,7 +256,7 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     float *body = sig + AI_PAD;
     ai_quality_t q = ai_quality_gate(body, AI_TOTAL_SAMPLES);
     AI_TP("gate", t); t = AI_T0();
-    if (q != AI_Q_OK) return q;  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
+    if (q != AI_Q_OK) { ai_last_quality = (int)q; return q; }  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
     ai_peak_normalize(body, AI_TOTAL_SAMPLES);
     ai_sos_reset();
     ai_sos_filter(body, AI_TOTAL_SAMPLES);
@@ -257,9 +271,18 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
         sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     AI_TP("norm+sos+pre", t); t = AI_T0();
+    // FIX PARITY 06/11/2026: hop 625 KHONG chia het cho AI_PAD(=AI_FFT_N/2=512) nen phai chep
+    // toan bo tin hieu da xu ly vao vung nho ring co 2 dau zero, roi moi cat khung.
+    // Truoc day khung 0 bat dau tai 0 voi AI_PAD=512 thi khung 0..11 BI CAT CUT = 0 nang luong.
+    if (!ai_frame_buf) { ai_last_quality = (int)AI_Q_TOO_QUIET; return AI_Q_TOO_QUIET; }
+    {
+        const int P = AI_FFT_N / 2;
+        for (i = 0; i < AI_TOTAL_SAMPLES; i++) ai_frame_buf[P + i] = body[i];
+        for (i = 0; i < P; i++) { ai_frame_buf[i] = 0.0f; ai_frame_buf[P + AI_TOTAL_SAMPLES + i] = 0.0f; }
+    }
     float peak = 0.0f;
     for (f = 0; f < 129; f++) {
-        ai_mel_frame(sig, f * AI_HOP_LENGTH, frame_e);
+        ai_mel_frame(ai_frame_buf, f * AI_HOP_LENGTH, frame_e);  /* center=True, hop 625 */
         for (i = 0; i < AI_N_MELS; i++) {
             if (frame_e[i] > peak) peak = frame_e[i];
             mel[i][f] = frame_e[i];

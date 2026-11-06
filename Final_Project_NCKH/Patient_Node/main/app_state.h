@@ -40,6 +40,11 @@ typedef struct {
     app_buttons_t prev_btn;       // de chi nhan canh len (chong giu nut lap lai)
     int check_fill;                 // so khoi 1600 mau da gop (CHECK)
     int16_t *check_buf;             // [AI_TOTAL_SAMPLES], PSRAM, main.ino cap
+    // 06/11/2026: con tro toi buffer PCM ma lan ai_session_run() GAN NHAT da dung
+    // (check_buf khi CHECK, vad.cap khi MONITOR). Lenh "dump" phai xuat buffer NAY,
+    // truoc day luon xuat vad.cap -> sau 1 lan CHECK, dump tra ve buffer VAD rong
+    // (toan 0) va khong doi chieu duoc.
+    const int16_t *last_pcm;
     float mel[AI_N_MELS][129];      // scratch DSP dung chung
     ai_vad_t vad;
     ai_session_t session;
@@ -50,6 +55,7 @@ static inline void app_ctx_init(app_ctx_t *c, int16_t *check_buf) {
     memset(c, 0, sizeof(*c));
     c->state = APP_IDLE;
     c->check_buf = check_buf;
+    c->last_pcm = nullptr;
     c->last_btn_ms = (uint32_t)0 - (uint32_t)APP_DEBOUNCE_MS;
     ai_session_init(&c->session);
     ai_vad_init(&c->vad, AI_VAD_THRESH);
@@ -137,7 +143,16 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
             for (int i = 0; i < 3; i++) {
                 c->session.now_ms = now_ms + (uint32_t)i *
                     ((uint32_t)AI_COOLDOWN_SEC * 1000UL + 1000UL);
+                c->last_pcm = c->check_buf;
                 e = ai_session_run(&c->session, c->check_buf, c->mel);
+                // 06/11/2026: in ma quality gate + p_wheeze NGAY SAU tung lan chay, de
+                // replay_board.py doc duoc q va p du ket qua cuoi la NONE (vote3 chua du).
+                // Truoc day dong [AI] chi in khi co event -> mat thong tin khi NONE.
+                Serial.printf("[Q] i=%d CODE=%d EV=%d PW=%.4f PN=%.4f PC=%.4f\n", i,
+                              ai_last_quality, (int)e,
+                              (double)c->session.last_prob[2],
+                              (double)c->session.last_prob[0],
+                              (double)c->session.last_prob[1]);
                 APP_YIELD();
             }
             c->check_fill = 0;
@@ -158,6 +173,7 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
         }
         if (blk && ai_vad_feed(&c->vad, blk) == 1) {
             c->session.now_ms = now_ms;
+            c->last_pcm = c->vad.cap;
             ai_event_t e = ai_session_run(&c->session, c->vad.cap, c->mel);
             if (e != AI_EV_NONE) c->last_event = e;
             return e;

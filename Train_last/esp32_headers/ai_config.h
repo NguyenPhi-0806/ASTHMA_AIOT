@@ -24,9 +24,10 @@
 #define AI_GLOBAL_MIN_DB       -80.0000f
 #define AI_GLOBAL_MAX_DB       0.0000f
 
-// Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32 (v8: 104,392 bytes).
-// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 v8.1 (2 dau ra, cung contract
-// input [1,64,129,1] / output softmax[1,3] + sigmoid[1,1] nhu v5).
+// Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32.
+// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 **v9, 104,124 bytes**
+// (sha256 b6da6ff7..., 03/11/2026; 2 dau ra, contract input [1,64,129,1] /
+//  output softmax[1,3] + sigmoid[1,1]). Canon: docs/release/model_manifest.json.
 // Bat bang build flag: -DAI_USE_FLOAT_MODEL=1
 #ifndef AI_USE_FLOAT_MODEL
 #define AI_USE_FLOAT_MODEL       0
@@ -58,8 +59,11 @@
 //              val: recall 0.805 / precision 0.655 / spec 0.805
 //   T_CONFIRM= diem thap nhat co precision >= 0.70  -> 0.4650 (p_raw 0.368)
 //              val: recall 0.677 / precision 0.703 / spec 0.868
-// Kiem tren TEST: ICBHI @CONFIRM recall 0.761 / FPR 0.083 (truoc: 0.844 / 0.154),
-// board bao nham 0/70 (truoc 2/70 o T_ALERT).
+// [SUA 06/11/2026] Dong cu ghi "Kiem tren TEST: ICBHI @CONFIRM recall 0.761 / FPR 0.083,
+// board bao nham 0/70" -> KHONG TAI LAP DUOC. Chay lai TFLite v9 tren trainV9/features.npz
+// (bin/replay_v9_metrics.py) duoc: TEST ICBHI @0.4650 recall 0.5969 / precision 0.7371 /
+// FPR 0.1646; board test n=69 (KHONG phai 70) FPR 0.0000. Moi so cong bo phai lay tu
+// bin/replay_v9_metrics.json, KHONG trich comment.
 #define AI_PLATT_A               0.7010f
 #define AI_PLATT_B               0.2379f
 #define AI_WHEEZE_T_ALERT        0.3400f
