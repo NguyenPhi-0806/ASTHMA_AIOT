@@ -1,0 +1,68 @@
+{
+ "_comment": "Nguon chan ly DUY NHAT cua firmware Asthma AIoT. Sinh tu file that, khong nhap tay.",
+ "generated_at": "2026-11-06T10:39:56+07:00",
+ "generator": "docs/release/make_manifest.py",
+ "build": {
+  "platformio_env": "env:esp32dev",
+  "platformio_ini": "Final_Project_NCKH/Patient_Node/platformio.ini",
+  "include_path": "/home/nht/Downloads/AI_Train/Train_last/esp32_headers",
+  "board": "esp32-s3-devkitc-1",
+  "memory_type": "qio_opi",
+  "flags": [
+   "-DAI_USE_FLOAT_MODEL=1"
+  ],
+  "model_header": "Train_last/esp32_headers/Asthma_Model.h",
+  "config_header": "Train_last/esp32_headers/ai_config.h",
+  "model_name": "v9",
+  "model_bytes": 104124,
+  "model_crc32": "b45f9136",
+  "model_sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
+  "platt": {
+   "a": 0.701,
+   "b": 0.2379
+  },
+  "thresholds": {
+   "T_ALERT": 0.34,
+   "T_CONFIRM": 0.465
+  },
+  "threshold_fit_date": "2026-11-04",
+  "quality_gate": {
+   "Q_MIN_RMS": 0.006
+  },
+  "vad_trigger": {
+   "VAD_THRESH": 0.02
+  }
+ },
+ "deprecated": [
+  {
+   "path": "Final_Project_NCKH/AI_Model",
+   "reason": "Ban sao 31/10/2026: model v8.1 + Platt v8.3 + nguong cu. KHONG duoc build.",
+   "model_bytes": 104944,
+   "model_sha256": "2ff1155d83e536444fd8a12cc7bb26594e0402769b2a4060f6dd34fd5ee31822",
+   "platt": {
+    "a": 0.6587,
+    "b": -1.3435
+   },
+   "thresholds": {
+    "T_ALERT": 0.1665,
+    "T_CONFIRM": 0.3132
+   },
+   "marked_on": "2026-11-05"
+  },
+  {
+   "path": "AI_REVIEW_PACKAGE_ASTHMA_AI/00_PROMPT*.md .. 05_*.md + metrics/v9_metrics.json",
+   "reason": "Goi gui AI review: dung Platt v9 nhung nguong CU (0.1665/0.3132). Khong mo ta firmware dang nap.",
+   "marked_on": "2026-11-05"
+  }
+ ],
+ "reference_artifact": {
+  "path": "trainV9/asthma_v9_f32.tflite",
+  "bytes": 104124,
+  "sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
+  "matches_build_model": true
+ },
+ "metrics": {
+  "source": "bin/replay_v9_metrics.json (tai lap bang bin/replay_v9_metrics.py)",
+  "note": "So cuoi cung phai khop voi file JSON nay; KHONG trich comment trong code."
+ }
+}

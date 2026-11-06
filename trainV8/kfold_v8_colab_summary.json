@@ -1,0 +1,188 @@
+{
+ "seed": 42,
+ "n_folds": 5,
+ "split": "GroupKFold (group = benh nhan/file)",
+ "protocol": "v8: cap Normal=3000, oversample 1.3x/0.35x, SpecAugment, checkpoint val wheeze-AUC, T chon tren val recall>=0.90",
+ "folds": [
+  {
+   "fold": 0,
+   "n_test": 2586,
+   "n_test_groups": 162,
+   "n_train": 7950,
+   "n_val": 828,
+   "n_test_wheeze": 492,
+   "val_wheeze_auc": 0.9175740693846544,
+   "T": 0.6300000000000001,
+   "val_recall": 0.9090909090909091,
+   "val_spec": 0.7827298050139275,
+   "test_acc": 0.5835266821345708,
+   "test_macro_f1": 0.6790267662291406,
+   "test_wheeze_auc": 0.8538880929640242,
+   "test_wheeze_recall": 0.9613821138211383,
+   "test_wheeze_precision": 0.30996068152031453,
+   "test_cough_recall": 0.9954128440366973,
+   "test_normal_recall": 0.43656716417910446,
+   "test_icbhi_acc": 0.3189522342064715,
+   "minutes": 1.8
+  },
+  {
+   "fold": 1,
+   "n_test": 2586,
+   "n_test_groups": 162,
+   "n_train": 7950,
+   "n_val": 1416,
+   "n_test_wheeze": 324,
+   "val_wheeze_auc": 0.8139456495685522,
+   "T": 0.4000000000000001,
+   "val_recall": 0.9017857142857143,
+   "val_spec": 0.6149328859060402,
+   "test_acc": 0.7548337200309359,
+   "test_macro_f1": 0.7540347431382394,
+   "test_wheeze_auc": 0.835726604883693,
+   "test_wheeze_recall": 0.7839506172839507,
+   "test_wheeze_precision": 0.3108935128518972,
+   "test_cough_recall": 0.9867256637168141,
+   "test_normal_recall": 0.7244597249508841,
+   "test_icbhi_acc": 0.35303514376996803,
+   "minutes": 2.3
+  },
+  {
+   "fold": 2,
+   "n_test": 2586,
+   "n_test_groups": 163,
+   "n_train": 7950,
+   "n_val": 978,
+   "n_test_wheeze": 344,
+   "val_wheeze_auc": 0.9315582388173824,
+   "T": 0.5700000000000002,
+   "val_recall": 0.9013157894736842,
+   "val_spec": 0.8595641646489104,
+   "test_acc": 0.7973704563031709,
+   "test_macro_f1": 0.7794744008800327,
+   "test_wheeze_auc": 0.8584372341970418,
+   "test_wheeze_recall": 0.7558139534883721,
+   "test_wheeze_precision": 0.37626628075253254,
+   "test_cough_recall": 0.9911504424778761,
+   "test_normal_recall": 0.7827380952380952,
+   "test_icbhi_acc": 0.41821561338289964,
+   "minutes": 1.7
+  },
+  {
+   "fold": 3,
+   "n_test": 2586,
+   "n_test_groups": 163,
+   "n_train": 7950,
+   "n_val": 1462,
+   "n_test_wheeze": 306,
+   "val_wheeze_auc": 0.7938208190651187,
+   "T": 0.16000000000000003,
+   "val_recall": 0.9017094017094017,
+   "val_spec": 0.497557003257329,
+   "test_acc": 0.8379737045630317,
+   "test_macro_f1": 0.8026487960435919,
+   "test_wheeze_auc": 0.8903809769521844,
+   "test_wheeze_recall": 0.7418300653594772,
+   "test_wheeze_precision": 0.4010600706713781,
+   "test_cough_recall": 0.9953703703703703,
+   "test_normal_recall": 0.8357558139534884,
+   "test_icbhi_acc": 0.5877862595419847,
+   "minutes": 1.7
+  },
+  {
+   "fold": 4,
+   "n_test": 2584,
+   "n_test_groups": 163,
+   "n_train": 7950,
+   "n_val": 1374,
+   "n_test_wheeze": 524,
+   "val_wheeze_auc": 0.7650168227998415,
+   "T": 0.28,
+   "val_recall": 0.9038461538461539,
+   "val_spec": 0.42710120068610635,
+   "test_acc": 0.6304179566563467,
+   "test_macro_f1": 0.7183025378541074,
+   "test_wheeze_auc": 0.8373656710887127,
+   "test_wheeze_recall": 0.9522900763358778,
+   "test_wheeze_precision": 0.349929873772791,
+   "test_cough_recall": 1.0,
+   "test_normal_recall": 0.4945652173913043,
+   "test_icbhi_acc": 0.4329501915708812,
+   "minutes": 1.7
+  }
+ ],
+ "aggregate": {
+  "val_wheeze_auc": {
+   "mean": 0.8443831199271099,
+   "sd": 0.07539630532395208,
+   "min": 0.7650168227998415,
+   "max": 0.9315582388173824
+  },
+  "val_recall": {
+   "mean": 0.9035495936811726,
+   "sd": 0.0032512144905297215,
+   "min": 0.9013157894736842,
+   "max": 0.9090909090909091
+  },
+  "val_spec": {
+   "mean": 0.6363770119024628,
+   "sd": 0.18354757946023345,
+   "min": 0.42710120068610635,
+   "max": 0.8595641646489104
+  },
+  "test_acc": {
+   "mean": 0.7208245039376112,
+   "sd": 0.10927474602256798,
+   "min": 0.5835266821345708,
+   "max": 0.8379737045630317
+  },
+  "test_macro_f1": {
+   "mean": 0.7466974488290223,
+   "sd": 0.04910272390984766,
+   "min": 0.6790267662291406,
+   "max": 0.8026487960435919
+  },
+  "test_wheeze_auc": {
+   "mean": 0.8551597160171311,
+   "sd": 0.022063375850621087,
+   "min": 0.835726604883693,
+   "max": 0.8903809769521844
+  },
+  "test_wheeze_recall": {
+   "mean": 0.8390533652577632,
+   "sd": 0.10863281963794558,
+   "min": 0.7418300653594772,
+   "max": 0.9613821138211383
+  },
+  "test_wheeze_precision": {
+   "mean": 0.34962208391378263,
+   "sd": 0.04008990988318019,
+   "min": 0.30996068152031453,
+   "max": 0.4010600706713781
+  },
+  "test_cough_recall": {
+   "mean": 0.9937318641203514,
+   "sd": 0.0050137437461195864,
+   "min": 0.9867256637168141,
+   "max": 1.0
+  },
+  "test_normal_recall": {
+   "mean": 0.6548172031425753,
+   "sd": 0.17837207937714047,
+   "min": 0.43656716417910446,
+   "max": 0.8357558139534884
+  },
+  "test_icbhi_acc": {
+   "mean": 0.42218788849444105,
+   "sd": 0.10367512846611786,
+   "min": 0.3189522342064715,
+   "max": 0.5877862595419847
+  },
+  "minutes": {
+   "mean": 1.8399999999999999,
+   "sd": 0.26076809620810587,
+   "min": 1.7,
+   "max": 2.3
+  }
+ },
+ "total_minutes": 9.2
+}
