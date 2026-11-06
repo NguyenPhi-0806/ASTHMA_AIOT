@@ -29,6 +29,7 @@ CONTENT = {
     "offline_vs_board.json": "so sanh p offline vs board cung 38 clip",
     "inband_energy.json": "ti le nang luong 100-2000 Hz trong clip",
     "threshold_fit.json": "nguong sinh tu val theo quy tac trong ai_config.h",
+    "calib2_check.json": "kiem bo hieu chuan tai nghe calib2 (6 wav, dapan, tan so troi)",
     "model_identity.json": "header payload == tflite, hash, crc32",
     "inventory.json": "sha256 cua 34 artifact",
     "metrics_registry_before_update.csv": "ban metrics_registry.csv truoc khi cap nhat M10/M16/M21/M22/M25/M30",
