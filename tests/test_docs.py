@@ -34,3 +34,24 @@ def test_bundle_states_float32_deploy():
     """Goi nop NCKH phai noi ro ban dang chay la float32 (khong chi quang cao INT8)."""
     s = open(_p("Final_Project_NCKH/README.md")).read()
     assert "float32" in s.lower()
+
+
+def test_new_room_result_reported_with_limit():
+    """Kiem dinh ngoai phong train (23 clip normal 2026-11-03) phai co trong tai lieu
+    VA di kem gioi han 'chua co wheeze that o phong do' — khong duoc trich nhu bang
+    chung bat duoc wheeze."""
+    import json
+    ev = json.load(open(_p("trainV8.3", "new_room_1103_eval.json")))
+    assert ev["n_clip"] == len(ev["clips"])
+    assert ev["argmax_counts"]["Normal"] == ev["n_clip"]
+    assert ev["n_ge_T_ALERT"] == 0 and ev["n_ge_T_CONFIRM"] == 0
+    prod = open(_p("Docs_NCKH/NCKH_PRODUCT_DEFINITION.md")).read()
+    assert "new_room_1103_eval.json" in prod
+    assert "185 cửa sổ" in prod
+    assert "chưa có wheeze thật thu" in prod
+    readme = open(_p("Final_Project_NCKH", "README.md")).read()
+    assert "new_room_1103_eval.json" in readme
+    assert "chưa chứng minh bắt" in readme
+    # ban sao trong goi nop phai nguyen ven
+    assert (open(_p("Final_Project_NCKH", "AI_Model", "new_room_1103_eval.json")).read()
+            == open(_p("trainV8.3", "new_room_1103_eval.json")).read())

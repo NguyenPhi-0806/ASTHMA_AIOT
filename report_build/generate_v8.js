@@ -18,6 +18,10 @@ const E83 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_v83_results.json`, "utf8
 const CS = JSON.parse(fs.readFileSync(`${V83_DIR}/cross_session_eval.json`, "utf8"));
 // Ban 3 lop DANG NAP trong firmware (khop contract out [1,3]), chan doan cheo buoi:
 const C3 = JSON.parse(fs.readFileSync(`${V83_DIR}/eval_3class_cs.json`, "utf8"));
+// Kiem dinh NGOAI phong train: 23 clip normal thu 2026-11-03, chay thang .tflite dang nap
+const ROOM = (() => { try {
+  return JSON.parse(fs.readFileSync("/home/nht/Downloads/AI_Train/trainV8.3/new_room_1103_eval.json", "utf8"));
+} catch (e) { return null; } })();
 
 const FONT = "Times New Roman";
 const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -198,6 +202,10 @@ const doc = new Document({
       P("Vì bản 3 lớp thay đổi nhiều hơn ở các chỉ số phụ, phần còn lại của mục này nêu rõ cái giá: recall wheeze trên ICBHI sạch giảm 5,9 điểm (93,6% xuống 87,7%; fold 0 −10,4, fold 1 −0,9), và recall cough trong phòng giảm 24,8 điểm (96,7% xuống 71,8%). Mức giảm cough của bản 3 lớp lớn hơn bản 4 lớp (3,9 điểm) và đây là hạn chế đã biết của thiết bị đang chạy, không phải kết quả của bản 4 lớp."),
       P("Đã thử và loại một biến thể: bỏ các cửa sổ wheeze ICBHI trộn nhiễu khỏi tập huấn luyện (giữ nguyên normal/cough thu tại phòng). Biến thể đó làm báo nhầm vẫn 0 nhưng recall ICBHI sạch giảm 4,1 điểm (từ 93,6% xuống 89,5%) và specificity trên SPRSound giảm từ khoảng 73% của v8.1 xuống 62,6%; AUC riêng ICBHI còn 0,615 so với 0,696 của bản đang dùng. Vì kém hơn ở mọi nguồn, biến thể này không được triển khai."),
       P("Phần chưa chứng minh được: hai buổi kiểm định vẫn nằm trong cùng một phòng, cùng ngày và cùng một mạch. Kết quả 0 báo nhầm bác bỏ giả thuyết mô hình học thuộc từng file hay từng buổi thu, nhưng chưa trả lời được câu hỏi ở phòng khác. Với 0/162, cận trên 95% của tỉ lệ báo nhầm là 2,3%, nên con số này đủ chắc cho điều kiện đã đo và phải được phát biểu kèm giới hạn đó."),
+      ...(ROOM ? [
+        P(`Bổ sung sau đó: ngày 2026-11-03 lúc ${ROOM.session.replace(/^\d{4}-\d{2}-\d{2} /, "")} (giờ thu máy), thu thêm ${ROOM.n_clip} clip normal (3,0 s mỗi clip) ở một phòng khác và chạy thẳng file asthma_v83_float32.tflite đang đóng trong header qua đúng bộ tiền xử lý Python dùng lúc huấn luyện. Kết quả: ${ROOM.argmax_counts.Normal}/${ROOM.n_clip} cửa sổ được phân loại Normal, không cửa sổ nào bị đẩy sang Cough hay Wheeze; xác suất wheeze sau hiệu chỉnh Platt cao nhất là ${f4(ROOM.wz_cal_max).replace(".", ",")}, thấp hơn ngưỡng cảnh báo T_ALERT = ${f4(ROOM.T_ALERT).replace(".", ",")} khoảng 45 lần, nên 0 cửa sổ vượt T_ALERT và 0 vượt T_CONFIRM. Phân bố xác suất này trùng với 84 cửa sổ normal thu tại phòng cũ trong validation (giá trị cao nhất 0,0061). Gộp hai phép đo, tổng cộng 185 cửa sổ normal chưa từng vào tập huấn luyện không có cửa sổ nào bị báo nhầm (KTC 95% theo Wilson: 0–2,0%).`, true),
+        P("Giới hạn của phép bổ sung này phải nêu cùng con số: 23 clip tương đương khoảng một phút âm thanh và chỉ một buổi ngắn; tập này chỉ gồm normal nên chứng minh không báo nhầm chứ chưa chứng minh bắt được wheeze ở phòng mới (chưa có wheeze thật thu bằng mạch); và việc bản ghi thu ở phòng khác là do người thu khai báo, repository chỉ lưu thời điểm ghi chứ không lưu metadata phòng. Nguồn: new_room_1103_eval.json (trainV8.3/ và AI_Model/)."),
+      ] : []),
 
       H("9. Hiệu chỉnh xác suất và ngưỡng", HeadingLevel.HEADING_1),
       P(`Model chưa hiệu chỉnh cho xác suất lệch nền: ECE ${f4(cal.ece_ext_before)} trên tập ngoài. Temperature scaling (một tham số) đã thử và không sửa được vì lỗi là lệch nền chứ không phải quá tự tin. Dùng Platt scaling: p' = sigmoid(a·logit(p) + b), fit trên validation với a = ${f4(cal.platt_a)}, b = ${f4(cal.platt_b)}. ECE giảm còn ${f4(cal.ece_ext_after)} trên tập ngoài và ${f4(cal.ece_val_after)} trên validation. AUC không đổi (phép biến đổi đơn điệu).`, true),

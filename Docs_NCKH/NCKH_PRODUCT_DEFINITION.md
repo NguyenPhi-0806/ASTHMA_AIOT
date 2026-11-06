@@ -81,7 +81,17 @@ Ba bộ số dưới đây khác nhau, **không được trộn**:
   Kiểm định **chéo buổi** (leave-one-session-out, 2 buổi 11-02 10:47 và 16:22,
   mỗi fold giữ nguyên một buổi khỏi train — `trainV8/folds_session.json`):
   **báo nhầm trên 162 cửa sổ normal của buổi bị giữ: 63.0% → 0% (0/162,
-  KTC 95% 0–2.3%)**, giảm giữ nguyên ở cả hai fold (−0.80 và −0.66). Recall
+  KTC 95% 0–2.3%)**, giảm giữ nguyên ở cả hai fold (−0.80 và −0.66).
+  **Kiểm định ngoài phòng train (2026-11-03 00:45–00:48)**: 23 clip normal
+  (3.0 s/clip) thu ở phòng khác; chạy thẳng `asthma_v83_float32.tflite`
+  (đúng file đóng trong header) với DSP Python → **23/23 Normal, wheeze sau
+  Platt cao nhất 0.0037** so với `T_ALERT` = 0.1665, tức **0 cửa sổ vượt ngưỡng
+  cảnh báo (T_ALERT) và 0 vượt T_CONFIRM**. Gộp với 162 cửa sổ chéo buổi: **185 cửa sổ normal chưa từng vào train,
+  0 báo nhầm (KTC 95% Wilson 0–2.0%)**. Nguồn: `trainV8.3/new_room_1103_eval.json`.
+  *Hạn chế:* 23 clip ≈ 1 phút âm thanh, một buổi ngắn; **chưa có wheeze thật thu
+  ở phòng đó** → chứng minh không báo nhầm, chưa chứng minh bắt được wheeze;
+  và "phòng khác" là do người thu khai báo (repo chỉ có mtime, không lưu metadata
+  phòng). Recall
   wheeze ICBHI sạch **93.6% → 95.3%**; cough trong phòng 96.7% → 89.4%;
   báo nhầm normal ngoài miền 33.4% → 37.7% (hai fold ngược chiều, chưa kết luận).
   Model cuối triển khai: `Train_last/esp32_headers/Asthma_Model.h` (104,944 bytes,
@@ -93,7 +103,8 @@ Ba bộ số dưới đây khác nhau, **không được trộn**:
   **Đã thử và LOẠI — biến thể "A" (bỏ wheeze ICBHI trộn nhiễu khỏi train):**
   recall ICBHI chéo buổi 89.5% (thua cả baseline), SPRSound specificity 62.6%
   (v8.1 ~73%), ICBHI AUC 0.615 (v8.3 thường 0.696). Không dùng.
-  **Giới hạn còn lại:** hai buổi kiểm định cùng một phòng và một ngày; chưa
+  **Giới hạn còn lại:** hai buổi kiểm định chéo buổi cùng một phòng và một ngày
+  (bản bổ sung 11-03 đã ra ngoài phòng nhưng chỉ 23 clip normal); chưa
   có wheeze thật thu bằng mạch (wheeze in-domain hiện là ICBHI trộn nhiễu phòng).
 - **Đóng gói triển khai (31/10/2026)**: `Train_Final_v81_Colab.ipynb` — train model
   cuối theo protocol v8.1 trên toàn bộ dữ liệu (trừ 12.5% group val), fit Platt,

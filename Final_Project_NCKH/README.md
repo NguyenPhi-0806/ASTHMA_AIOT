@@ -28,13 +28,17 @@ Sinh lại bằng `tools/refresh_final_bundle.py`. Nguồn sống vẫn ở `AST
 | 5-fold GroupKFold v8.1 (theo bệnh nhân/file, **kiến trúc 3 lớp, không có dữ liệu phòng**) | accuracy **75.5% ± 6.5%**, wheeze recall **85.6% ± 6.0%** |
 | Báo nhầm trên clip thu bằng mạch (v8.3 **4 lớp**, 140 cửa sổ) | baseline 76.4% → **0.0% (0/140)** |
 | Báo nhầm trên clip thu bằng mạch (**bản 3 lớp đang nạp**, 162 cửa sổ) | baseline 63.0% → **0.0% (0/162)** |
+| Kiểm định **ngoài phòng train** (23 clip normal thu 2026-11-03) | **Normal 23/23, 0 cửa sổ vượt `T_ALERT`**, wheeze p max 0.0037 (ngưỡng 0.1665) |
 
 Báo nhầm trên clip thu tại phòng khách là kết quả **kiểm định chéo buổi**
 (leave-one-session-out): mỗi fold giữ nguyên một buổi thu khỏi tập huấn luyện.
-Chi tiết ở mục 8b của `Bao_cao_Asthma_AI_v8.0.docx`.
+Bản ghi 2026-11-03 thu ở phòng khác được chạy thẳng qua file `.tflite` đang đóng
+trong header (`AI_Model/new_room_1103_eval.json`). Kết quả này chỉ chứng minh
+**không báo nhầm**; chưa có wheeze thật thu ở phòng đó nên chưa chứng minh bắt
+được wheeze ngoài phòng train. Chi tiết ở mục 8b của `Bao_cao_Asthma_AI_v8.0.docx`.
 
 Nguồn số: `AI_Model/kfold_v81_summary.json`, `AI_Model/cross_session_eval.json`,
-`AI_Model/calibration_v83B.json`.
+`AI_Model/calibration_v83B.json`, `AI_Model/new_room_1103_eval.json`.
 
 ## Cách nạp lại
 

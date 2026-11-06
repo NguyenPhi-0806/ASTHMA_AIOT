@@ -84,12 +84,20 @@ def readme(version, cal, kf, cs):
     inroom_base = ("%.1f%%" % (100 * fp_base)) if fp_base is not None else "—"
     # ket qua ban 3 lop: lay tu eval cheo buoi cua chinh ban dang nap (neu co)
     fp3 = fp3_base = "—"
+    oroom = "—"
     if version == "v8.3B":
         try:
             e = json.load(open(os.path.join(ROOT, "Train_last/models/v8.3/eval_3class_cs.json")))
             n3 = e.get("n_windows", {}).get("ind_normal", 162)   # 162 cua so theo .md
             fp3 = "%.1f%% (0/%d)" % (100 * e["indomain"]["indomain_fp"][0], n3)
             fp3_base = "%.1f%%" % (100 * e["base"]["indomain_fp"][0])
+        except Exception:
+            pass
+        # kiem dinh NGOAI phong train: 23 clip normal thu 2026-11-03 (xem new_room_1103_eval.json)
+        try:
+            r = json.load(open(os.path.join(ROOT, "trainV8.3/new_room_1103_eval.json")))
+            oroom = ("**Normal %d/%d, 0 cửa sổ vượt T_ALERT**, wheeze p max %.4f"
+                     % (r["argmax_counts"]["Normal"], r["n_clip"], r["wz_cal_max"]))
         except Exception:
             pass
     a = cal.get("platt_a") if cal else None
@@ -129,9 +137,13 @@ Sinh lại bằng `tools/refresh_final_bundle.py`. Nguồn sống vẫn ở `AST
 | 5-fold GroupKFold v8.1 (theo bệnh nhân/file, **kiến trúc 3 lớp, không có dữ liệu phòng**) | accuracy **{acc_s}**, wheeze recall **{wz_s}** |
 | Báo nhầm trên clip thu bằng mạch (v8.3 **4 lớp**, 140 cửa sổ) | baseline {inroom_base} → **{inroom}** |
 | Báo nhầm trên clip thu bằng mạch (**bản 3 lớp đang nạp**, 162 cửa sổ) | baseline {fp3_base} → **{fp3}** |
+| Kiểm định **ngoài phòng train** (23 clip normal thu 2026-11-03) | {oroom} |
 
 Báo nhầm trên clip thu tại phòng khách là kết quả **kiểm định chéo buổi**
 (leave-one-session-out): mỗi fold giữ nguyên một buổi thu khỏi tập huấn luyện.
+Bản ghi 2026-11-03 thu ở phòng khác được chạy thẳng qua file `.tflite` đang đóng
+trong header (`AI_Model/new_room_1103_eval.json`): chỉ chứng minh **không báo
+nhầm**, chưa có wheeze thật ở phòng đó nên chưa chứng minh bắt được wheeze.
 Chi tiết ở mục 8b của `Bao_cao_Asthma_AI_v8.0.docx`.
 
 Nguồn số: `AI_Model/kfold_v81_summary.json`, `AI_Model/cross_session_eval.json`,
@@ -222,6 +234,9 @@ def main():
     if not os.path.exists(os.path.join(ai, "cross_session_eval.json")):
         copy(os.path.join(ROOT, "Train_last/models/v8.3/cross_session_eval.json"),
              os.path.join(ai, "cross_session_eval.json"), dry, log)
+    # kiem dinh ngoai phong train (23 clip normal 2026-11-03) — luu bang chung theo goi nop
+    copy(os.path.join(ROOT, "trainV8.3/new_room_1103_eval.json"),
+         os.path.join(ai, "new_room_1103_eval.json"), dry, log)
 
     # 3. dong bo ma nguon
     log("\n[3] dong bo ma nguon:")
