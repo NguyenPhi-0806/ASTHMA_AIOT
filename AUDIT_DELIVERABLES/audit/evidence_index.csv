@@ -1,0 +1,31 @@
+evidence_file,content,how_generated,used_in,bytes,sha256
+AUDIT_DELIVERABLES/evidence/after_fpr_fix.json,ket qua fpr_patient_ci.py sau khi sua,bin/fpr_patient_ci.py,"chi co trong index, chua duoc trich trong audit/*.md",4295,b8e1a9c21c354644
+AUDIT_DELIVERABLES/evidence/baselines.json,AUROC baseline B0/B2/B3,bin/audit/baselines.py,duoc trich trong audit/*.md,592,abc2d60733dabdf4
+AUDIT_DELIVERABLES/evidence/before_fix/fpr_patient_ci.json,BAN CU JSON (CI sai phuong phap),"bin/fpr_patient_ci.py (ban cu, truoc khi sua) - da luu ban sao","chi co trong index, chua duoc trich trong audit/*.md",4295,b8e1a9c21c354644
+AUDIT_DELIVERABLES/evidence/before_fix/fpr_patient_ci.py,BAN CU cua fpr_patient_ci.py (truoc sua),tep goc cua du an truoc khi sua (sao luu),duoc trich trong audit/*.md,6042,8e11a171d192cb98
+AUDIT_DELIVERABLES/evidence/before_fix/replay_board.py,BAN CU replay_board.py (chua cho cooldown),tep goc cua du an truoc khi sua (sao luu),duoc trich trong audit/*.md,20817,849991c8563aa122
+AUDIT_DELIVERABLES/evidence/before_fix/replay_v9_metrics.json,JSON goc cua goi bao cao (de diff),JSON trong REPORT_PACKAGE_ASTHMA_AI/02_SO_LIEU (sao luu de diff),duoc trich trong audit/*.md,3417,227f3dba123a0430
+AUDIT_DELIVERABLES/evidence/calibration_v9.json,xem ten tep,khong ro (tep sinh tu truoc),duoc trich trong audit/*.md,5801,d55336d021e58d7d
+AUDIT_DELIVERABLES/evidence/ci_by_recording.json,doi chieu hai dai luong pw vs pc,bin/audit/fpr_by_recording.py,"chi co trong index, chua duoc trich trong audit/*.md",803,c0fa84ec7d32bce2
+AUDIT_DELIVERABLES/evidence/cooldown_sim.json,mo phong anh huong cooldown len replay,bin/audit/cooldown_sim.py,duoc trich trong audit/*.md,461,ec3a75746286a14c
+AUDIT_DELIVERABLES/evidence/dsp_independent_check.json,DSP doc lap bang dsp_utils+librosa,tests/dsp_independent_check.py,duoc trich trong audit/*.md,10832,56b1fb73d9077d0d
+AUDIT_DELIVERABLES/evidence/dsp_parity_result.json,parity DSP 40 clip (compare.py),bash tools/dsp_parity/run_all.sh replay_clips,duoc trich trong audit/*.md,7611,41aa1aa852431922
+AUDIT_DELIVERABLES/evidence/dsp_parity_run.log,log run_all.sh,bash tools/dsp_parity/run_all.sh replay_clips,duoc trich trong audit/*.md,3620,baa170ba528597d4
+AUDIT_DELIVERABLES/evidence/firmware_working_tree.diff,diff chua commit cua firmware,git diff,"chi co trong index, chua duoc trich trong audit/*.md",21529,b9b9ae5bc5dac512
+AUDIT_DELIVERABLES/evidence/fpr_by_recording.json,"FPR/recall + FP theo ho so, leave-one-out",bin/audit/fpr_by_recording.py,duoc trich trong audit/*.md,2606,72709675ff7d30ce
+AUDIT_DELIVERABLES/evidence/fpr_by_recording_raw.json,bin/audit/fpr_by_recording.py,bin/audit/fpr_by_recording.py,"chi co trong index, chua duoc trich trong audit/*.md",685,33020201e7b8a3fb
+AUDIT_DELIVERABLES/evidence/head_correlation.json,tuong quan sigmoid vs softmax-wheeze,bin/audit/head_correlation.py,duoc trich trong audit/*.md,346,efb7cb65e9afcf87
+AUDIT_DELIVERABLES/evidence/host_logic_before.log,log 8 test logic firmware (host),gcc host_logic_test.c (truoc sua),duoc trich trong audit/*.md,1731,60bd22402472f4ca
+AUDIT_DELIVERABLES/evidence/inband_energy.json,ti le nang luong 100-2000 Hz trong clip,bin/audit/inband_energy.py,duoc trich trong audit/*.md,7777,a286ac2484a361b9
+AUDIT_DELIVERABLES/evidence/inventory.json,sha256 cua 34 artifact,bin/audit/inventory.py,duoc trich trong audit/*.md,8360,faa281002f83c60f
+AUDIT_DELIVERABLES/evidence/metrics_registry_before_update.csv,ban metrics_registry.csv truoc khi cap nhat M10/M16/M21/M22/M25/M30,backup thu cong truoc khi cap nhat,"chi co trong index, chua duoc trich trong audit/*.md",5232,71cb854b784b1493
+AUDIT_DELIVERABLES/evidence/model_identity.json,"header payload == tflite, hash, crc32",bin/audit/model_header.py,duoc trich trong audit/*.md,616,8da90cf67dbc4af9
+AUDIT_DELIVERABLES/evidence/mtime_crosscheck.json,artifact cu hon script,bin/audit/mtime_crosscheck.py,duoc trich trong audit/*.md,4465,5ba6481e53b61c5e
+AUDIT_DELIVERABLES/evidence/offline_vs_board.json,so sanh p offline vs board cung 38 clip,bin/audit/offline_vs_board.py,duoc trich trong audit/*.md,6426,44397ff2083f0941
+AUDIT_DELIVERABLES/evidence/probs.npz,"xac suat cho 11803 cua so (pw, pc, P3, y, split, source, patient)",bin/audit/probs.py,duoc trich trong audit/*.md,1441662,b6a0feffec1f6e34
+AUDIT_DELIVERABLES/evidence/replay_board_summary.json,"tong hop 2 CSV replay (D20, D5_vol15)",bin/audit/replay_board_summary.py,duoc trich trong audit/*.md,1066,3e556b252cc51833
+AUDIT_DELIVERABLES/evidence/test_controls.log,log test doi chung am,tests/test_controls.py,duoc trich trong audit/*.md,624,8122f565763a4f60
+AUDIT_DELIVERABLES/evidence/threshold_fit.json,nguong sinh tu val theo quy tac trong ai_config.h,bin/fit_thresholds.py,duoc trich trong audit/*.md,1019,d314e630edca822d
+bin/firmware_equiv_metrics.json,mo phong dung chuoi firmware (Platt + tron softmax + ai_decide) tren features.npz,bin/firmware_equiv_metrics.py,report/PHU_LUC_BANG_CHUNG.md; report/BAO_CAO_NCKH_CHINH.md,3011,50829cdce3ef96b5
+bin/fpr_patient_ci.json,KTC cum ho so cho FPR/recall SAU khi sua phuong phap (ban truoc sua: evidence/before_fix/),bin/fpr_patient_ci.py,report/PHU_LUC_BANG_CHUNG.md; report/BAO_CAO_NCKH_CHINH.md,5573,b6ce9c1acd9e07ae
+bin/replay_v9_metrics.json,diem/AUROC/recall/precision/FPR tren val+test+board; ban chay lai khop goi bao cao tung chu so,bin/replay_v9_metrics.py,report/PHU_LUC_BANG_CHUNG.md; report/BAO_CAO_NCKH_CHINH.md,3417,227f3dba123a0430

@@ -1,0 +1,31 @@
+metric_id,version,cohort,source_file,metric,unit,positive_class,threshold,numerator,denominator,point_estimate,CI_type,CI_bounds,model_sha,calculation_command,status,notes
+M01,v9,val_icbhi,wheeze_auc,v9,AUROC,wheeze,,,,0.8784,bootstrap_patient,not_recomputed,b6da6ff7,bin/replay_v9_metrics.py,VERIFIED,rerun 2026-11-06 identical to committed JSON; CI cho AUC chua duoc tinh lai theo cum benh nhan
+M02,v9,test_icbhi,wheeze_auc,v9,AUROC,wheeze,,,,0.7849,bootstrap_patient,not_recomputed,b6da6ff7,bin/replay_v9_metrics.py,VERIFIED,rerun identical; AUC test thap hon val 0.0935
+M03,v9,test_icbhi,test_icbhi,recall,recall,wheeze,0.3400,776,1146,0.6771,cluster_patient,"[0.4961, 0.8466]","[0.4961,0.8466]",bin/fpr_patient_ci.py,VERIFIED,"CI sua 06/11/2026; ban cu [0.4801,0.8533] dung uoc luong sai"
+M04,v9,test_icbhi,test_icbhi,recall,recall,wheeze,0.4650,684,1146,0.5969,cluster_patient,"[0.4018, 0.792]","[0.4018,0.7920]",bin/fpr_patient_ci.py,VERIFIED,"CI sua; ban cu [0.3918,0.7984]"
+M05,v9,test_icbhi,test_icbhi,precision,precision,wheeze,0.3400,776,1144,0.6783,,,-,bin/replay_v9_metrics.py,VERIFIED,tp/n_flag
+M06,v9,test_icbhi,test_icbhi,precision,precision,wheeze,0.4650,684,928,0.7371,,,-,bin/replay_v9_metrics.py,VERIFIED,tp/n_flag
+M07,v9,test_icbhi,test_icbhi,fpr,fpr,normal,0.3400,368,1482,0.2483,cluster_patient,"[0.1408, 0.3839]","[0.1408,0.3839]",bin/fpr_patient_ci.py,VERIFIED,"naive [0.2263, 0.2703]"
+M08,v9,test_icbhi,test_icbhi,fpr,fpr,normal,0.4650,244,1482,0.1646,cluster_patient,"[0.0764, 0.2904]","[0.0764,0.2904]",bin/fpr_patient_ci.py,VERIFIED,"naive [0.1458, 0.1835]"
+M09,v9,test_icbhi,test_icbhi,fpr_patient_worst5,fpr_patient_worst,normal,0.4650,59,90,0.6556,,,-,bin/fpr_patient_ci.py,VERIFIED,"p104 = 59/244 = 24.2% tong FP (M29), khong phai 65.6%"
+M10,v9,test_icbhi,test_icbhi,argmax_normal_recall,argmax_normal_recall,normal,,1322,1482,0.892,,,-,none,PARTIAL,"softmax thuan, KHONG phai duong firmware: fw=0.7368"
+M11,v9,test_icbhi,test_icbhi,fw_normal_kept_normal,fw_normal_kept_normal,normal,,1092,1482,0.7368,,,-,bin/firmware_equiv_metrics.py,NEW,ai_tflm_f32_real + ai_decide
+M12,v9,test_icbhi,test_icbhi,fw_wheeze_recall_confirmed,fw_wheeze_recall_confirmed,wheeze,0.4650,684,1146,0.5969,,,-,bin/firmware_equiv_metrics.py,NEW,trung M04
+M13,v9,test_icbhi,test_icbhi,fw_wheeze_recall_or_suspected,fw_wheeze_recall_or_suspected,wheeze,0.3400,812,1146,0.7086,,,-,bin/firmware_equiv_metrics.py,NEW,WHEEZE hoac SUSPECTED = canh bao
+M14,v9,test_board,test_board,board_cough_recall,board_cough_recall,cough,,30,34,0.8824,,,-,bin/firmware_equiv_metrics.py,VERIFIED,"n=34, mot thiet bi"
+M15,v9,test_board,test_board,board_normal_kept_normal,board_normal_kept_normal,normal,,22,35,0.6286,,,-,bin/firmware_equiv_metrics.py,VERIFIED,n=35
+M16,v9,test_board,,board_wheeze_recall,board_wheeze_recall,wheeze,,,,NA,,,b6da6ff7,,NOT MEASURED,khong co mau wheeze nao do tren board
+M17,v9,val_icbhi,val_icbhi,ece_raw,ece_raw,calibration,,,942,0.0643,,,-,AUDIT_DELIVERABLES/audit/tests/test_metrics.py,VERIFIED,15 bins; 0.1486 trong bao cao cu la v8.3
+M18,v9,val_icbhi,val_icbhi,ece_platt,ece_platt,calibration,,,942,0.0254,,,-,recompute 06/11/2026,VERIFIED,bao cao ghi 0.0262 - lech o chu so cuoi
+M19,v9,val_icbhi,val_icbhi,ece_platt_bootstrap,ece_platt_bootstrap,calibration,,,942,0.0435,window_bootstrap_40,,not_estimated,recompute 06/11/2026,VERIFIED,ECE lech khi mau nho
+M20,v9,test_icbhi,test_icbhi,ece_platt,ece_platt,calibration,,,2628,0.084,,,-,recompute 06/11/2026,VERIFIED,val 0.0254 -> test 0.0840
+M21,v9,replay_clips_40,tools/dsp_parity/run_all.sh,dsp_mel_mean_abs_diff,dsp_mel_mean_abs_diff,,,,40,0.000436,,,,tools/dsp_parity/run_all.sh,VERIFIED,40/40 PASS; golden python khong doc lap voi C++
+M22,v9,replay_clips_40,independent librosa pipeline,dsp_mel_mean_abs_diff_independent,dsp_mel_mean_abs_diff_independent,,,,40,0.0001-0.0051,,,,librosa center=True vs firmware s6,VERIFIED,khop pipeline huan luyen
+M23,v9,replay_clips_40,BANG_SO_LIEU_CHUAN.md §4,dsp_frames_cut,dsp_frames_cut,,,,129,12,,,,,CONTRADICTED,khong tai lap: ca librosa va fw deu co 13 khung im lang dau
+M24,v9,replay_clips_40,BANG_SO_LIEU_CHUAN.md §4,dsp_before_fix_db,dsp_before_fix_db,,,,,3.133,,,,,UNVERIFIED,khong artifact nao sinh ra 3.133 dB
+M25,v9,model,BANG_SO_LIEU_CHUAN.md §1,param_count,param_count,,,,,23709,,,-,interpreter tensor scan,PARTIAL,trainable constants ~23408; 23709 khong tai lap
+M26,v9,model,Train_last/esp32_headers/Asthma_Model.h,model_bytes,model_bytes,,,,,104124,,,-,byte-diff,VERIFIED,byte-identical voi tflite
+M27,v9,test_icbhi,trainV9/features.npz,n_windows,test_n,,,,,2628,,,-,numpy scan,VERIFIED,1146 wheeze + 1482 normal
+M28,v9,board_replay_2runs,bin/replay_results_*.csv,replay_board_events,replay_board_events,,,,76,0,,,-,bin/audit/replay_board_summary.py,VERIFIED,0/76 su kien; xem end_to_end_acceptance.md
+M29,v9,test_icbhi,bin/fpr_patient_ci.json,p104_share_of_fp,p104_share_of_fp,normal,0.4650,59,244,0.2418,,,-,bin/fpr_patient_ci.py,VERIFIED,bao cao cu ghi 65.6%
+M30,v9,val_icbhi,AUDIT_DELIVERABLES/evidence/probs.npz,threshold_rule_check,threshold_rule_check,,0.3400,23,46,0.5,,,-,AUDIT_DELIVERABLES/audit/tests/test_metrics.py,CONTRADICTED,"quy tac precision>=0.50 cho T=0.1415, khong phai 0.3400"

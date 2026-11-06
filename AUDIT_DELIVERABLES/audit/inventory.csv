@@ -1,0 +1,35 @@
+kind,path,bytes,sha256,status_in_audit,evidence_note
+model,trainV9/asthma_v9_f32.tflite,104124,b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44,VERIFIED,model TFLite v9; nguon duy nhat cho firmware
+model_header,Train_last/esp32_headers/Asthma_Model.h,659850,94eb73144676c796361fa4c2ae0fd8088bb69561207ff2eacd102f44e3471f9a,VERIFIED,mang C nhung vao firmware (payload byte-identical voi .tflite)
+features,trainV9/features.npz,137932345,b785229511f6832c9431b654fba62ffa731c4b8fbb7d4e15b9e5b1f476c0ba90,"VERIFIED (noi dung), PARTIAL (khong tai tao duoc)","X float16 (11803,64,129) + y + split + source + patient"
+probs,AUDIT_DELIVERABLES/evidence/probs.npz,1441662,b6a0feffec1f6e34fc96bf34bc048a0d3afd3348841d66f75dc86833c1088c13,NEW (tinh lai),"xac suat tinh lai (pw, pc, P3) cho moi cua so"
+config_build,Train_last/esp32_headers/ai_config.h,4467,762ee9b349662a41ef9e6883536033a04cbe716c9fe1351c7aeae140b19aba2a,VERIFIED,"ai_config.h THUC SU duoc build (Platt 0.7010/0.2379, T 0.3400/0.4650)"
+config_stale,Final_Project_NCKH/AI_Model/ai_config.h,3434,08d1810c1bf09c7019994486b2e89214774bb12d6fe7de0c59048d2cd2a48aad,P1 (ban sao cu con ton tai),BAN CU v8.3 (Platt 0.6587/-1.3435) — KHONG duoc build nhung de nham
+fw_dsp,Final_Project_NCKH/Patient_Node/main/ai_dsp.h,14314,3a3d2fb6dc76d782aa5796101ebe5dbdab531c904ac8c8cbc713b3d9eba4b0ca,HOST_TESTED,DSP tren thiet bi
+fw_decide,Final_Project_NCKH/Patient_Node/main/ai_decision.h,2033,67d6401c48f43d0c0d270bfea02ad8e9d29ddd5240a9f25d804f274ba47d270c,HOST_TESTED,quyet dinh + debounce
+fw_vad,Final_Project_NCKH/Patient_Node/main/ai_vad.h,2946,41ca430c1c4ada73013db099264892a29fd47f8afd5539cf2c71bc362edb6102,HOST_TESTED,VAD + vote3
+fw_infer,Final_Project_NCKH/Patient_Node/main/ai_infer.h,5606,848ab42be637c3cbaa0caf572d85e23634490e005e8dfa876bd2d19aeda78985,"HOST_TESTED (logic), BLOCKED (tren board)","ghep gate->DSP->TFLM->decide, cooldown"
+fw_tflm,Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp,8643,a008b30ae278c6fe814dfa7a15d31497035146cfb3493a0283635178f9cfab08,STATIC_VERIFIED + HOST_TESTED (mo phong),chay TFLM + tron Platt voi softmax
+fw_app,Final_Project_NCKH/Patient_Node/main/app_state.h,6789,1aabaafd8bc5187941949aa57597a6cf65ff27af3670ba06d30481ebceb3579c,STATIC_VERIFIED,state machine CHECK/MONITOR
+fw_main,Final_Project_NCKH/Patient_Node/main/main.ino,15520,767b627e27ce3a6283d6547d79b4c55f4aaad046840929a287fe640d0d02540c,STATIC_VERIFIED,"loop, serial command, banner"
+platformio,Final_Project_NCKH/Patient_Node/platformio.ini,914,ed9b43a1a735f755236390913575448932fa7bccd14389671043edb85d988082,STATIC_VERIFIED,cau hinh build
+train_script,tools/train_v9_clean.py,23175,97d1e70229056f3e399ab4919c0e995e4e88a107ce380f1850ceca607593b196,STATIC_VERIFIED (khong chay duoc: thieu TF),script huan luyen v9 (tai lieu hoa pipeline + split)
+dsp_golden_c,tools/dsp_parity/golden_dump.c,5259,39e02f7a01d635b7cafe761bb69263223f442020690a3581b714c26f14807f5f,VERIFIED (build lai byte-identical),ban C++ doc lap dung de sinh mel dau vao
+dsp_golden_bin,tools/dsp_parity/golden_dump,21512,f4d5af50f909da997021db890323d5d93f1b2bf2ed48a4130eea7154e66e99df,VERIFIED,binary da build (byte-identical voi build lai)
+dsp_compare,tools/dsp_parity/compare.py,5430,3e2e1b34ac77af19f25ec62b682c22c6c8a3ad85914851ba1d6e6f11f8c068e0,VERIFIED,so sanh mel C++ tren board vs golden
+replay_metrics,bin/replay_v9_metrics.py,4877,44c257e7c32c85ab0a3b6694a6039e5a3ae589650c9a37589aae5de7a963f398,VERIFIED (rerun khop),danh gia v9 tren features.npz (nguon cua 0.6771/0.5969/0.1646)
+replay_metrics_json,bin/replay_v9_metrics.json,3417,227f3dba123a043057d3480322ab3234df96dea0f29d2047c389fc7cfe27e135,VERIFIED,ket qua danh gia
+fpr_ci,bin/fpr_patient_ci.py,9037,4b1d91d07df41395bd8493a08f208736e133c8b86ff3fd261d2b3e1c7e11f2b1,P0 da sua,CI theo cum phien ghi (da sua 06/11/2026)
+fw_equiv,bin/firmware_equiv_metrics.py,5979,97e766a72a9bb4210533818acde680bd4a685cc23fa48c6900df727d688ad684,NEW,mo phong dung chuoi quyet dinh firmware
+fw_equiv_json,bin/firmware_equiv_metrics.json,3011,50829cdce3ef96b5f30039ebea8bc2113b7925312f9598c74fe502dab9f6773b,NEW,ket qua mo phong firmware
+replay_board_script,bin/replay_board.py,21510,8b764f9f7e5caa8a28164b731b5373775e4f7c0af51a4e9d6c2d6ec8cc7043b7,P1 da sua (cooldown),dieu khien board + replay qua loa (da sua cooldown)
+replay_D20,bin/replay_results_D20.csv,9567,8957fb633b6c7b8505d596d629aa9bffc149d315c8f679da3d80079a0d939f8b,VERIFIED (du lieu that tu board),"76 dong? 38 dong replay qua loa, khoang cach 20 cm"
+replay_D5,bin/replay_results_D5_vol15.csv,9549,78c018d5009dff2d6cdf86fa89f2e470bb3a245ef6a34a9deadf1dc0f4aac8af,VERIFIED,"38 dong replay, 5 cm, volume 15"
+audit_crosscheck,bin/audit_crosscheck.py,6925,1715fde5b3bfa9561deaa9b6d4a58a639a72d72b032c0b6d7bf9bccdc358a931,P0 da sua (tu choi khi thieu du lieu),doi chieu nghe mu (hien tu choi vi chua nghe)
+manifest,docs/release/model_manifest.json,2084,05e34301de678ffc1601f3e26339af94f928704a2995f4a623ef2ab7c9e5b0c1,VERIFIED,manifest mo hinh; replay_board so boot log voi file nay
+replay_manifest,replay_clips/manifest.csv,7786,dea41ffa95af7db08dedd42cedfa60245efd0d93d311b83814760e6b267080b4,VERIFIED,danh sach 40 clip replay
+audit_blind_answers,audit_blind/answers.csv,853,0331ecb0b79568fea178db1f66f906d6d825d12e3228b08549f3c6220114dfa7,BLOCKED (60/60 trong),"60 dong, TAT CA de trong"
+audit_sets_p104,audit_sets/p104/answers.csv,518,046a339de596d464327846f6ad612c12fe8552cd8fd2532f7c8b21f120596248,BLOCKED (ma doan sai nhan),"36 cua so, ma doan n/w/c/u"
+p104_key,audit_sets/_dapan/order_p104.csv,2291,a4e699415b20d0d074b84547defdfa2df7661f9d79a572a71aa649b18cc78f85,VERIFIED,dap an that cua p104
+report_canonical_old,REPORT_PACKAGE_ASTHMA_AI/02_SO_LIEU/BANG_SO_LIEU_CHUAN.md,6764,0593b4e53732e4cfa77fdfc78af380a6bcd0ba551f31ad54aed91ced972dc438,CONTRADICTED o nhieu muc,bang so lieu cu (co loi)
+report_v9_verify,report_build/KET_QUA_KIEM_CHUNG_v9.md,6485,efd7d5c24feab20c2046b6ce21b9c213f37e5d083946e346535d6d44be8ccc72,"CONTRADICTED (0/37 cua so, nguong cu)",bao cao v9 (co so lieu khong tai lap)

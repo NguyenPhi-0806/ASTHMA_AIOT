@@ -1,0 +1,434 @@
+{
+ "summary": {
+  "n_clips": 40,
+  "mean_abs_db_range": [
+   2.4e-05,
+   0.005119
+  ],
+  "max_abs_db_range": [
+   0.0003,
+   0.2475
+  ],
+  "corr_min": 1.0,
+  "first_live_frame_train_set": [
+   13,
+   15
+  ],
+  "first_live_frame_fw_set": [
+   13,
+   15
+  ],
+  "frames_silent_train_set": [
+   13,
+   15
+  ],
+  "frames_silent_fw_set": [
+   13,
+   15
+  ],
+  "criterion": "mean|d| < 0.01 dB va max|d| < 0.5 dB cho moi clip",
+  "pass": true
+ },
+ "per_clip": [
+  {
+   "file": "00_pat103_rec_103_2b2_Ar_mc_LittC2SE_w7-12_w.wav",
+   "mean_abs_db": 7e-05,
+   "max_abs_db": 0.0015,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "01_pat104_rec_104_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "mean_abs_db": 0.00025,
+   "max_abs_db": 0.0433,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "02_pat106_rec_106_2b1_Pr_mc_LittC2SE_w7-12_w.wav",
+   "mean_abs_db": 0.00075,
+   "max_abs_db": 0.0286,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "03_pat107_rec_107_3p2_Ar_mc_AKGC417L_w0-5_w.wav",
+   "mean_abs_db": 0.000167,
+   "max_abs_db": 0.0095,
+   "corr": 1.0,
+   "first_live_frame_train": 15,
+   "first_live_frame_fw": 15,
+   "frames_silent_train": 15,
+   "frames_silent_fw": 15
+  },
+  {
+   "file": "04_pat110_rec_110_1p1_Al_sc_Meditron_w2-7_w.wav",
+   "mean_abs_db": 0.000193,
+   "max_abs_db": 0.0168,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "05_pat112_rec_112_1p1_Pl_sc_Litt3200_w22-27_w.wav",
+   "mean_abs_db": 0.001514,
+   "max_abs_db": 0.0792,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "06_pat114_rec_114_1b4_Pl_mc_AKGC417L_w2-7_w.wav",
+   "mean_abs_db": 0.000378,
+   "max_abs_db": 0.0162,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "07_pat116_rec_116_1b2_Pl_sc_Meditron_w5-10_w.wav",
+   "mean_abs_db": 0.000128,
+   "max_abs_db": 0.0032,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "08_pat117_rec_117_1b3_Tc_mc_LittC2SE_w10-15_w.wav",
+   "mean_abs_db": 4.1e-05,
+   "max_abs_db": 0.0008,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "09_pat118_rec_118_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "mean_abs_db": 0.000934,
+   "max_abs_db": 0.1655,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "10_pat122_rec_122_2b1_Tc_mc_LittC2SE_w2-7_w.wav",
+   "mean_abs_db": 8.6e-05,
+   "max_abs_db": 0.0035,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "11_pat124_rec_124_1b1_Ar_sc_Litt3200_w2-7_w.wav",
+   "mean_abs_db": 0.000741,
+   "max_abs_db": 0.1013,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "12_pat130_rec_130_1p3_Pl_mc_AKGC417L_w5-10_w.wav",
+   "mean_abs_db": 0.000155,
+   "max_abs_db": 0.0047,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "13_pat133_rec_133_3p2_Al_mc_AKGC417L_w15-20_w.wav",
+   "mean_abs_db": 6.8e-05,
+   "max_abs_db": 0.0013,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "14_pat138_rec_138_1p2_Pr_mc_AKGC417L_w0-5_w.wav",
+   "mean_abs_db": 0.000157,
+   "max_abs_db": 0.0045,
+   "corr": 1.0,
+   "first_live_frame_train": 15,
+   "first_live_frame_fw": 15,
+   "frames_silent_train": 15,
+   "frames_silent_fw": 15
+  },
+  {
+   "file": "15_pat139_rec_139_1b1_Pl_sc_Litt3200_w0-5_w.wav",
+   "mean_abs_db": 0.000281,
+   "max_abs_db": 0.0394,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "16_pat140_rec_140_2b3_Tc_mc_LittC2SE_w5-10_w.wav",
+   "mean_abs_db": 9e-05,
+   "max_abs_db": 0.004,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "17_pat141_rec_141_1b2_Pr_mc_LittC2SE_w2-7_w.wav",
+   "mean_abs_db": 0.000253,
+   "max_abs_db": 0.0147,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "18_pat146_rec_146_8p3_Lr_mc_AKGC417L_w7-12_w.wav",
+   "mean_abs_db": 2.4e-05,
+   "max_abs_db": 0.0003,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "19_pat147_rec_147_2b3_Pl_mc_AKGC417L_w12-17_w.wav",
+   "mean_abs_db": 0.000147,
+   "max_abs_db": 0.0033,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "20_pat149_rec_149_1b1_Al_sc_Meditron_w15-20_w.wav",
+   "mean_abs_db": 0.000176,
+   "max_abs_db": 0.0078,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "21_pat151_rec_151_2p4_Tc_mc_AKGC417L_w5-10_w.wav",
+   "mean_abs_db": 6.1e-05,
+   "max_abs_db": 0.0024,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "22_pat156_rec_156_2b3_Pl_mc_AKGC417L_w15-20_w.wav",
+   "mean_abs_db": 0.00011,
+   "max_abs_db": 0.002,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "23_pat158_rec_158_1p3_Ll_mc_AKGC417L_w0-5_w.wav",
+   "mean_abs_db": 0.000134,
+   "max_abs_db": 0.0056,
+   "corr": 1.0,
+   "first_live_frame_train": 15,
+   "first_live_frame_fw": 15,
+   "frames_silent_train": 15,
+   "frames_silent_fw": 15
+  },
+  {
+   "file": "24_pat160_rec_160_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "mean_abs_db": 9.2e-05,
+   "max_abs_db": 0.004,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "25_pat161_rec_161_1b1_Al_sc_Meditron_w0-5_w.wav",
+   "mean_abs_db": 0.000243,
+   "max_abs_db": 0.0268,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "26_pat162_rec_162_1b2_Ar_mc_AKGC417L_w5-10_w.wav",
+   "mean_abs_db": 0.000132,
+   "max_abs_db": 0.0051,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "27_pat170_rec_170_1b4_Ar_mc_AKGC417L_w2-7_w.wav",
+   "mean_abs_db": 0.000104,
+   "max_abs_db": 0.0023,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "28_pat172_rec_172_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "mean_abs_db": 8.1e-05,
+   "max_abs_db": 0.0041,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "29_pat175_rec_175_1b1_Al_sc_Litt3200_w12-17_w.wav",
+   "mean_abs_db": 0.005119,
+   "max_abs_db": 0.2475,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "30_pat177_rec_177_1b2_Pr_mc_AKGC417L_w15-20_w.wav",
+   "mean_abs_db": 0.000139,
+   "max_abs_db": 0.006,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "31_pat178_rec_178_1b6_Ll_mc_AKGC417L_w15-20_w.wav",
+   "mean_abs_db": 3.1e-05,
+   "max_abs_db": 0.0007,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "32_pat180_rec_180_1b4_Lr_mc_AKGC417L_w2-7_w.wav",
+   "mean_abs_db": 0.000143,
+   "max_abs_db": 0.0048,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "33_pat192_rec_192_2b1_Ar_mc_LittC2SE_w2-7_w.wav",
+   "mean_abs_db": 0.000555,
+   "max_abs_db": 0.0217,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "34_pat193_rec_193_1b2_Al_mc_AKGC417L_w12-17_w.wav",
+   "mean_abs_db": 0.000284,
+   "max_abs_db": 0.017,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "35_pat195_rec_195_1b1_Pl_sc_Litt3200_w12-17_w.wav",
+   "mean_abs_db": 0.000374,
+   "max_abs_db": 0.0452,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "36_pat198_rec_198_1b5_Pr_mc_AKGC417L_w0-5_w.wav",
+   "mean_abs_db": 0.000104,
+   "max_abs_db": 0.0025,
+   "corr": 1.0,
+   "first_live_frame_train": 15,
+   "first_live_frame_fw": 15,
+   "frames_silent_train": 15,
+   "frames_silent_fw": 15
+  },
+  {
+   "file": "37_pat201_rec_201_1b1_Al_sc_Meditron_w12-17_w.wav",
+   "mean_abs_db": 0.000125,
+   "max_abs_db": 0.0071,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "38_pat204_rec_204_2b5_Al_mc_AKGC417L_w2-7_w.wav",
+   "mean_abs_db": 0.000265,
+   "max_abs_db": 0.0084,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  },
+  {
+   "file": "39_pat206_rec_206_1b1_Pl_sc_Meditron_w5-10_w.wav",
+   "mean_abs_db": 0.001114,
+   "max_abs_db": 0.0758,
+   "corr": 1.0,
+   "first_live_frame_train": 13,
+   "first_live_frame_fw": 13,
+   "frames_silent_train": 13,
+   "frames_silent_fw": 13
+  }
+ ]
+}

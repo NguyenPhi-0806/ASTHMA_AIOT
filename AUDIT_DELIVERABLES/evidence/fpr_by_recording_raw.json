@@ -1,0 +1,41 @@
+{
+ "data": "pc = Platt(pw)",
+ "results": {
+  "test_icbhi": {
+   "n_windows": 2628,
+   "n_normal": 1482,
+   "n_wheeze": 1146,
+   "n_recordings_normal": 22,
+   "n_recordings_wheeze": 12,
+   "n_recordings_having_both_classes": 10,
+   "at_0.34": {
+    "fpr": 0.2483,
+    "n_fp": 368,
+    "recall": 0.6771,
+    "n_tp": 776,
+    "fpr_ci95_by_recording": [
+     0.1408,
+     0.3839
+    ],
+    "recall_ci95_by_recording": [
+     0.4945,
+     0.846
+    ]
+   },
+   "at_0.465": {
+    "fpr": 0.1646,
+    "n_fp": 244,
+    "recall": 0.5969,
+    "n_tp": 684,
+    "fpr_ci95_by_recording": [
+     0.0769,
+     0.2893
+    ],
+    "recall_ci95_by_recording": [
+     0.4046,
+     0.7901
+    ]
+   }
+  }
+ }
+}

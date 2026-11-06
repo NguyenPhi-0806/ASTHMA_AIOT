@@ -1,0 +1,31 @@
+host_logic_test — firmware headers: ai_config.h / ai_decision.h / ai_vad.h (unmodified)
+AI_WHEEZE_T_ALERT=0.3400 AI_WHEEZE_T_CONFIRM=0.4650 AI_DEBOUNCE_K/N=2/3 AI_UNCERTAIN_THR=0.10
+
+T1  debounce 2/3 co loc duoc 1 cua so don le?
+     pattern HI,LO,LO,LO,LO -> 2 0 0 0 0  (2=WHEEZE 3=SUSPECTED)
+  PASS  isolated single HI window still fires WHEEZE on window 1   one window is enough -> debounce adds no isolation here
+  PASS  no further alert after the burst   
+
+T2  cooldown: 2 su kien lien tiep cach 5 s
+     k=0 t=   0 fired
+     k=1 t=5000 suppressed
+  PASS  second event within 30 s is suppressed   expected firmware behaviour
+
+T3  'vot 3 lan' trong CHECK co phai 3 bang chung doc lap?
+  PASS  vote3 of identical decisions == that decision   so the 3x loop only warms the debounce
+
+T4  MONITOR: VAD=0.020 vs quality gate=0.006
+     VAD fires at RMS>=0.020 (-34.0 dBFS); gate passes at RMS>=0.006 (-44.4 dBFS)
+  PASS  VAD threshold is ABOVE the gate floor (so VAD is the binding constraint)   breathing/wheeze at normal phone distance is < 0.02 RMS
+
+T5  tron Platt p_wheeze voi softmax: he qua len quyet dinh
+     sm=[0.90 0.05 0.05] pw=0.30 -> p=[0.63 0.04 0.30] -> decision=0
+  PASS  pw=0.30 below T_ALERT -> WHEEZE not emitted   
+  PASS  softmax probability of the chosen class is NOT the reported probability   firmware reports pw=0.30 while softmax said normal=0.90 -> 0.90*(1-0.30)=0.63 stored
+
+T6  clip qua nho: EV tra ve gi?
+     ai_session_run: q != AI_Q_OK -> return AI_EV_BAD_AUDIO (6)
+     app_state CHECK in PW=0.3333 vi last_prob giu gia tri khoi tao 1/3
+  PASS  BAD_AUDIO must not be reported as a probability   replay CSV rows with q=1 and p=0.3333 are the INITIALISED 1/3, not a model output
+
+8 PASS / 0 FAIL
