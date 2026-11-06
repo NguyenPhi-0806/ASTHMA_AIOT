@@ -34,6 +34,10 @@ build/
 trainV8/*.npz
 trainV8/*.keras
 trainV8/*.npy
+# 132 MB va KHONG tai sinh bit-for-bit duoc (seed os.urandom) -> xem AUDIT_DELIVERABLES/audit/model_identity.md
+trainV9/features.npz
+trainV8.3/*.npz
+trainV8.3/*.keras
 
 # --- Clip replay da xu ly de phat qua loa (tai sinh bang tools/make_replay_clips.py) ---
 replay_clips/
@@ -47,3 +51,57 @@ secrets.h
 # --- OS / IDE ---
 .DS_Store
 .vscode/
+
+# --- Archive / dataset nang: khong phai ma nguon, khong commit ---
+# Ly do: DSH shadow-commit ca working tree vao /tmp (tmpfs = RAM).
+# Cac file >100MB ben duoi tung lam DSH sinh pack ~950MB trong /tmp,
+# lam day 7.4G tmpfs va giet tien trinh bash. Xem: AI_Train_data_v10.zip (947MB).
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.gz
+!.gitkeep
+
+# Dataset / staging da giai nen (tai sinh tu file zip goc)
+AI_Train_data_v10/
+AI_Train-20261031T121552Z-1-001/
+AI-TRAIN-*/
+
+# Binary / media nang
+*.raw
+*.bin
+*.mp4
+*.mov
+*.wav
+
+# Model artifact da train: chi chan trong thu muc train, KHONG chan
+# cac .tflite/.h5 da duoc track co chu dich trong Final_Project_NCKH/
+# Cac nhom duoi day da duoc TRACK tu truoc -> van can giu, khong ignore.
+# (Da kiem tra: tong 24M, khong gay trao /tmp mot lan nua.)
+
+# --- Ngoai le: giu lai artifact da track (khong bi ignore) ---
+!Final_Project_NCKH/**
+!Train_last/models/**
+!Train_last/candidate_clean/**
+!Train_last/archive_v1.0/**
+!Train_last/audit_wavs_*/
+!Train_last/*.zip
+
+# Ban sao loi thoi cua firmware / model: chi de tham chieu cuc bo
+# (dat SAU dong !Final_Project_NCKH/** de khong bi ngoai le do ghi de)
+*.bak
+*.bak_*
+*.bak_ipfix
+
+# Thu muc .pio NAM DUOI Final_Project_NCKH/ ("!Final_Project_NCKH/**" o tren
+# ghi de quy tac ".pio/" phia truoc) -> phai khai bao lai o CUOI file.
+.pio/
+**/.pio/
+
+# secrets.h NAM DUOI Final_Project_NCKH/ ("!Final_Project_NCKH/**" o tren
+# ghi de "secrets.h" phia truoc) -> khai bao lai o CUOI file. CHUA THAY DOI.
+secrets.h
+**/secrets.h
