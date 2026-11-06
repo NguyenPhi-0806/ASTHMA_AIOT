@@ -96,12 +96,11 @@ AI-TRAIN-*/
 *.bak_*
 *.bak_ipfix
 
-# Thu muc .pio NAM DUOI Final_Project_NCKH/ ("!Final_Project_NCKH/**" o tren
-# ghi de quy tac ".pio/" phia truoc) -> phai khai bao lai o CUOI file.
+# --- Quy tac BAT BUOC dat SAU cung ---
+# "!Final_Project_NCKH/**" o tren ghi de moi quy tac phu dinh khai bao truoc no,
+# nen .pio/ (44 MB build output) va secrets.h (WiFi SSID/password, PSK) phai
+# duoc khai bao lai o day thi moi co hieu luc.
 .pio/
 **/.pio/
-
-# secrets.h NAM DUOI Final_Project_NCKH/ ("!Final_Project_NCKH/**" o tren
-# ghi de "secrets.h" phia truoc) -> khai bao lai o CUOI file. CHUA THAY DOI.
 secrets.h
 **/secrets.h
