@@ -104,3 +104,7 @@ AI-TRAIN-*/
 **/.pio/
 secrets.h
 **/secrets.h
+
+# __pycache__ ben trong Final_Project_NCKH bi dong !Final_Project_NCKH/**
+# khong phuc o tren — khai bao lai o sau cung de co hieu luc
+**/__pycache__/
