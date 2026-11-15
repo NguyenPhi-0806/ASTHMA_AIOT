@@ -59,15 +59,23 @@ static void show_state(app_state_t st) {
 
 static void handle_event(ai_event_t e) {
   if (e == AI_EV_NONE) return;
-  float mx = g_app->session.last_prob[0];
-  if (g_app->session.last_prob[1] > mx) mx = g_app->session.last_prob[1];
-  if (g_app->session.last_prob[2] > mx) mx = g_app->session.last_prob[2];
+  // conf = XAC SUAT CUA CHINH LOP DUOC BAO (khong phai max 3 lop nhu ban cu):
+  //   NORMAL(1) -> p_normal, COUGH(2) -> p_cough, WHEEZE/SUSPECTED(3,4) -> p_wheeze da Platt
+  // Dashboard (dashboard/store.py) hieu conf theo dung nghia nay, ALERT_MIN_CONF=30
+  // chi con co y nghia voi event 2 (Ho) khi conf la p_cough.
+  float conf;
+  switch (e) {
+    case AI_EV_COUGH:              conf = g_app->session.last_prob[1]; break;
+    case AI_EV_SUSPECTED_WHEEZE:
+    case AI_EV_WHEEZE:             conf = g_app->session.last_prob[2]; break;
+    default:                       conf = g_app->session.last_prob[0]; break;
+  }
   char msg[32];
-  snprintf(msg, sizeof(msg), "%s %d%%", ev_name(e), (int)(mx * 100.0f));
+  snprintf(msg, sizeof(msg), "%s %d%%", ev_name(e), (int)(conf * 100.0f));
   oled_showMessage("KET QUA", msg);
   s_lastResultMs = millis();  // giu man hinh ket qua (khoi vẽ đè IDLE ngay lap tuc)
   Serial.printf("[AI] EV=%s CONF=%.1f%% LAT=%ums ARENA=%u Q=%d D=%d\n",
-                ev_name(e), mx * 100.0f,
+                ev_name(e), conf * 100.0f,
                 (unsigned)ai_tflm_last_latency_ms(),
                 (unsigned)ai_tflm_arena_used(),
                 secure_queue_count(), secure_queue_dropped());
@@ -78,7 +86,7 @@ static void handle_event(ai_event_t e) {
   Node_Payload_t p;
   memset(&p, 0, sizeof(p));
   p.event = (uint8_t)e;
-  p.conf = (uint8_t)(mx * 100.0f);
+  p.conf = (uint8_t)(conf * 100.0f);
   {
     uint8_t mac[6];
     WiFi.macAddress(mac);  // node_id cho Gateway dedup multi-node (nam vung ma hoa)
