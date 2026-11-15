@@ -18,6 +18,7 @@ Ra : trainV8/features_v82_indomain.npz (mac dinh)
 """
 import argparse
 import glob
+import hashlib
 import os
 import sys
 
@@ -115,8 +116,10 @@ def main():
                     dropped.append((os.path.basename(p), fr))
                     continue
             stem = os.path.splitext(os.path.basename(p))[0]
+            # Seed tu ten file (dinh thay vi os.urandom(4) truoc day -> khong reproduce)
             rng = np.random.default_rng(
-                int.from_bytes(os.urandom(4), "little"))
+                20261108 + int.from_bytes(
+                    hashlib.sha1(stem.encode("utf-8")).digest()[:4], "little"))
             wins = B.linspace_windows(y, rng, n=3)
             for w in wins:
                 X.append(B.mel(w))

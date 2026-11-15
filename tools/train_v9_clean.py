@@ -33,6 +33,7 @@ Ra:
 import argparse
 import collections
 import glob
+import hashlib
 import json
 import os
 import sys
@@ -115,7 +116,10 @@ def context_stems(y, n=3, lead_in=True):
     Moi bien the la mot 'cua so' khac nhau, cung mot file."""
     out = []
     L = len(y)
-    rng = np.random.default_rng(SEED + int(np.frombuffer(os.urandom(2), np.uint16)[0]))
+    # Seed tu noi dung am thanh (dinh tuyet doi voi file, thay vi os.urandom
+    # truoc day lam --rebuild sinh features khac moi lan chay).
+    rng = np.random.default_rng(SEED + int.from_bytes(
+        hashlib.sha1(y.astype(np.float32).tobytes()).digest()[:2], "little"))
     if lead_in and n > 0:
         lead = int(rng.uniform(0.08, 0.9) * SR)
         take = min(NS - lead, L)

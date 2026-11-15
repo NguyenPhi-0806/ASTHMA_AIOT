@@ -3,6 +3,19 @@ import json
 import math
 import os
 
+import pytest
+
+try:
+    import tensorflow  # noqa: F401
+    _TF_OK = True
+except ImportError:
+    _TF_OK = False
+
+# 09/11/2026: duong int8 QAT da deprecated (AI_USE_FLOAT_MODEL=1, xem
+# model_manifest.json). Cac test nay chi chay duoc khi moi truong co
+# tensorflow — khong con FAIL dai o python he thong thieu TF.
+pytestmark = pytest.mark.skipif(not _TF_OK, reason="can tensorflow (moi truong QAT int8)")
+
 BASE = os.path.join("Train_last", "models", "test_results.json")
 QAT_REPORT = os.path.join("Train_last", "models", "qat_report.json")
 
