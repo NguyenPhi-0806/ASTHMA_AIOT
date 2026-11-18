@@ -193,3 +193,42 @@ def test_cough_alert_kind_is_cough():
     s = Store()
     s.add(parse_record(_rec(1, 2, 70, 0)))
     assert s.alerts[0]["kind"] == "cough"
+
+
+def _spo2_rec(seq, spo2, ts, nid=None):
+    d = '{"seq":%d,"node":{"event":0,"conf":90,"spo2":%d},"valid_mask":0,"rssi_dbm":-70,"gw_ts_ms":%d' % (seq, spo2, ts)
+    if nid:
+        d += ',"node_id":"%s"' % nid
+    return (d + "}").encode()
+
+
+def test_spo2_low_alerts_with_cooldown():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    s.add(parse_record(_spo2_rec(1, 9500, 0)))
+    assert len(s.alerts) == 0  # 95% binh thuong
+    s.add(parse_record(_spo2_rec(2, 9100, 1000)))
+    assert len(s.alerts) == 1 and s.alerts[0]["kind"] == "spo2"
+    assert s.alerts[0]["level"] == "high" and s.alerts[0]["spo2"] == 9100
+    s.add(parse_record(_spo2_rec(3, 9000, 2000)))
+    assert len(s.alerts) == 1  # trong cooldown 300s
+    s.add(parse_record(_spo2_rec(4, 9000, 301000)))
+    assert len(s.alerts) == 2  # het cooldown -> bao lai
+
+
+def test_spo2_absent_key_no_alert_no_crash():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    assert s.add(parse_record(_rec(1, 0, 90, 0))) is True
+    assert len(s.alerts) == 0
+    assert "spo2" not in s.events[0]
+
+
+def test_spo2_recovery_then_drop_alerts_again():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    s.add(parse_record(_spo2_rec(1, 9100, 0)))
+    s.add(parse_record(_spo2_rec(2, 9700, 10000)))
+    s.add(parse_record(_spo2_rec(3, 9100, 400000)))
+    assert len(s.alerts) == 2  # bao lai sau khi het cooldown
+    assert all(a["kind"] == "spo2" for a in s.alerts)

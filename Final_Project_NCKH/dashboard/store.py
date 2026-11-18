@@ -17,6 +17,8 @@ ALERT_EVENTS = {2: "watch", 3: "watch", 4: "high"}  # Ho = watch (chua chac chan
 # conf luon >= ~31%. Nguong 30 nay vi vay chi con tac dung voi event 2 (ho).
 ALERT_MIN_CONF = 30  # conf duoi nguong: ghi event, khong bao (chong spam SUSPECTED yeu)
 ALERT_COOLDOWN_MS = 30000  # theo gw_ts_ms moi node; ts chay nguoc (reboot GW) -> reset
+SPO2_LOW = 9200  # SpO2 x100: 9200 = 92.00% (nguong goi y, chua phai chi dinh y te)
+SPO2_COOLDOWN_MS = 300000  # 5 phut / node
 MAX_EVENTS = 500
 MAX_ALERTS = 100
 MAX_RAW_BYTES = 4096  # CompleteRecord ~300B; hon la rac/tan cong
@@ -119,6 +121,7 @@ class Store:
         self.drops = 0
         self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
         self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
+        self._spo2_last_alert = {}  # node_id -> gw_ts_ms bao spo2 cuoi (cooldown 5 phut)
         self._path = path
         self._on_event = on_event
         self._on_alert = on_alert
@@ -152,7 +155,7 @@ class Store:
             if k not in record:
                 return self._drop()
         key = (record.get("node_id"), record.get("seq"))
-        new_alert = None
+        new_alerts = []
         with self._lock:
             if key in self._seen:
                 self.drops += 1
@@ -161,6 +164,7 @@ class Store:
             if len(self._seen) >= MAX_SEEN_KEYS:
                 self._seen.clear()
                 self._last_alert_ts.clear()
+                self._spo2_last_alert.clear()
             self._seen.add(key)
             level = ALERT_EVENTS.get(record.get("event"))
             if level and record.get("conf", 0) >= ALERT_MIN_CONF:
@@ -181,9 +185,27 @@ class Store:
                         "ts": record.get("gw_ts_ms"),
                     }
                     self.alerts.appendleft(new_alert)
+                    new_alerts.append(new_alert)
+            # shortcut: cooldown spo2 khong luu qua restart, bao lai toi da 1 lan sau khi service khoi dong lai
+            spo2 = record.get("spo2")
+            if _is_int(spo2):
+                if spo2 < SPO2_LOW:
+                    ts = record.get("gw_ts_ms")
+                    last = self._spo2_last_alert.get(key[0])
+                    if (isinstance(ts, (int, float)) and isinstance(last, (int, float))
+                            and 0 <= ts - last < SPO2_COOLDOWN_MS):
+                        pass  # trong cooldown 5 phut -> ghi event, khong bao lap
+                    else:
+                        self._spo2_last_alert[key[0]] = ts
+                        a = {"kind": "spo2", "level": "high", "spo2": spo2,
+                             "node_id": key[0], "ts": ts}
+                        self.alerts.appendleft(a)
+                        new_alerts.append(a)
+                else:
+                    self._spo2_last_alert.pop(key[0], None)  # hoi phuc -> lan tut sau bao lai
         self._emit(self._on_event, record)
-        if new_alert is not None:
-            self._emit(self._on_alert, new_alert)
+        for a in new_alerts:
+            self._emit(self._on_alert, a)
         return True
 
     def snapshot(self):
