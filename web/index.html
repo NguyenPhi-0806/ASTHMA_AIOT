@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asthma AIoT</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f6f8; --card:#fff; --ink:#14202b; --muted:#5b6b7a; --accent:#0b6bcb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f151b; --card:#1a232c; --ink:#e7eef4; --muted:#93a4b3; --accent:#5aa9f5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background:var(--bg); color:var(--ink); }
+  h1 { font-size:1.15rem; margin:0 0 12px; }
+  h2 { font-size:.95rem; margin:18px 0 8px; color:var(--muted); font-weight:600;
+       text-transform:uppercase; letter-spacing:.04em; }
+  .card { background:var(--card); border-radius:12px; padding:14px; box-shadow:0 1px 2px #0001; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid #8882; }
+  .row:last-child { border-bottom:0; }
+  .muted { color:var(--muted); font-size:.875rem; }
+  input { width:100%; padding:10px; margin:6px 0; border:1px solid #8886; border-radius:8px;
+          background:transparent; color:inherit; font:inherit; }
+  button { padding:10px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff;
+           font:inherit; font-weight:600; }
+  #msg { min-height:1.4em; margin:8px 0; color:#c0392b; font-size:.875rem; }
+  .hidden { display:none; }
+  .badge { font-size:.75rem; padding:2px 8px; border-radius:999px; background:#0b6bcb22; color:var(--accent); }
+</style>
+</head>
+<body>
+<h1>Asthma AIoT</h1>
+<div id="msg" role="status"></div>
+
+<form id="login" class="card">
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="username" required>
+  <label for="pass">Mat khau</label>
+  <input id="pass" type="password" autocomplete="current-password" required>
+  <button type="submit">Dang nhap</button>
+</form>
+
+<main id="app" class="hidden">
+  <div class="row" style="border:0">
+    <button id="enable-push" type="button">Bat thong bao</button>
+    <button id="logout" type="button" style="background:transparent;color:var(--muted)">Dang xuat</button>
+  </div>
+
+  <h2>Hien tai</h2>
+  <section id="current" class="card"><span class="muted">Chua co du lieu</span></section>
+
+  <h2>Su kien gan day</h2>
+  <section id="events" class="card"><span class="muted">Chua co du lieu</span></section>
+
+  <h2>Canh bao</h2>
+  <section id="alerts" class="card"><span class="muted">Chua co du lieu</span></section>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

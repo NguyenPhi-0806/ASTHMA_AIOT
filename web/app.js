@@ -1,0 +1,137 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDocs, limit, onSnapshot, orderBy, query,
+         serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const { vapidKey, ...appConfig } = firebaseConfig;
+const app = initializeApp(appConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = (id) => document.getElementById(id);
+const KIND_LABEL = { wheeze: "Kho khe", cough: "Ho", spo2: "SpO2 thap" };
+let unsubs = [];
+
+function say(text) {
+  $("msg").textContent = text || "";
+}
+
+function fmtTs(ts) {
+  return ts && typeof ts.toDate === "function"
+    ? ts.toDate().toLocaleString("vi-VN")
+    : "-";
+}
+
+function row(label, value) {
+  const div = document.createElement("div");
+  div.className = "row";
+  const k = document.createElement("span");
+  k.className = "muted";
+  k.textContent = label;
+  const v = document.createElement("span");
+  v.textContent = value;
+  div.append(k, v);
+  return div;
+}
+
+function render(host, records, toRows) {
+  host.replaceChildren();
+  if (!records.length) {
+    const p = document.createElement("span");
+    p.className = "muted";
+    p.textContent = "Chua co du lieu";
+    host.append(p);
+    return;
+  }
+  records.forEach((r) => host.append(...toRows(r)));
+}
+
+function eventRows(e) {
+  return [
+    row("Nhan", `${e.label || "-"} (${e.conf ?? "-"}%)`),
+    row("HR", e.hr ?? "-"),
+    row("SpO2", e.spo2 ? (e.spo2 / 100).toFixed(0) + "%" : "-"),
+    row("Nhiet do", e.temp_c != null ? `${e.temp_c}°C` : "-"),
+    row("Thoi gian", fmtTs(e.server_ts)),
+  ];
+}
+
+function alertRows(a) {
+  return [
+    row("Loai", KIND_LABEL[a.kind] || a.kind || "-"),
+    row("Muc", a.level || "-"),
+    row("Chi tiet", a.kind === "spo2"
+      ? `${Math.round((a.spo2 || 0) / 100)}%`
+      : `do tin cay ${a.conf ?? "-"}%`),
+    row("Thoi gian", fmtTs(a.server_ts)),
+  ];
+}
+
+function start(user) {
+  getDocs(collection(db, "devices")).then((snap) => {
+    if (snap.empty) {
+      render($("current"), [], () => []);
+      return;
+    }
+    const nodeId = snap.docs[0].id;
+    unsubs.push(onSnapshot(
+      query(collection(db, "devices", nodeId, "events"), orderBy("server_ts", "desc"), limit(20)),
+      (qs) => {
+        const docs = qs.docs.map((d) => d.data());
+        render($("events"), docs, eventRows);
+        render($("current"), docs.slice(0, 1), eventRows);
+      },
+      (err) => say(err.message),
+    ));
+  }).catch((err) => say(err.message));
+
+  unsubs.push(onSnapshot(
+    query(collection(db, "alerts"), orderBy("server_ts", "desc"), limit(10)),
+    (qs) => render($("alerts"), qs.docs.map((d) => d.data()), alertRows),
+    (err) => say(err.message),
+  ));
+}
+
+async function enablePush(user) {
+  if (!("Notification" in window)) throw new Error("Trinh duyet khong ho tro thong bao.");
+  if ((await Notification.requestPermission()) !== "granted") {
+    throw new Error("Ban da tu choi quyen thong bao.");
+  }
+  const registration = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+  const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
+  if (!token) throw new Error("Khong lay duoc token FCM.");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  await setDoc(doc(db, "users", user.uid, "tokens", hash), {
+    token,
+    platform: navigator.platform,
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }, { merge: true });
+  say("Da bat thong bao.");
+}
+
+$("login").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  say("");
+  signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value)
+    .catch((err) => say(err.message));
+});
+
+$("logout").addEventListener("click", () => signOut(auth));
+
+$("enable-push").addEventListener("click", () => {
+  say("");
+  enablePush(auth.currentUser).catch((err) => say(err.message));
+});
+
+onAuthStateChanged(auth, (user) => {
+  unsubs.forEach((u) => u());
+  unsubs = [];
+  $("login").classList.toggle("hidden", !!user);
+  $("app").classList.toggle("hidden", !user);
+  if (user) start(user);
+});
