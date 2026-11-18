@@ -128,3 +128,26 @@ def test_write_error_counted_not_raised():
     s.on_event({"seq": 1, "event": 0, "conf": 90})  # khong duoc raise
     s.flush()
     assert s.failed == 1 and s.dropped == 0 and s.sent == 0
+
+
+def test_transient_error_retried_once():
+    from dashboard.firebase_sink import FirebaseSink
+
+    class FlakyDB(_DB):
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def collection(self, name):
+            if name == "alerts":
+                self.calls += 1
+                if self.calls == 1:
+                    raise TimeoutError("mang chap chon")
+            return super().collection(name)
+
+    db = FlakyDB()
+    s = FirebaseSink(db, _Messaging())
+    s.on_alert({"kind": "spo2", "level": "high", "spo2": 9000})
+    s.flush()
+    assert s.failed == 0  # lan dau loi, retry thanh cong
+    assert any(p == "alerts" for p, _, _ in db.writes)

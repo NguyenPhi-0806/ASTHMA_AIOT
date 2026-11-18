@@ -59,9 +59,14 @@ Bien moi truong:
   (vd `/etc/asthma/sa.json`). Thieu 2 bien nay thi service chay local, khong sink.
 - `FCM_ENABLED=0` — van ghi Firestore, khong gui push.
 
-Cai systemd (sua `<repo>` va `/path/.venv-bridge` trong unit truoc):
+Cai systemd (sua `<repo>` va `/path/.venv-bridge` trong unit truoc). Unit chay bang
+user he thong `asthma`, **khong phai root** — tao user va cap quyen doc repo +
+file service account:
 
 ```bash
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin asthma
+sudo chmod 750 /etc/asthma && sudo chgrp asthma /etc/asthma
+sudo chmod 640 /etc/asthma/sa.json   # phai doc duoc boi group asthma
 sudo cp dashboard/asthma-bridge.service /etc/systemd/system/
 sudo systemctl enable --now asthma-bridge
 journalctl -u asthma-bridge -f

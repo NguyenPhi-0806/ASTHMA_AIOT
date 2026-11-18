@@ -14,6 +14,7 @@ QUEUE_MAX = 256
 TOKENS_COLLECTION_GROUP = "tokens"
 
 _DEAD_TOKEN_ERRORS = ("UnregisteredError", "InvalidArgumentError", "SenderIdMismatchError")
+RETRY_DELAY_S = 0.5  # mot lan thu lai theo spec §6
 
 
 class FirebaseSink:
@@ -77,9 +78,17 @@ class FirebaseSink:
                     return
                 continue
             try:
-                self._handle(item)
-            except Exception:
-                self.failed += 1  # mot ban ghi loi khong duoc lam chet worker
+                try:
+                    self._handle(item)
+                except Exception:
+                    time.sleep(RETRY_DELAY_S)
+                    self._handle(item)
+            except Exception as e:
+                # Mot ban ghi loi 2 lan thi bo, khong lam chet worker, va phai log
+                # (chi log kind, khong log du lieu suc khoe).
+                self.failed += 1
+                print("[SINK] bo %s sau 2 lan loi: %s" % (item[0], type(e).__name__),
+                      flush=True)
             finally:
                 self._q.task_done()
 
@@ -105,6 +114,7 @@ class FirebaseSink:
                 if _is_dead_token(e):
                     try:
                         doc.reference.delete()
+                        print("[SINK] xoa token chet", flush=True)
                     except Exception:
                         self.failed += 1
                 else:

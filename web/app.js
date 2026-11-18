@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, limit, onSnapshot, orderBy, query,
+import { getFirestore, collection, doc, limit, onSnapshot, orderBy, query,
          serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js";
+import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const { vapidKey, ...appConfig } = firebaseConfig;
@@ -71,13 +71,17 @@ function alertRows(a) {
 }
 
 function start(user) {
-  getDocs(collection(db, "devices")).then((snap) => {
+  let nodeSub = null;
+  unsubs.push(() => { if (nodeSub) nodeSub(); nodeSub = null; });
+  // Theo doi danh sach thiet bi de tu gan lai khi thiet bi dau tien xuat hien.
+  unsubs.push(onSnapshot(collection(db, "devices"), (snap) => {
+    if (nodeSub) { nodeSub(); nodeSub = null; }
     if (snap.empty) {
       render($("current"), [], () => []);
       return;
     }
     const nodeId = snap.docs[0].id;
-    unsubs.push(onSnapshot(
+    nodeSub = onSnapshot(
       query(collection(db, "devices", nodeId, "events"), orderBy("server_ts", "desc"), limit(20)),
       (qs) => {
         const docs = qs.docs.map((d) => d.data());
@@ -85,14 +89,24 @@ function start(user) {
         render($("current"), docs.slice(0, 1), eventRows);
       },
       (err) => say(err.message),
-    ));
-  }).catch((err) => say(err.message));
+    );
+  }, (err) => say(err.message)));
 
   unsubs.push(onSnapshot(
     query(collection(db, "alerts"), orderBy("server_ts", "desc"), limit(10)),
     (qs) => render($("alerts"), qs.docs.map((d) => d.data()), alertRows),
     (err) => say(err.message),
   ));
+
+  // Tab dang mo thi FCM giao cho trang, service worker khong chay -> hien trong #msg.
+  try {
+    unsubs.push(onMessage(getMessaging(app), (payload) => {
+      const n = payload.notification || {};
+      say(`${n.title || "Asthma AIoT"}: ${n.body || ""}`);
+    }));
+  } catch (err) {
+    // Trinh duyet khong ho tro messaging: van xem du lieu binh thuong.
+  }
 }
 
 async function enablePush(user) {
