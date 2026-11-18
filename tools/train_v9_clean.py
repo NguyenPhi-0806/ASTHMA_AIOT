@@ -135,6 +135,40 @@ def context_stems(y, n=3, lead_in=True):
     return out[:3]
 
 
+def sprsound_windows(y, path, label):
+    """Identical 5 s / 2.5 s grid for both classes; no padding or reversal.
+
+    Keep wheeze windows only with annotated wheeze overlap; keep normal
+    windows only with normal annotation overlap and no abnormal event.
+    Short recordings and windows without supporting annotation are omitted.
+    """
+    annotation = os.path.join(SPRSOUND, "train_classification_json",
+                              os.path.basename(path)[:-4] + ".json")
+    with open(annotation) as stream:
+        events = json.load(stream).get("event_annotation") or []
+    if len(y) < NS:
+        return []
+    intervals = []
+    for event in events:
+        start = max(0, int(float(event["start"]) * SR / 1000))
+        end = min(len(y), int(float(event["end"]) * SR / 1000))
+        if end > start:
+            intervals.append((start, end, event.get("type")))
+    starts = sorted(set(list(range(0, len(y) - NS + 1, NS // 2))
+                        + [len(y) - NS]))
+    windows = []
+    for start in starts:
+        end = start + NS
+        types = {kind for a, b, kind in intervals if min(end, b) > max(start, a)}
+        if label == 2:
+            keep = "Wheeze" in types and not (types - {"Normal", "Wheeze"})
+        else:
+            keep = "Normal" in types and not (types - {"Normal"})
+        if keep:
+            windows.append(y[start:end])
+    return windows
+
+
 # ------------------------------------------------------------- loading ------
 def patient_of(path):
     """ICBHI: rec_<so benh nhan>_... -> 'p<so>'. Board: ten file khong co so benh nhan."""
@@ -244,24 +278,19 @@ def build(args):
         other = sorted(p for p in d if p not in set(both) | set(only0) | set(only2))
         for lst in (both, only0, only2, other):      # cung 1 rng => tai lap duoc
             rng.shuffle(lst)
-        n_all = len(d)
-        n_t = max(1, int(round(frac_test * n_all)))
-        n_v = max(1, int(round(frac_val * n_all)))
         tst, val = [], []
-        # test: 1/2 chi tieu lay tu nhom "ca 2 lop", con lai lay nhom 1 lop
-        for group, want_t, want_v in ((both, n_t // 2, n_v // 2),
-                                      (only0, (n_t - n_t // 2) // 2, (n_v - n_v // 2) // 2),
-                                      (only2, (n_t - n_t // 2) // 2, (n_v - n_v // 2) // 2),
-                                      (other, 0, 0)):
-            tst += group[:want_t]
-            val += group[want_t:want_t + want_v]
-        # lap day neu thieu chi tieu tu nhom khac
-        rest = [p for p in (both + only0 + only2 + other) if p not in set(tst) | set(val)]
-        rng.shuffle(rest)
-        while len(tst) < n_t and rest:
-            tst.append(rest.pop())
-        while len(val) < n_v and rest:
-            val.append(rest.pop())
+        # Allocate each patient stratum independently; retain training patients
+        # instead of filling test quotas by consuming the rare positive stratum.
+        for group in (both, only0, only2, other):
+            n = len(group)
+            if n < 3:
+                continue  # scarce groups stay in training
+            nt = max(1, int(round(frac_test * n)))
+            nv = max(1, int(round(frac_val * n)))
+            nt = min(nt, n - 2)
+            nv = min(nv, n - nt - 1)
+            tst.extend(group[:nt])
+            val.extend(group[nt:nt + nv])
         return set(tst), set(val)
 
     split_of = {}
@@ -288,10 +317,37 @@ def build(args):
     val_p = {p for p, s in split_of.items() if s == "val"}
     print(f"  file board: {len(board_pat)} -> test {len(board_test)}", flush=True)
 
+    # Fail before feature extraction if any respiratory source lacks a class.
+    for source in ("icbhi", "sprsound"):
+        source_items = [item for item in items if item[3] == source]
+        if not source_items:
+            continue
+        for partition in ("train", "val", "test"):
+            labels = {lbl for _, lbl, pat, _ in source_items
+                      if split_of[pat] == partition}
+            if not {0, 2} <= labels:
+                raise ValueError(f"{source}/{partition} missing normal or wheeze: {labels}")
+
     # ---- 1) trich feature ----
     X, Y, SPLIT, SRC, PAT = [], [], [], [], []
     t0 = time.time()
+    # Build the noise pool BEFORE processing any source. Held-out audio
+    # must never contribute to training augmentation.
     noise_pool = []
+    noise_paths = []
+    for path, lbl, pat, src in items:
+        if src != "board" or lbl != 0 or split_of.get(pat) != "train":
+            continue
+        y_noise = load(path)
+        if y_noise is None or len(y_noise) < SR // 3:
+            continue
+        noise_pool.append(y_noise)
+        noise_paths.append(path)
+        if len(noise_pool) >= 40:
+            break
+    with open(os.path.join(OUT, "noise_manifest.json"), "w") as stream:
+        json.dump({"policy": "board-normal-train-only; preloaded before all sources",
+                   "paths": noise_paths, "seed": SEED}, stream, indent=2)
 
     def add(y, lbl, split, src, pat, noise_it):
         """Them 1 cua so goc + ban tron nhieu (CHO CA 3 LOP nhu nhau)."""
@@ -309,10 +365,11 @@ def build(args):
         y = load(path)
         if y is None or len(y) < SR // 3:
             continue
-        if src == "board" and lbl == 0 and len(noise_pool) < 40:
-            noise_pool.append(y)          # tieng phong that lam nguon nhieu
         it = np.random.default_rng(SEED + i)
-        wins = context_stems(y) if src in ("icbhi", "sprsound") else split_stems(y)
+        if src == "sprsound":
+            wins = sprsound_windows(y, path, lbl)
+        else:
+            wins = context_stems(y) if src == "icbhi" else split_stems(y)
         for w in wins:
             add(w.astype(np.float32), lbl, split, src, pat, it)
         if (i + 1) % 400 == 0:
@@ -415,8 +472,8 @@ def train(args):
           f"nhan {np.bincount(y[idx], minlength=3).tolist()}", flush=True)
 
     tf.keras.backend.clear_session()
-    tf.random.set_seed(SEED)
-    np.random.seed(SEED)
+    tf.keras.utils.set_random_seed(SEED)
+    tf.config.experimental.enable_op_determinism()
     model = _build()
     model.compile(optimizer=tf.keras.optimizers.Adam(5e-4),
                   loss={"output_softmax": tf.keras.losses.SparseCategoricalCrossentropy(),
@@ -427,8 +484,22 @@ def train(args):
                   # 1.0 / 1.0 de ca hai head cung hoc, deu nhau.
                   loss_weights={"output_softmax": FLOAT_SOFTMAX_W,
                                 "output_wheeze": FLOAT_WHEEZE_W})
-    ds = (tf.data.Dataset.from_tensor_slices((Xf[idx], (y[idx], (y[idx] == 2).astype(np.float32))))
-          .shuffle(4096, seed=SEED).map(_aug, num_parallel_calls=4).batch(64).prefetch(2))
+    from sprsound_balance import sprsound_weights
+    enabled = os.environ.get("SPR_BALANCE", "0") == "1"
+    weights = sprsound_weights(y, src, sp, idx, enabled)
+    with open(os.path.join(OUT, "sampling_weights.json"), "w") as stream:
+        json.dump({"enabled": enabled, "seed": SEED,
+                   "spr_normal_weight": float(weights[(src[idx] == "sprsound") & (y[idx] == 0)].sum()),
+                   "spr_wheeze_weight": float(weights[(src[idx] == "sprsound") & (y[idx] == 2)].sum())}, stream, indent=2)
+    ds = tf.data.Dataset.from_tensor_slices(
+        (Xf[idx], (y[idx], (y[idx] == 2).astype(np.float32)), (weights, weights)))
+    def weighted_aug(x, targets, sample_weights):
+        x, targets = _aug(x, targets)
+        return x, targets, sample_weights
+    options = tf.data.Options()
+    options.experimental_deterministic = True
+    ds = (ds.shuffle(4096, seed=SEED).map(weighted_aug, num_parallel_calls=4)
+          .batch(64).prefetch(2).with_options(options))
     best_auc, wait, best_w = -1.0, 0, None
     yva_wz = (y[va] == 2).astype(int)
     for ep in range(args.epochs):

@@ -108,3 +108,8 @@ secrets.h
 # __pycache__ ben trong Final_Project_NCKH bi dong !Final_Project_NCKH/**
 # khong phuc o tren — khai bao lai o sau cung de co hieu luc
 **/__pycache__/
+
+# --- Artifact retrain/listening cuc bo: giu tren dia, khong dua vao git ---
+asthma_retrain_result*/
+listening_review_24/
+retrain.tar.gz
