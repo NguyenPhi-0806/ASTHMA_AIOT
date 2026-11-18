@@ -40,3 +40,33 @@ restart mosquitto → queued records drain.
 - `app.py` — PySide6 entry; pushes store snapshots into QML root props
   every 500 ms (`push_to_window`, no context-property race by design).
 - `qml/Main.qml` — Session / Events / Alerts / Status panels.
+
+## Bridge Firebase (Linux, systemd)
+
+`service.py` chay headless: nghe MQTT, ghi Firestore, gui push FCM. Chay song song
+`app.py` duoc (ca hai cung nghe MQTT, chi `service.py` push).
+
+```bash
+python3 -m venv .venv-bridge
+.venv-bridge/bin/pip install -r dashboard/requirements.txt
+```
+
+Bien moi truong:
+
+- `GW_MQTT_HOST` / `GW_MQTT_PORT` — broker LAN (mac dinh `127.0.0.1:1883`).
+- `FIREBASE_PROJECT_ID` — project Firebase.
+- `GOOGLE_APPLICATION_CREDENTIALS` — duong dan service account JSON, de **ngoai repo**
+  (vd `/etc/asthma/sa.json`). Thieu 2 bien nay thi service chay local, khong sink.
+- `FCM_ENABLED=0` — van ghi Firestore, khong gui push.
+
+Cai systemd (sua `<repo>` va `/path/.venv-bridge` trong unit truoc):
+
+```bash
+sudo cp dashboard/asthma-bridge.service /etc/systemd/system/
+sudo systemctl enable --now asthma-bridge
+journalctl -u asthma-bridge -f
+```
+
+Kiem tra suc khoe: log moi 60 s `[SVC] events=<sent> dropped=<queue day> failed=<loi>`,
+va Firestore `devices/{node_id}.last_seen` cap nhat khi co su kien.
+
