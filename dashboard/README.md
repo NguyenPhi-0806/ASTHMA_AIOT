@@ -70,3 +70,12 @@ journalctl -u asthma-bridge -f
 Kiem tra suc khoe: log moi 60 s `[SVC] events=<sent> dropped=<queue day> failed=<loi>`,
 va Firestore `devices/{node_id}.last_seen` cap nhat khi co su kien.
 
+## Da kiem tra (2026-11-18)
+
+- `python3 -m pytest tests/ -q` -> `45 passed, 12 skipped` (12 skip la test firmware/can vat ly).
+- `python3 dashboard/app.py --selftest` -> `SELFTEST events=3 alerts=1`.
+- `env -u FIREBASE_PROJECT_ID -u GOOGLE_APPLICATION_CREDENTIALS timeout 5 python3 -m dashboard.service`
+  -> in `[SVC] chay local, khong sink...` roi `rc=124`, khong traceback.
+- Chua kiem tra: push that tren dien thoai va Firestore that (can project + service account;
+  theo checklist `web/README.md`).
+
