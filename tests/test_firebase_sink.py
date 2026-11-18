@@ -1,0 +1,130 @@
+"""FirebaseSink: fake Firestore/messaging, khong can firebase-admin."""
+
+
+class _Doc:
+    def __init__(self, data, ref):
+        self._data, self.reference = data, ref
+
+    def to_dict(self):
+        return self._data
+
+
+class _Ref:
+    def __init__(self, db, path):
+        self.db, self.path = db, path
+
+    def set(self, data, merge=False):
+        self.db.writes.append((self.path, data, merge))
+
+    def delete(self):
+        self.db.deleted.append(self.path)
+
+    def collection(self, name):
+        return _Query(self.db, self.path + "/" + name)
+
+
+class _Query:
+    def __init__(self, db, path):
+        self.db, self.path = db, path
+
+    def add(self, data):
+        self.db.writes.append((self.path, data, None))
+
+    def document(self, doc_id):
+        return _Ref(self.db, self.path + "/" + doc_id)
+
+    def stream(self):
+        return iter(self.db.tokens)
+
+
+class _DB:
+    def __init__(self, tokens=None):
+        self.writes, self.deleted = [], []
+        self.tokens = [_Doc({"token": t}, _Ref(self, "users/u1/tokens/" + t))
+                       for t in (tokens or [])]
+
+    def collection(self, name):
+        return _Query(self, name)
+
+    def collection_group(self, name):
+        assert name == "tokens"
+        return _Query(self, name)
+
+
+class UnregisteredError(Exception):
+    pass
+
+
+class _Messaging:
+    def __init__(self):
+        self.sent, self.fail = [], False
+
+    def send(self, msg):
+        if self.fail:
+            raise UnregisteredError("UNREGISTERED")
+        self.sent.append(msg)
+
+
+def test_event_write_and_last_seen():
+    from dashboard.firebase_sink import FirebaseSink, SERVER_TS
+    db = _DB()
+    s = FirebaseSink(db, _Messaging())
+    s.on_event({"seq": 5, "event": 4, "conf": 80, "label": "ASTHMA_LIKE",
+                "node_id": "aabbccddeeff", "gw_ts_ms": 10})
+    s.flush()
+    paths = [w[0] for w in db.writes]
+    assert "devices/aabbccddeeff" in paths
+    ev = [w for w in db.writes if w[0] == "devices/aabbccddeeff/events"][0][1]
+    assert ev["seq"] == 5 and ev["server_ts"] is SERVER_TS
+
+
+def test_wheeze_and_spo2_push_cough_does_not():
+    from dashboard.firebase_sink import FirebaseSink
+    db, m = _DB(tokens=["tok1"]), _Messaging()
+    s = FirebaseSink(db, m)
+    s.on_alert({"kind": "cough", "level": "watch", "event": 2, "conf": 70})
+    s.on_alert({"kind": "wheeze", "level": "high", "event": 4, "conf": 87, "node_id": "aa"})
+    s.on_alert({"kind": "spo2", "level": "high", "spo2": 9100, "node_id": "aa"})
+    s.flush()
+    assert len(m.sent) == 2
+    assert "khò khè" in m.sent[0]["notification"]["title"].lower()
+    assert "spo" in m.sent[1]["notification"]["title"].lower()
+
+
+def test_dead_token_is_deleted():
+    from dashboard.firebase_sink import FirebaseSink
+    db, m = _DB(tokens=["dead"]), _Messaging()
+    m.fail = True
+    s = FirebaseSink(db, m)
+    s.on_alert({"kind": "spo2", "level": "high", "spo2": 9000})
+    s.flush()
+    assert db.deleted and db.deleted[0].startswith("users/")
+
+
+def test_queue_full_drops_without_raising():
+    from dashboard.firebase_sink import FirebaseSink
+    db = _DB()
+    s = FirebaseSink(db, _Messaging(), queue_max=1)  # khong start worker
+    s.on_event({"seq": 1, "event": 0, "conf": 90})
+    s.on_event({"seq": 2, "event": 0, "conf": 90})
+    assert s.dropped == 1
+
+
+def test_from_env_returns_none_without_config(monkeypatch):
+    from dashboard import firebase_sink
+    monkeypatch.delenv("FIREBASE_PROJECT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    assert firebase_sink.FirebaseSink.from_env() is None
+
+
+def test_write_error_counted_not_raised():
+    from dashboard.firebase_sink import FirebaseSink
+
+    class BoomDB(_DB):
+        def collection(self, name):
+            raise RuntimeError("firestore chet")
+
+    s = FirebaseSink(BoomDB(), _Messaging())
+    s.on_event({"seq": 1, "event": 0, "conf": 90})  # khong duoc raise
+    s.flush()
+    assert s.failed == 1 and s.dropped == 0 and s.sent == 0
