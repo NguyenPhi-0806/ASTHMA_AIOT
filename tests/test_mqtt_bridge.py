@@ -34,6 +34,27 @@ def test_feed_never_raises():
     assert len(s.events) == 0
 
 
+def test_feed_env_topic():
+    import json
+    s, b = Store(), Bridge(None, "x", 0)
+    b.store = s
+    payload = json.dumps({"gw_id": "a4cf12", "temp_c": 26.5, "pm25": 35,
+                          "valid_mask": 17, "gw_ts_ms": 9}).encode()
+    assert b.feed("asthma/env", payload) is True
+    assert s.env["temp_c"] == 26.5 and s.env["pm25"] == 35
+
+
+def test_feed_env_garbage_and_subscribe_list():
+    s, b = Store(), Bridge(None, "x", 0)
+    b.store = s
+    assert b.feed("asthma/env", b"{bad json") is False
+    assert b.feed("asthma/env", b"[1,2]") is False  # khong phai dict
+    assert s.env is None
+    # topic la van dem drop nhu cu
+    assert b.feed("other/topic", b'{"a":1}') is False
+    assert s.drops == 1
+
+
 def test_offline_state_without_broker():
     from dashboard.mqtt_bridge import Bridge as B
     b = B(None, "127.0.0.1", 18839)

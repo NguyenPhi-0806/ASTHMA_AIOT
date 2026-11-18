@@ -33,6 +33,29 @@ matching `seq` + `valid_mask` bits for attached sensors → dashboard shows
 the event. Kill mosquitto → Node still gets ACK, dashboard shows OFFLINE;
 restart mosquitto → queued records drain.
 
+## Cam bien moi truong o Gateway
+
+Gateway doc cam bien phong va publish `asthma/env` moi **120 s** (ca khi khong
+co su kien ho/kho khe — ban tin rong `valid_mask:0` van gui lam nhip song).
+Duong di: `asthma/env` → bridge → Firestore `env/{autoId}` → PWA hien card
+"Moi truong"; qua **10 phut** khong co ban tin moi PWA bao "Thiet bi mat ket noi".
+
+Dau day:
+
+- **BME280** (I2C, dia chi `0x76`, dung chung SDA=GPIO21 / SCL=GPIO22):
+  `3V3 - GND - SDA - SCL`. Cho ca nhiet do, do am, ap suat trong 1 lan doc.
+  **Chi cam mot cam bien I2C** — BMP280 cung dia chi `0x76`, cam ca hai se xung dot.
+- **PMS5003** (PM2.5, UART 9600 8N1): `5V - GND - TX -> GPIO25` (RX cua ESP).
+  Cam bien chi can cap dien + duong TX; **khong can noi RX** cua cam bien.
+  Luu y: cam bien 5V — tin hieu TX xuong muc 3.3V tuy model; neu doc rac thi
+  kiem tra muc dien kem theo datasheet.
+- **SGP30** (tVOS/eCO2, I2C) giu nguyen; vang mat thi bit tuong ung khong bat.
+
+Neu cam bien PM2.5 khong phai PMS5003 (vd SDS011/GP2Y), chi can thay phan giai
+ma khung UART trong `gateway/src/env_sensors.cpp` (`pms5003_parse` + `env_pm_read`);
+duong du lieu phia sau (mask bit4 `SENSOR_PM_BIT4`, record JSON `"pm25"`,
+Firestore `env`, PWA) khong doi.
+
 ## Layout
 
 - `store.py` — parse/validate/history/alerts (no Qt, fully tested).
@@ -74,6 +97,16 @@ journalctl -u asthma-bridge -f
 
 Kiem tra suc khoe: log moi 60 s `[SVC] events=<sent> dropped=<queue day> failed=<loi>`,
 va Firestore `devices/{node_id}.last_seen` cap nhat khi co su kien.
+
+## Da kiem tra (2026-11-19)
+
+- `python3 -m pytest tests/ -q` -> `54 passed, 12 skipped`.
+- Host test gateway (`tools/dsp_parity/test_gw_env|record|uplink|link`): PASS,
+  gom ca field/JSON `pm25` va ban tin env.
+- `pio run -e esp32gw` trong `ASTHMA_AIOT/gateway` va `Final_Project_NCKH/Gateway`:
+  SUCCESS (RAM 19.6%, Flash 62.4%).
+- Chua kiem tra: cam bien that (BME280 dia chi 0x76, PMS5003 tren GPIO25),
+  push that tren dien thoai va Firestore that.
 
 ## Da kiem tra (2026-11-18)
 

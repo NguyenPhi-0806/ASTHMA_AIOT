@@ -39,6 +39,9 @@ class FirebaseSink:
             return  # ho (cough) chi nam trong danh sach local, khong push
         self._put(("alert", alert))
 
+    def on_env(self, env):
+        self._put(("env", env))
+
     def _put(self, item):
         try:
             self._q.put_nowait(item)
@@ -99,6 +102,9 @@ class FirebaseSink:
             ref = self._db.collection("devices").document(node)
             ref.set({"last_seen": self._server_ts}, merge=True)
             ref.collection("events").add({**payload, "server_ts": self._server_ts})
+            return
+        if kind == "env":
+            self._db.collection("env").add({**payload, "server_ts": self._server_ts})
             return
         self._db.collection("alerts").add({**payload, "server_ts": self._server_ts})
         if self._messaging is None:

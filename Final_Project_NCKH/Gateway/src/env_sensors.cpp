@@ -4,59 +4,61 @@
 #ifndef GW_ENV_TEST_HOST
 #include <Arduino.h>
 #include <Wire.h>
-#include <Adafruit_BMP280.h>
+#include <Adafruit_BME280.h>
 #include <Adafruit_SGP30.h>
 #include "gw_config.h"
 
-static Adafruit_BMP280 s_bmp;
+static Adafruit_BME280 s_bme;
 static Adafruit_SGP30 s_sgp;
-static bool s_bmp_ok = false;
+static bool s_bme_ok = false;
 static bool s_sgp_ok = false;
+static HardwareSerial PmSerial(2);
 
-// ---- DHT22 bit-bang (khong can lib) ----
-static int dht_wait(int level, uint32_t timeout_us) {
-    uint32_t start = micros();
-    while (digitalRead(GW_DHT_PIN) == level) {
-        if (micros() - start > timeout_us) return -1;
-    }
-    return (int)(micros() - start);
-}
-
-int env_dht_read(float *temp_c, float *hum_rh) {
-    uint8_t data[5] = {0, 0, 0, 0, 0};
-    pinMode(GW_DHT_PIN, OUTPUT);
-    digitalWrite(GW_DHT_PIN, LOW);
-    delay(2);
-    digitalWrite(GW_DHT_PIN, HIGH);
-    delayMicroseconds(30);
-    pinMode(GW_DHT_PIN, INPUT_PULLUP);
-    noInterrupts();
-    if (dht_wait(HIGH, 256) < 0) { interrupts(); return 0; }
-    if (dht_wait(LOW, 256) < 0) { interrupts(); return 0; }
-    if (dht_wait(HIGH, 256) < 0) { interrupts(); return 0; }
-    for (int i = 0; i < 40; i++) {
-        if (dht_wait(LOW, 256) < 0) { interrupts(); return 0; }
-        int hi = dht_wait(HIGH, 256);
-        if (hi < 0) { interrupts(); return 0; }
-        data[i / 8] <<= 1;
-        if (hi > 40) data[i / 8] |= 1;  // >40us HIGH = bit 1
-    }
-    interrupts();
-    uint8_t sum = (uint8_t)(data[0] + data[1] + data[2] + data[3]);
-    if (sum != data[4]) return 0;  // checksum sai
-    uint16_t raw_h = ((uint16_t)data[0] << 8) | data[1];
-    uint16_t raw_t = ((uint16_t)data[2] << 8) | data[3];
-    *hum_rh = raw_h / 10.0f;
-    int16_t t = (int16_t)raw_t;
-    if (t & 0x8000) t = -(int16_t)(t & 0x7FFF);  // am
-    *temp_c = t / 10.0f;
+// PMS5003: 9600 8N1, khung 32 byte, header 0x42 0x4D, checksum = tong byte 2..29.
+// Chi can TX cua cam bien -> RX cua ESP (GPIO25). Model khac (SDS011/GP2Y)
+// chi can thay phan doc khung nay; duong du lieu phia sau khong doi.
+static int pms5003_parse(const uint8_t *f, uint16_t *pm25) {
+    if (f[0] != 0x42 || f[1] != 0x4D) return 0;
+    if (((uint16_t)f[2] << 8 | f[3]) != 28) return 0;  // data len
+    uint16_t sum = 0;
+    for (int i = 2; i <= 29; i++) sum += f[i];
+    if (sum != ((uint16_t)f[30] << 8 | f[31])) return 0;
+    *pm25 = ((uint16_t)f[6] << 8) | f[7];  // PM2.5 ug/m3
     return 1;
 }
 
-int env_bmp_read(float *press_hpa) {
-    if (!s_bmp_ok) return 0;
-    float p = s_bmp.readPressure();
-    if (p <= 0 || isnan(p)) return 0;
+int env_pm_read(uint16_t *pm25) {
+    uint8_t frame[32];
+    int idx = 0;
+    uint32_t start = millis();
+    while (millis() - start < 1500) {  // cho goi dau, cam bien gui ~1 lan/s
+        while (PmSerial.available()) {
+            uint8_t c = (uint8_t)PmSerial.read();
+            if (idx == 0) {
+                if (c == 0x42) frame[idx++] = c;
+            } else if (idx == 1) {
+                frame[idx++] = c;  // ky vong 0x4D (kiem o parse)
+            } else if (idx < 32) {
+                frame[idx++] = c;
+                if (idx == 32) {
+                    if (pms5003_parse(frame, pm25)) return 1;
+                    idx = 0;  // khung loi -> cho header 0x42 tiep theo
+                }
+            }
+        }
+        delay(1);
+    }
+    return 0;
+}
+
+int env_bme_read(float *temp_c, float *hum_rh, float *press_hpa) {
+    if (!s_bme_ok) return 0;
+    float t = s_bme.readTemperature();
+    float h = s_bme.readHumidity();
+    float p = s_bme.readPressure();  // Pa
+    if (isnan(t) || isnan(h) || isnan(p) || p <= 0) return 0;
+    *temp_c = t;
+    *hum_rh = h;
     *press_hpa = p / 100.0f;
     return 1;
 }
@@ -71,24 +73,27 @@ int env_sgp_read(uint16_t *tvoc, uint16_t *eco2) {
 
 void env_sensors_init(void) {
     Wire.begin(GW_I2C_SDA, GW_I2C_SCL);
-    s_bmp_ok = s_bmp.begin(GW_BMP_ADDR);
-    if (!s_bmp_ok) Serial.println("[ENV] BMP280 not found");
+    s_bme_ok = s_bme.begin(GW_BME_ADDR);
+    if (!s_bme_ok) Serial.println("[ENV] BME280 not found");
     s_sgp_ok = s_sgp.begin();
     if (!s_sgp_ok) Serial.println("[ENV] SGP30 not found");
+    PmSerial.begin(9600, SERIAL_8N1, GW_PM_RX, -1);  // chi RX
 }
 
 void env_read_all(EnvSnapshot_t *e) {
     env_snapshot_clear(e);
     float t, h, p;
-    uint16_t tv, ec;
-    env_set_dht(e, env_dht_read(&t, &h), t, h);
-    env_set_bmp(e, env_bmp_read(&p), p);
+    uint16_t tv, ec, pm;
+    int ok = env_bme_read(&t, &h, &p);
+    env_set_dht(e, ok, t, h);   // bit0: nhiet do + do am (tu BME280)
+    env_set_bmp(e, ok, p);      // bit1: ap suat (tu BME280)
     env_set_sgp(e, env_sgp_read(&tv, &ec), tv, ec);
+    env_set_pm(e, env_pm_read(&pm), pm);
 }
 
 #else
-int env_dht_read(float *t, float *h) { (void)t; (void)h; return 0; }
-int env_bmp_read(float *p) { (void)p; return 0; }
+int env_bme_read(float *t, float *h, float *p) { (void)t; (void)h; (void)p; return 0; }
+int env_pm_read(uint16_t *pm) { (void)pm; return 0; }
 int env_sgp_read(uint16_t *t, uint16_t *e) { (void)t; (void)e; return 0; }
 void env_sensors_init(void) {}
 void env_read_all(EnvSnapshot_t *e) { env_snapshot_clear(e); }

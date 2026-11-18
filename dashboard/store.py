@@ -24,6 +24,11 @@ MAX_ALERTS = 100
 MAX_RAW_BYTES = 4096  # CompleteRecord ~300B; hon la rac/tan cong
 MAX_SEEN_KEYS = 1000  # dedup (node_id,seq) gan nhat
 
+# Ban tin moi truong (topic asthma/env): range hop ly, field sai kieu bi bo rieng.
+ENV_RANGES = {"temp_c": (-40.0, 85.0), "hum_rh": (0.0, 100.0),
+              "press_hpa": (300.0, 1100.0), "pm25": (0.0, 1000.0)}
+ENV_PASSTHROUGH = ("gw_id", "valid_mask", "gw_ts_ms", "gw_epoch")
+
 
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
@@ -113,18 +118,20 @@ def parse_record(raw):
 
 
 class Store:
-    def __init__(self, path=None, on_event=None, on_alert=None):
+    def __init__(self, path=None, on_event=None, on_alert=None, on_env=None):
         self._lock = threading.Lock()
         self.events = collections.deque(maxlen=MAX_EVENTS)
         self.alerts = collections.deque(maxlen=MAX_ALERTS)
         self.status = {}
         self.drops = 0
+        self.env = None  # ban tin moi truong moi nhat (khong luu lich su)
         self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
         self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
         self._spo2_last_alert = {}  # node_id -> gw_ts_ms bao spo2 cuoi (cooldown 5 phut)
         self._path = path
         self._on_event = on_event
         self._on_alert = on_alert
+        self._on_env = on_env
         if path:
             self.load()
 
@@ -260,6 +267,36 @@ class Store:
             return True
         except (OSError, ValueError, TypeError, AttributeError):
             return False
+
+    def set_env(self, env):
+        """Giu ban tin moi truong moi nhat. Field sai kieu/ngoai range bi bo rieng,
+        khong bo ca ban tin. Tra True neu co it nhat 1 field hop le hoac ban tin
+        rong hop le (valid_mask:0 van la nhip song). Khong bao gio raise."""
+        if not isinstance(env, dict):
+            return self._drop()
+        clean = {}
+        for k, (lo, hi) in ENV_RANGES.items():
+            v = env.get(k)
+            if v is None:
+                continue
+            if not _is_num(v) or not lo <= v <= hi:
+                continue
+            clean[k] = v
+        for k in ENV_PASSTHROUGH:
+            v = env.get(k)
+            if v is None:
+                continue
+            if k == "gw_id":
+                if isinstance(v, str) and 0 < len(v) <= 32:
+                    clean[k] = v
+            elif _is_int(v):
+                clean[k] = v
+        if not clean:
+            return self._drop()
+        with self._lock:
+            self.env = clean
+        self._emit(self._on_env, clean)
+        return True
 
     def set_status(self, status):
         if isinstance(status, dict):

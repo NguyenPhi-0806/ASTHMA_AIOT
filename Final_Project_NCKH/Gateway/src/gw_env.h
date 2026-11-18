@@ -9,6 +9,7 @@
 #define SENSOR_BMP_BIT1 0x02u
 #define SENSOR_SGP_BIT2 0x04u
 #define SENSOR_GPS_BIT3 0x08u
+#define SENSOR_PM_BIT4 0x10u
 
 typedef struct {
     float temp_c;
@@ -16,6 +17,7 @@ typedef struct {
     float press_hpa;
     uint16_t tvoc_ppb;
     uint16_t eco2_ppm;
+    uint16_t pm25_ugm3;
     double lat;
     double lon;
     char utc[16];
@@ -28,6 +30,7 @@ static inline void env_snapshot_clear(EnvSnapshot_t *e) {
     e->press_hpa = 0.0f;
     e->tvoc_ppb = 0;
     e->eco2_ppm = 0;
+    e->pm25_ugm3 = 0;
     e->lat = 0.0;
     e->lon = 0.0;
     e->utc[0] = '\0';
@@ -51,6 +54,11 @@ static inline void env_set_sgp(EnvSnapshot_t *e, int ok, uint16_t tvoc, uint16_t
     e->tvoc_ppb = tvoc;
     e->eco2_ppm = eco2;
     e->valid_mask |= SENSOR_SGP_BIT2;
+}
+static inline void env_set_pm(EnvSnapshot_t *e, int ok, uint16_t pm25_ugm3) {
+    if (!ok) return;
+    e->pm25_ugm3 = pm25_ugm3;
+    e->valid_mask |= SENSOR_PM_BIT4;
 }
 static inline void env_set_gps(EnvSnapshot_t *e, int ok, double lat, double lon, const char *utc) {
     if (!ok) return;

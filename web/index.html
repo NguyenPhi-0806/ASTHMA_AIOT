@@ -26,6 +26,9 @@
   #msg { min-height:1.4em; margin:8px 0; color:#c0392b; font-size:.875rem; }
   .hidden { display:none; }
   .badge { font-size:.75rem; padding:2px 8px; border-radius:999px; background:#0b6bcb22; color:var(--accent); }
+  #offline-banner { display:none; margin:0 0 12px; padding:10px 14px; border-radius:10px;
+                    background:#c0392b1a; color:#c0392b; font-weight:600; }
+  #offline-banner.show { display:block; }
 </style>
 </head>
 <body>
@@ -41,6 +44,7 @@
 </form>
 
 <main id="app" class="hidden">
+  <div id="offline-banner" role="alert">Thiet bi mat ket noi</div>
   <div class="row" style="border:0">
     <button id="enable-push" type="button">Bat thong bao</button>
     <button id="logout" type="button" style="background:transparent;color:var(--muted)">Dang xuat</button>
@@ -48,6 +52,9 @@
 
   <h2>Hien tai</h2>
   <section id="current" class="card"><span class="muted">Chua co du lieu</span></section>
+
+  <h2>Moi truong</h2>
+  <section id="env" class="card"><span class="muted">Chua co du lieu moi truong</span></section>
 
   <h2>Su kien gan day</h2>
   <section id="events" class="card"><span class="muted">Chua co du lieu</span></section>

@@ -63,6 +63,11 @@ static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
         if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
         n += m;
     }
+    if (env->valid_mask & SENSOR_PM_BIT4) {
+        m = snprintf(out + n, outlen - n, ",\"pm25\":%u", (unsigned)env->pm25_ugm3);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
     if (env->valid_mask & SENSOR_GPS_BIT3) {
         m = snprintf(out + n, outlen - n, ",\"lat\":%.5f,\"lon\":%.5f,\"utc\":\"%s\"",
                      env->lat, env->lon, env->utc);
@@ -70,6 +75,46 @@ static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
         n += m;
     }
     m = snprintf(out + n, outlen - n, "}");
+    if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+    n += m;
+    return n;
+}
+
+// Ban tin moi truong dinh ky -> topic asthma/env (khong seq/node).
+// Chi gui field co bit tuong ung; van gui khung rong (valid_mask:0) lam nhip song.
+static inline int gw_pack_env_json(const EnvSnapshot_t *env, const char *gw_id,
+                                   uint32_t gw_ts_ms, uint32_t epoch_s,
+                                   char *out, size_t outlen) {
+    if (!env || !gw_id || !out || outlen < 64) {
+        if (out && outlen) out[0] = '\0';
+        return 0;
+    }
+    int n = snprintf(out, outlen,
+                     "{\"gw_id\":\"%s\",\"valid_mask\":%u,\"gw_ts_ms\":%lu,"
+                     "\"gw_epoch\":%lu",
+                     gw_id, (unsigned)env->valid_mask, (unsigned long)gw_ts_ms,
+                     (unsigned long)epoch_s);
+    if (n < 0 || (size_t)n >= outlen) { out[0] = '\0'; return 0; }
+
+    if (env->valid_mask & SENSOR_DHT_BIT0) {
+        int m = snprintf(out + n, outlen - n, ",\"temp_c\":%.1f,\"hum_rh\":%.1f",
+                         (double)env->temp_c, (double)env->hum_rh);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    if (env->valid_mask & SENSOR_BMP_BIT1) {
+        int m = snprintf(out + n, outlen - n, ",\"press_hpa\":%.1f",
+                         (double)env->press_hpa);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    if (env->valid_mask & SENSOR_PM_BIT4) {
+        int m = snprintf(out + n, outlen - n, ",\"pm25\":%u",
+                         (unsigned)env->pm25_ugm3);
+        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+        n += m;
+    }
+    int m = snprintf(out + n, outlen - n, "}");
     if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
     n += m;
     return n;

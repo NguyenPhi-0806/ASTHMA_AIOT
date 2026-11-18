@@ -16,7 +16,8 @@ from dashboard.store import Store  # noqa: E402
 
 def build(config):
     """Tao Store + Bridge (khong mang, de test)."""
-    store = Store(on_event=config.get("on_event"), on_alert=config.get("on_alert"))
+    store = Store(on_event=config.get("on_event"), on_alert=config.get("on_alert"),
+                  on_env=config.get("on_env"))
     bridge = Bridge(store, config.get("host", "127.0.0.1"), int(config.get("port", 1883)))
     return store, bridge
 
@@ -31,7 +32,8 @@ def main():
         sink.start()
     _store, bridge = build({"host": host, "port": port,
                             "on_event": sink.on_event if sink else None,
-                            "on_alert": sink.on_alert if sink else None})
+                            "on_alert": sink.on_alert if sink else None,
+                            "on_env": sink.on_env if sink else None})
     bridge.start()
     print("[SVC] MQTT %s:%s sink=%s" % (host, port, "on" if sink else "off"), flush=True)
     last_log = time.monotonic()

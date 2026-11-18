@@ -13,7 +13,9 @@ const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
 const KIND_LABEL = { wheeze: "Kho khe", cough: "Ho", spo2: "SpO2 thap" };
+const ENV_STALE_MS = 10 * 60 * 1000;  // env gui 2 phut/lan -> qua 10 phut la mat ket noi
 let unsubs = [];
+let latestEnv = null;
 
 function say(text) {
   $("msg").textContent = text || "";
@@ -70,6 +72,36 @@ function alertRows(a) {
   ];
 }
 
+function envRows(e) {
+  return [
+    row("Nhiet do", e.temp_c != null ? `${e.temp_c}°C` : "-"),
+    row("Do am", e.hum_rh != null ? `${e.hum_rh}%` : "-"),
+    row("Ap suat", e.press_hpa != null ? `${e.press_hpa} hPa` : "-"),
+    row("PM2.5", e.pm25 != null ? `${e.pm25} µg/m³` : "-"),
+    row("Cap nhat", fmtTs(e.server_ts)),
+  ];
+}
+
+function renderEnv() {
+  const host = $("env");
+  host.replaceChildren();
+  if (!latestEnv) {
+    const p = document.createElement("span");
+    p.className = "muted";
+    p.textContent = "Chua co du lieu moi truong";
+    host.append(p);
+    return;
+  }
+  host.append(...envRows(latestEnv));
+}
+
+function updateBanner() {
+  const ts = latestEnv && latestEnv.server_ts;
+  const t = ts && typeof ts.toDate === "function" ? ts.toDate().getTime() : 0;
+  $("offline-banner").classList.toggle("show",
+    !t || Date.now() - t > ENV_STALE_MS);
+}
+
 function start(user) {
   let nodeSub = null;
   unsubs.push(() => { if (nodeSub) nodeSub(); nodeSub = null; });
@@ -97,6 +129,20 @@ function start(user) {
     (qs) => render($("alerts"), qs.docs.map((d) => d.data()), alertRows),
     (err) => say(err.message),
   ));
+
+  // Ban tin moi truong moi nhat + banner mat ket noi (env = nhip tim 2 phut).
+  latestEnv = null;
+  unsubs.push(onSnapshot(
+    query(collection(db, "env"), orderBy("server_ts", "desc"), limit(1)),
+    (qs) => {
+      latestEnv = qs.empty ? null : qs.docs[0].data();
+      renderEnv();
+      updateBanner();
+    },
+    (err) => say(err.message),
+  ));
+  const bannerTimer = setInterval(updateBanner, 30000);
+  unsubs.push(() => clearInterval(bannerTimer));
 
   // Tab dang mo thi FCM giao cho trang, service worker khong chay -> hien trong #msg.
   try {

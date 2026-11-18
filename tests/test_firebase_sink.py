@@ -110,6 +110,19 @@ def test_queue_full_drops_without_raising():
     assert s.dropped == 1
 
 
+def test_env_write_goes_to_env_collection_no_push():
+    from dashboard.firebase_sink import FirebaseSink, SERVER_TS
+    db, m = _DB(tokens=["tok1"]), _Messaging()
+    s = FirebaseSink(db, m)
+    s.on_env({"gw_id": "a4cf12", "temp_c": 26.5, "pm25": 35, "valid_mask": 17})
+    s.flush()
+    env_writes = [w for w in db.writes if w[0] == "env"]
+    assert len(env_writes) == 1
+    assert env_writes[0][1]["temp_c"] == 26.5 and env_writes[0][1]["pm25"] == 35
+    assert env_writes[0][1]["server_ts"] is SERVER_TS
+    assert m.sent == []  # env khong push FCM
+
+
 def test_from_env_returns_none_without_config(monkeypatch):
     from dashboard import firebase_sink
     monkeypatch.delenv("FIREBASE_PROJECT_ID", raising=False)

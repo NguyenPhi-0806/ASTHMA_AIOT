@@ -3,6 +3,7 @@ from .store import parse_record
 
 TOPIC_EVENTS = "asthma/events"
 TOPIC_STATUS = "asthma/status"
+TOPIC_ENV = "asthma/env"
 
 
 class Bridge:
@@ -23,6 +24,23 @@ class Bridge:
     def _feed_inner(self, topic, payload):
         if topic == TOPIC_EVENTS:
             return self.store.add(parse_record(payload)) if self.store else False
+        if topic == TOPIC_ENV:
+            import json
+            if isinstance(payload, (bytes, bytearray)):
+                payload = bytes(payload)
+                if len(payload) > 2048:
+                    return False
+                payload = payload.decode("utf-8")
+            elif not isinstance(payload, str):
+                return False
+            try:
+                d = json.loads(payload)
+            except ValueError:
+                return False
+            if isinstance(d, dict) and self.store is not None:
+                self.store.set_env(d)
+                return True
+            return False
         if topic == TOPIC_STATUS:
             import json
             if isinstance(payload, (bytes, bytearray)):
@@ -49,7 +67,8 @@ class Bridge:
         def on_connect(client, userdata, flags, rc, properties=None):
             if rc == 0:
                 self.state = "online"
-                client.subscribe([(TOPIC_EVENTS, 0), (TOPIC_STATUS, 0)])
+                client.subscribe([(TOPIC_EVENTS, 0), (TOPIC_STATUS, 0),
+                                  (TOPIC_ENV, 0)])
             else:
                 self.state = "offline"
 

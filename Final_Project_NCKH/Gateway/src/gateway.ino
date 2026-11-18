@@ -23,8 +23,9 @@ static bool s_have_last = false;
 static volatile uint32_t s_events = 0, s_dups = 0, s_drops = 0, s_pub_ok = 0, s_pub_pending = 0;
 static volatile uint32_t s_ack_fail = 0;
 static EnvSnapshot_t s_env;
-static uint32_t s_last_env = 0, s_last_status = 0;
+static uint32_t s_last_env = 0, s_last_status = 0, s_last_envpub = 0;
 static char s_json[512];
+static char s_gw_id[7];  // 6 hex MAC
 
 // Event ACCEPT cho loop publish (khong goi WiFi/MQTT trong recv callback).
 #define GW_PEND_DEPTH 32
@@ -151,11 +152,19 @@ void setup() {
     env_read_all(&s_env);
     Serial.printf("[GW] env mask=%u\n", s_env.valid_mask);
 
+    {
+        uint8_t mac[6];
+        WiFi.macAddress(mac);
+        snprintf(s_gw_id, sizeof(s_gw_id), "%02x%02x%02x%02x%02x%02x",
+                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    }
+
     GpsSerial.begin(9600, SERIAL_8N1, GW_GPS_RX, GW_GPS_TX);  // NEO-M8N
 
     uplink_init();
     s_last_env = millis();
     s_last_status = millis();
+    s_last_envpub = millis();
     Serial.println("[GW] ready");
 }
 
@@ -186,6 +195,16 @@ void loop() {
         fresh.lat = s_env.lat; fresh.lon = s_env.lon;
         memcpy(fresh.utc, s_env.utc, sizeof(fresh.utc));
         s_env = fresh;
+    }
+
+    // Ban tin moi truong dinh ky -> asthma/env (nhip song cho PWA, 2 phut/lan).
+    // Best-effort: offline thi bo, khong xep hang (uplink_publish_env).
+    if (now - s_last_envpub >= GW_ENV_PUB_MS) {
+        s_last_envpub = now;
+        time_t now_s = time(NULL);
+        uint32_t epoch = (now_s > (time_t)1700000000) ? (uint32_t)now_s : 0;
+        int n = gw_pack_env_json(&s_env, s_gw_id, now, epoch, s_json, sizeof(s_json));
+        if (n > 0) uplink_publish_env(s_json);
     }
 
     if (now - s_last_status >= GW_STATUS_INTERVAL_MS) {

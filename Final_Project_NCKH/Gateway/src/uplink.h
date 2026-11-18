@@ -23,6 +23,7 @@ void uplink_poll(uint32_t now_ms);
 int uplink_connected(void);
 int uplink_publish_record(const char *json);  // UPLINK_SENT / UPLINK_OFFLINE
 int uplink_publish_status(const char *json);
+int uplink_publish_env(const char *json);   // best-effort: khong xep hang khi offline
 int uplink_queue_depth(void);    // so ban ghi cho gui lai
 int uplink_queue_dropped(void);  // so ban ghi bi rot do tran
 #ifdef __cplusplus

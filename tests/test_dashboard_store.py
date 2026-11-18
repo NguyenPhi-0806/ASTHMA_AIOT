@@ -232,3 +232,56 @@ def test_spo2_recovery_then_drop_alerts_again():
     s.add(parse_record(_spo2_rec(3, 9100, 400000)))
     assert len(s.alerts) == 2  # bao lai sau khi het cooldown
     assert all(a["kind"] == "spo2" for a in s.alerts)
+
+
+def test_set_env_keeps_latest_and_emits():
+    from dashboard.store import Store
+    got = []
+    s = Store(on_env=got.append)
+    assert s.set_env({"gw_id": "a4cf12", "temp_c": 26.5, "hum_rh": 55.0,
+                      "press_hpa": 1012.1, "pm25": 35, "valid_mask": 31,
+                      "gw_ts_ms": 123, "gw_epoch": 1729170000}) is True
+    assert s.env["temp_c"] == 26.5 and s.env["pm25"] == 35
+    assert s.env["gw_id"] == "a4cf12" and s.env["valid_mask"] == 31
+    assert len(got) == 1 and got[0]["temp_c"] == 26.5
+    # ban tin moi ghi de ban cu
+    s.set_env({"temp_c": 27.0})
+    assert s.env == {"temp_c": 27.0}
+    assert len(got) == 2
+
+
+def test_set_env_drops_bad_fields_not_whole_packet():
+    from dashboard.store import Store
+    s = Store()
+    assert s.set_env({"temp_c": 999.0, "hum_rh": "cao", "pm25": 12,
+                      "press_hpa": 1013.0}) is True
+    assert "temp_c" not in s.env and "hum_rh" not in s.env
+    assert s.env["pm25"] == 12 and s.env["press_hpa"] == 1013.0
+    # ban tin rong hop le (nhip song) van duoc nhan
+    assert s.set_env({"valid_mask": 0, "gw_ts_ms": 1}) is True
+    assert s.env == {"valid_mask": 0, "gw_ts_ms": 1}
+    # toan bo rac -> drop
+    assert s.set_env({"temp_c": "x", "junk": 1}) is False
+    assert s.drops == 1
+    assert s.set_env("khong phai dict") is False
+    assert s.set_env(None) is False
+
+
+def test_set_env_callback_exception_does_not_break():
+    from dashboard.store import Store
+
+    def boom(_):
+        raise RuntimeError("sink chet")
+
+    s = Store(on_env=boom)
+    assert s.set_env({"temp_c": 25.0}) is True
+    assert s.env["temp_c"] == 25.0
+
+
+def test_snapshot_khong_doi_khi_co_env():
+    """snapshot() van tra 3 tuple; env khong lot vao Qt."""
+    from dashboard.store import Store, parse_record
+    s = Store()
+    s.set_env({"temp_c": 25.0})
+    ev, al, st = s.snapshot()
+    assert ev == [] and al == [] and isinstance(st, dict)

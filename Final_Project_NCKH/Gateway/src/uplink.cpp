@@ -113,12 +113,21 @@ int uplink_publish_status(const char *json) {
     return s_mqtt.publish("asthma/status", json) ? UPLINK_SENT : UPLINK_OFFLINE;
 }
 
+// Ban tin moi truong 2 phut/lan: best-effort, khong queue. Neu xep hang,
+// heartbeat se chiem 32 slot va ban tin cu bi replay voi server_ts moi
+// (PWA dung server_ts lam nhip song -> bao "mat ket noi" sai).
+int uplink_publish_env(const char *json) {
+    if (!uplink_connected()) return UPLINK_OFFLINE;
+    return s_mqtt.publish("asthma/env", json) ? UPLINK_SENT : UPLINK_OFFLINE;
+}
+
 #else
 int uplink_init(void) { return 0; }
 void uplink_poll(uint32_t now_ms) { (void)now_ms; }
 int uplink_connected(void) { return 0; }
 int uplink_publish_record(const char *json) { (void)json; return UPLINK_OFFLINE; }
 int uplink_publish_status(const char *json) { (void)json; return UPLINK_OFFLINE; }
+int uplink_publish_env(const char *json) { (void)json; return UPLINK_OFFLINE; }
 int uplink_queue_depth(void) { return 0; }
 int uplink_queue_dropped(void) { return 0; }
 #endif
