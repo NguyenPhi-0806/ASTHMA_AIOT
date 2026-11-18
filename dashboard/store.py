@@ -111,7 +111,7 @@ def parse_record(raw):
 
 
 class Store:
-    def __init__(self, path=None):
+    def __init__(self, path=None, on_event=None, on_alert=None):
         self._lock = threading.Lock()
         self.events = collections.deque(maxlen=MAX_EVENTS)
         self.alerts = collections.deque(maxlen=MAX_ALERTS)
@@ -120,8 +120,20 @@ class Store:
         self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
         self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
         self._path = path
+        self._on_event = on_event
+        self._on_alert = on_alert
         if path:
             self.load()
+
+    @staticmethod
+    def _emit(cb, payload):
+        """Goi callback ngoai lock; loi cua sink khong duoc lam hong luong MQTT."""
+        if cb is None:
+            return
+        try:
+            cb(dict(payload))
+        except Exception:
+            pass
 
     def _drop(self):
         with self._lock:
@@ -140,6 +152,7 @@ class Store:
             if k not in record:
                 return self._drop()
         key = (record.get("node_id"), record.get("seq"))
+        new_alert = None
         with self._lock:
             if key in self._seen:
                 self.drops += 1
@@ -158,13 +171,19 @@ class Store:
                     pass  # trong cooldown 30s -> ghi event, khong bao lap
                 else:
                     self._last_alert_ts[key[0]] = ts
-                    self.alerts.appendleft({
+                    new_alert = {
+                        "kind": "cough" if record.get("event") == 2 else "wheeze",
                         "level": level,
+                        "node_id": key[0],
                         "seq": record.get("seq"),
                         "conf": record.get("conf", 0),
                         "label": record.get("label"),
                         "ts": record.get("gw_ts_ms"),
-                    })
+                    }
+                    self.alerts.appendleft(new_alert)
+        self._emit(self._on_event, record)
+        if new_alert is not None:
+            self._emit(self._on_alert, new_alert)
         return True
 
     def snapshot(self):

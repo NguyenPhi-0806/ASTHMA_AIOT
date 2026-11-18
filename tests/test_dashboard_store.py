@@ -163,3 +163,33 @@ def test_persist_roundtrip(tmp_path):
     # cooldown con hieu luc qua restart: event trung node cach 10s khong bao lap
     assert s2.add(parse_record(_rec(3, 4, 80, 12000))) is True
     assert len(s2.alerts) == 1
+
+
+def test_callbacks_fire_once_per_new_record():
+    from dashboard.store import Store, parse_record
+    got_events, got_alerts = [], []
+    s = Store(on_event=got_events.append, on_alert=got_alerts.append)
+    s.add(parse_record(_rec(1, 4, 80, 0)))
+    assert len(got_events) == 1 and got_events[0]["seq"] == 1
+    assert len(got_alerts) == 1 and got_alerts[0]["kind"] == "wheeze"
+    assert got_alerts[0]["node_id"] == got_events[0].get("node_id")
+    s.add(parse_record(_rec(1, 4, 80, 0)))  # trung (node,seq)
+    assert len(got_events) == 1 and len(got_alerts) == 1  # khong push lan hai
+
+
+def test_callback_exception_does_not_break_store():
+    from dashboard.store import Store, parse_record
+
+    def boom(_):
+        raise RuntimeError("sink chet")
+
+    s = Store(on_event=boom, on_alert=boom)
+    assert s.add(parse_record(_rec(1, 4, 80, 0))) is True
+    assert len(s.events) == 1 and len(s.alerts) == 1
+
+
+def test_cough_alert_kind_is_cough():
+    from dashboard.store import Store, parse_record
+    s = Store()
+    s.add(parse_record(_rec(1, 2, 70, 0)))
+    assert s.alerts[0]["kind"] == "cough"
