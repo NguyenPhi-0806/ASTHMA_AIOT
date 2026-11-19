@@ -249,7 +249,7 @@
 
 <script>
 const INTERVAL = 10;
-let notified = localStorage.getItem("colabmon_notified") === "1";
+let notified = false;
 let countdown = INTERVAL;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -357,6 +357,8 @@ function notify(title, body) {
 async function poll() {
   try {
     const s = await (await fetch("/api/status?t=" + Date.now(), { cache: "no-store" })).json();
+    const notifyKey = "colabmon_notified_" + (s.session || "default");
+    notified = localStorage.getItem(notifyKey) === "1";
     const busy = s.status === "busy";
     const missing = s.status === "missing";
     const dotCls = busy ? "live" : missing || s.status === "unknown" ? "error" : "finished";
@@ -392,7 +394,7 @@ async function poll() {
       comparisonHtml(arms);
       if (!notified) {
         notified = true;
-        localStorage.setItem("colabmon_notified", "1");
+        localStorage.setItem(notifyKey, "1");
         notify("Train A/B hoàn tất", "Cả hai nhánh đã có metrics. Mở app để xem bảng so sánh.");
       }
     }
