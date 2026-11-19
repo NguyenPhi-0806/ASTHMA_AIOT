@@ -52,9 +52,13 @@ class Collector:
         txt = run_cli(["status", "-s", self.session])
         m = re.search(r"Status:\s*([A-Za-z]+)", txt)
         last = re.search(r"Last Execution:\s*(.+)", txt)
+        if "not found" in txt.lower():
+            status = "missing"
+        else:
+            status = m.group(1).lower() if m else "unknown"
         return {
             "raw": txt.replace("\n", " | "),
-            "status": m.group(1).lower() if m else "unknown",
+            "status": status,
             "last": last.group(1).strip() if last else "",
         }
 
@@ -106,6 +110,9 @@ class Collector:
                 "label": label, "tag": tag, "dir": d, "phase": phase,
                 "metrics": metrics,
             })
+        if st["status"] == "missing":
+            for arm in arms:
+                arm["phase"] = "missing"
         split_hash = []
         try:
             log = run_cli(["log", "-s", self.session, "-n", "400"])
@@ -152,9 +159,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path.startswith("/api/status"):
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/api/status"):
             self._send(json.dumps(self.collector.get(), ensure_ascii=False), "application/json")
-        elif self.path in ("/", "/index.html"):
+        elif path in ("/", "/index.html"):
             self._send((HERE / "index.html").read_text(), "text/html; charset=utf-8")
         else:
             self.send_error(404)
