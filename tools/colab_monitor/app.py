@@ -23,7 +23,7 @@ ENV = dict(os.environ)
 ENV["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + ENV.get("PATH", "")
 
 
-def run_cli(args, timeout=30):
+def run_cli(args, timeout=60):
     p = subprocess.run(
         ["colab", *args], env=ENV, capture_output=True, text=True, timeout=timeout
     )
@@ -65,28 +65,28 @@ class Collector:
     def _ls(self, path):
         try:
             return {ln.strip().rstrip("/") for ln in run_cli(["ls", "-s", self.session, path]).splitlines() if ln.strip()}
-        except RuntimeError:
+        except (RuntimeError, subprocess.TimeoutExpired):
             return set()
 
     def _metrics(self, tag, files):
         metric_name = f"{tag}_metrics.json"
         local = self.out_dir / metric_name
-        if metric_name in files:
-            if metric_name not in self.cache:
+        if metric_name not in files:
+            return None
+        if metric_name not in self.cache:
+            try:
+                run_cli([
+                    "download", "-s", self.session,
+                    f"{self.remote_root}/{arm_dir(tag)}/{metric_name}", str(local),
+                ])
+            except Exception:
+                return None
+            if local.exists():
                 try:
-                    run_cli([
-                        "download", "-s", self.session,
-                        f"{self.remote_root}/{arm_dir(tag)}/{metric_name}", str(local),
-                    ])
-                except RuntimeError:
+                    self.cache[metric_name] = json.loads(local.read_text())
+                except (ValueError, OSError):
                     pass
-                if local.exists():
-                    try:
-                        self.cache[metric_name] = json.loads(local.read_text())
-                    except (ValueError, OSError):
-                        pass
-            return self.cache.get(metric_name)
-        return None
+        return self.cache.get(metric_name)
 
     def snapshot(self):
         st = self._status()
@@ -135,7 +135,10 @@ class Collector:
             try:
                 snap = self.snapshot()
             except Exception as exc:  # network / CLI hickup
-                snap = {"error": str(exc), "updated": time.time(), "arms": []}
+                with self.lock:
+                    snap = dict(self.state)
+                    snap["error"] = f"CLI tam thoi: {exc}"
+                self.state = snap
             with self.lock:
                 self.state = snap
             time.sleep(self.interval)
