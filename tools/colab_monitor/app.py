@@ -117,8 +117,13 @@ class Collector:
         try:
             log = run_cli(["log", "-s", self.session, "-n", "400"])
             split_hash = [ln.strip() for ln in log.splitlines() if "SPLIT_HASH" in ln]
-        except RuntimeError:
+        except Exception:
             pass
+        local_hash = self.out_dir / "split_hash.txt"
+        if local_hash.exists():
+            for ln in local_hash.read_text().splitlines():
+                if "SPLIT_HASH" in ln and ln.strip() not in split_hash:
+                    split_hash.append(ln.strip())
         return {
             "session": self.session,
             "status": st["status"],
