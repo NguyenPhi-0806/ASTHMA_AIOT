@@ -59,8 +59,8 @@ done
 echo "=== KIEM TRA CUNG SPLIT ==="
 python - <<'PY'
 import numpy as np, hashlib
-for tag in ("v9same", "v11same"):
-    z = np.load(f"/content/retrain/train{tag}/features.npz", allow_pickle=True)
+for tag, d in (("v9same", "trainV9same"), ("v11same", "trainV11same")):
+    z = np.load(f"/content/retrain/{d}/features.npz", allow_pickle=True)
     sp, src, pat = z["split"], z["source"], z["patient"]
     m = (sp == "test") & (src == "icbhi")
     ids = sorted({str(p) for p in pat[m]})
@@ -71,9 +71,10 @@ EOF
 
 echo "=== 5. Tai ket qua ve may ==="
 mkdir -p "$OUTDIR"
-for tag in v9same v11same; do
-    colab download -s "$SESSION" "/content/retrain/train$tag/${tag}_metrics.json" "$OUTDIR/${tag}_metrics.json"
-    colab download -s "$SESSION" "/content/retrain/train$tag/asthma_${tag}_f32.tflite" "$OUTDIR/asthma_${tag}_f32.tflite"
+for pair in "v9same:trainV9same" "v11same:trainV11same"; do
+    tag="${pair%%:*}" ; dir="${pair##*:}"
+    colab download -s "$SESSION" "/content/retrain/$dir/${tag}_metrics.json" "$OUTDIR/${tag}_metrics.json"
+    colab download -s "$SESSION" "/content/retrain/$dir/asthma_${tag}_f32.tflite" "$OUTDIR/asthma_${tag}_f32.tflite"
 done
 
 echo "=== XONG. $OUTDIR ==="
