@@ -7,6 +7,8 @@ paths = sys.argv[1:3] if len(sys.argv) >= 3 else [
     "colab_ab_result/v9same_metrics.json",
     "colab_ab_result/v11same_metrics.json",
 ]
+label_a = sys.argv[3] if len(sys.argv) >= 4 else "keep(SPR)"
+label_b = sys.argv[4] if len(sys.argv) >= 5 else "drop(SPR)"
 a, b = (json.load(open(p)) for p in paths)
 
 keys = [
@@ -30,7 +32,7 @@ def get(d, group, field):
     return d.get(group, {}).get(field)
 
 
-print(f"{'metric':<38} {'keep(SPR)':>12} {'drop(SPR)':>12} {'delta':>10}")
+print(f"{'metric':<38} {label_a:>12} {label_b:>12} {'delta':>10}")
 print("-" * 74)
 for group, field in keys:
     x, y = get(a, group, field), get(b, group, field)
@@ -38,5 +40,5 @@ for group, field in keys:
     fmt = lambda v: f"{v:.4f}" if isinstance(v, float) else str(v)
     print(f"{group + '.' + field:<38} {fmt(x):>12} {fmt(y):>12} {delta:>10}")
 print("-" * 74)
-print("platt keep:", [round(v, 4) for v in a.get("platt", [])])
-print("platt drop:", [round(v, 4) for v in b.get("platt", [])])
+print(f"platt {label_a}:", [round(v, 4) for v in a.get("platt", [])])
+print(f"platt {label_b}:", [round(v, 4) for v in b.get("platt", [])])
