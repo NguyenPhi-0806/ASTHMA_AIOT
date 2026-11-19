@@ -113,3 +113,6 @@ secrets.h
 asthma_retrain_result*/
 listening_review_24/
 retrain.tar.gz
+
+# Ma tran dac trung trung gian cua cac lan retrain (vi du 221 MB o v11)
+**/features.npz

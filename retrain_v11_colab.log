@@ -1,0 +1,215 @@
+=== 1. Tao phien Colab moi: trainv11 ===
+[colab] Creating session 'trainv11'...
+[colab] Session READY.
+=== 2. Upload tung phan 8 MB, co kiem tra va tiep tuc khi chay lai ===
+Đã upload phần 1/58
+Đã upload phần 2/58
+Đã upload phần 3/58
+Đã upload phần 4/58
+Đã upload phần 5/58
+Đã upload phần 6/58
+Đã upload phần 7/58
+Đã upload phần 8/58
+Đã upload phần 9/58
+Đã upload phần 10/58
+Đã upload phần 11/58
+Đã upload phần 12/58
+Đã upload phần 13/58
+Đã upload phần 14/58
+Đã upload phần 15/58
+Đã upload phần 16/58
+Đã upload phần 17/58
+Đã upload phần 18/58
+Đã upload phần 19/58
+Đã upload phần 20/58
+Đã upload phần 21/58
+Đã upload phần 22/58
+Đã upload phần 23/58
+Đã upload phần 24/58
+Đã upload phần 25/58
+Đã upload phần 26/58
+Đã upload phần 27/58
+Đã upload phần 28/58
+Đã upload phần 29/58
+Đã upload phần 30/58
+Đã upload phần 31/58
+Đã upload phần 32/58
+Đã upload phần 33/58
+Đã upload phần 34/58
+Đã upload phần 35/58
+Đã upload phần 36/58
+Đã upload phần 37/58
+Đã upload phần 38/58
+Đã upload phần 39/58
+Đã upload phần 40/58
+Đã upload phần 41/58
+Đã upload phần 42/58
+Đã upload phần 43/58
+Đã upload phần 44/58
+Đã upload phần 45/58
+Đã upload phần 46/58
+Đã upload phần 47/58
+Đã upload phần 48/58
+Đã upload phần 49/58
+Đã upload phần 50/58
+Đã upload phần 51/58
+Đã upload phần 52/58
+Đã upload phần 53/58
+Đã upload phần 54/58
+Đã upload phần 55/58
+Đã upload phần 56/58
+Đã upload phần 57/58
+Đã upload phần 58/58
+Ghép xong; SHA-256 toàn bộ gói khớp với máy của bạn.
+=== 3. Cai thu vien (TensorFlow ~500MB) ===
+[colab] Installing packages on trainv11 (preferring uv)...
+Installation Complete (via uv)!
+=== 3b. Upload script v11 (patch rng-compensation, tarball cu) ===
+[colab] Uploaded '/home/nht/Downloads/AI_Train/tools/train_v9_clean.py' to '/content/train_v9_clean_v11.py'
+=== 4. Giai nen + huan luyen v11 (bo SPRsound) ===
+=== v9: thu thap file ===
+  0_Normal: 2720 file
+  2_Wheeze: 1012 file
+  board/normal: 148 file
+  board/cough: 180 file
+  board/wheeze: 0 file
+  coughvid: 444 file (lop cough)
+  icbhi: 118 benh nhan -> test 24 (co normal 22, co wheeze 10), val 18
+  coughvid: 339 benh nhan -> test 68 (co normal 0, co wheeze 0), val 51
+  file board: 325 -> test 65
+  400/4501 file, 2094 cua so, 41s
+  800/4501 file, 3939 cua so, 60s
+  1200/4501 file, 5829 cua so, 79s
+  1600/4501 file, 7590 cua so, 98s
+  2000/4501 file, 9285 cua so, 115s
+  2400/4501 file, 11148 cua so, 134s
+  2800/4501 file, 13335 cua so, 157s
+  3200/4501 file, 15486 cua so, 179s
+  3600/4501 file, 17559 cua so, 200s
+  4000/4501 file, 18816 cua so, 228s
+  4400/4501 file, 19514 cua so, 244s
+  xong: (19689, 64, 129) | nhan [13183, 1097, 5409] | 246s
+  train 16111 cua so (tu 15368 goc) | nhan [9970, 1395, 4746]
+  epoch 1: val_wheeze_auc=0.7263 (best 0.7263)
+  epoch 2: val_wheeze_auc=0.7617 (best 0.7617)
+  epoch 3: val_wheeze_auc=0.7564 (best 0.7617)
+  epoch 4: val_wheeze_auc=0.7070 (best 0.7617)
+  epoch 5: val_wheeze_auc=0.7435 (best 0.7617)
+  epoch 6: val_wheeze_auc=0.7054 (best 0.7617)
+  epoch 7: val_wheeze_auc=0.7212 (best 0.7617)
+  epoch 8: val_wheeze_auc=0.7867 (best 0.7867)
+  epoch 9: val_wheeze_auc=0.7827 (best 0.7867)
+  epoch 10: val_wheeze_auc=0.7901 (best 0.7901)
+  epoch 11: val_wheeze_auc=0.7186 (best 0.7901)
+  epoch 12: val_wheeze_auc=0.7884 (best 0.7901)
+  epoch 13: val_wheeze_auc=0.7050 (best 0.7901)
+  epoch 14: val_wheeze_auc=0.7510 (best 0.7901)
+  epoch 15: val_wheeze_auc=0.6932 (best 0.7901)
+  epoch 16: val_wheeze_auc=0.7799 (best 0.7901)
+  epoch 17: val_wheeze_auc=0.7647 (best 0.7901)
+  epoch 18: val_wheeze_auc=0.7944 (best 0.7944)
+  epoch 19: val_wheeze_auc=0.6883 (best 0.7944)
+  epoch 20: val_wheeze_auc=0.7215 (best 0.7944)
+  epoch 21: val_wheeze_auc=0.7731 (best 0.7944)
+  epoch 22: val_wheeze_auc=0.7833 (best 0.7944)
+  epoch 23: val_wheeze_auc=0.7620 (best 0.7944)
+  epoch 24: val_wheeze_auc=0.7747 (best 0.7944)
+  epoch 25: val_wheeze_auc=0.7749 (best 0.7944)
+  epoch 26: val_wheeze_auc=0.7186 (best 0.7944)
+  early stop
+  Platt a=0.6322 b=-0.8023
+  [val/icbhi] {"n": 2052, "wheeze_auc": 0.786, "T0.1665": {"recall": 0.7154, "precision": 0.3661, "n_flag": 762}, "T0.3132": {"recall": 0.4538, "precision": 0.5673, "n_flag": 312}, "normal_recall": 0.9116, "wheeze_recall": 0.459, "head_flag_sigmoid": 312, "head_flag_softmax": 326, "head_mismatch": 16}
+  [TEST/icbhi] {"n": 2028, "wheeze_auc": 0.6461, "T0.1665": {"recall": 0.4359, "precision": 0.2164, "n_flag": 550}, "T0.3132": {"recall": 0.2454, "precision": 0.3252, "n_flag": 206}, "normal_recall": 0.9162, "wheeze_recall": 0.2454, "head_flag_sigmoid": 206, "head_flag_softmax": 214, "head_mismatch": 8}
+  [val/coughvid] {"n": 73, "T0.1665": {"recall": 0.0, "precision": 0.0, "n_flag": 0}, "T0.3132": {"recall": 0.0, "precision": 0.0, "n_flag": 0}, "cough_recall": 0.9726, "head_flag_sigmoid": 0, "head_flag_softmax": 0, "head_mismatch": 0}
+  [TEST/coughvid] {"n": 99, "T0.1665": {"recall": 0.0, "precision": 0.0, "n_flag": 5}, "T0.3132": {"recall": 0.0, "precision": 0.0, "n_flag": 0}, "cough_recall": 0.8889, "head_flag_sigmoid": 0, "head_flag_softmax": 3, "head_mismatch": 3}
+  [TEST/board] {"n": 69, "T0.1665": {"recall": 0.0, "precision": 0.0, "n_flag": 4}, "T0.3132": {"recall": 0.0, "precision": 0.0, "n_flag": 1}, "normal_recall": 0.7353, "cough_recall": 0.8857, "head_flag_sigmoid": 1, "head_flag_softmax": 1, "head_mismatch": 0}
+Saved artifact at '/tmp/tmpcxm0tmwc'. The following endpoints are available:
+
+* Endpoint 'serve'
+  args_0 (POSITIONAL_ONLY): TensorSpec(shape=(None, 64, 129, 1), dtype=tf.float32, name='mel_input')
+Output Type:
+  List[TensorSpec(shape=(None, 3), dtype=tf.float32, name=None), TensorSpec(shape=(None, 1), dtype=tf.float32, name=None)]
+Captures:
+  133110363731728: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363725200: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363733072: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363731920: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363732112: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363731536: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363732880: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363733456: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363733840: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363732688: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363733264: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363732496: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363732304: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110363733648: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358704592: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358704400: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358705744: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358704976: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358705168: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358704208: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358704784: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358705936: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358705552: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358707088: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358706320: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358706512: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358705360: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358706128: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358708240: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358709200: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358711120: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358711696: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358710352: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  133110358711312: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  tflite: 104124 bytes
+  contract in [  1  64 129   1] out [[np.int32(1), np.int32(1)], [np.int32(1), np.int32(3)]]
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1795052959.504262    4237 meta_optimizer.cc:967] layout failed: INVALID_ARGUMENT: Size of values 0 does not match size of permutation 4 @ fanin shape inStatefulPartitionedCall/Asthma_v9_1/spatial_dropout2d_1/stateless_dropout/SelectV2-2-TransposeNHWCToNCHW-LayoutOptimizer
+E0000 00:00:1795052972.451253    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795052981.242352    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795052988.823035    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795052999.563463    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053007.926832    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053015.491171    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053023.712653    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053034.451530    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053042.729052    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053050.546331    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053058.833592    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053066.503855    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053075.103921    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053085.857981    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053096.650589    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053104.488412    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053112.732006    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053121.085011    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053128.756175    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053137.090155    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053145.444009    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053153.042067    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053161.311447    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053172.044678    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053182.866261    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1795053190.652507    4237 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+/usr/local/lib/python3.13/dist-packages/tensorflow/lite/python/interpreter.py:457: UserWarning:     Warning: tf.lite.Interpreter is deprecated and is scheduled for deletion in
+    TF 2.20. Please use the LiteRT interpreter from the ai_edge_litert package.
+    See the [migration guide](https://ai.google.dev/edge/litert/migration)
+    for details.
+    
+  warnings.warn(_INTERPRETER_DELETION_WARNING)
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+=== 5. Tai ket qua ve may ===
+[colab] Downloaded '/content/retrain/trainV11/v11_metrics.json' to '/home/nht/Downloads/AI_Train/colab_result_v11/v11_metrics.json'
+[colab] Downloaded '/content/retrain/trainV11/asthma_v11_f32.tflite' to '/home/nht/Downloads/AI_Train/colab_result_v11/asthma_v11_f32.tflite'
+[colab] Downloaded '/content/retrain/trainV11/features.npz' to '/home/nht/Downloads/AI_Train/colab_result_v11/features.npz'
+=== 6. Tat phien (do ton compute) ===
+[colab] Stopping session 'trainv11'...
+[colab] Session terminated.
+=== XONG. Ket qua nam trong: /home/nht/Downloads/AI_Train/colab_result_v11 ===
+total 221M
+-rw-rw-r-- 1 nht nht 102K Nov 19 08:53 asthma_v11_f32.tflite
+-rw-rw-r-- 1 nht nht 221M Nov 19 08:54 features.npz
+-rw-rw-r-- 1 nht nht 1,6K Nov 19 08:53 v11_metrics.json

@@ -54,6 +54,8 @@ BOARD = os.environ.get("V10_BOARD",
 SPRSOUND = os.environ.get("V10_SPRSOUND", "/home/nht/retrain_work/sprsound/Classification")
 COUGHVID = os.environ.get("V10_COUGHVID", "/home/nht/retrain_work/data/cough")
 OUT = os.environ.get("V10_OUT", os.path.join(ROOT, "trainV10"))
+TAG = os.environ.get("V10_TAG", "v10")
+DROP_SPR = os.environ.get("V11_DROP_SPR", "0") == "1"  # v11: bo SPRsound
 SR, NS = D.SAMPLE_RATE, D.TOTAL_SAMPLES          # 16000, 80000 (5 s)
 SEED = 42
 TEST_PATIENT_FRAC = 0.20
@@ -203,35 +205,37 @@ def collect_files():
             items.append((f, lbl, patient_of(f), "board"))
         print(f"  board/{sub}: {len(fs)} file", flush=True)
 
-    # SPRSound (BV Nhi Dong Singapore, 8 kHz) — nguon CONG KHAI khac mien thiet bi.
-    # Nhan theo event_annotation cua tung file json. Chi giu file sach (khong
-    # Poor Quality). Tach benh nhan theo 8 so dau cua ten file.
-    js_dir = os.path.join(SPRSOUND, "train_classification_json")
-    wav_dir = os.path.join(SPRSOUND, "train_classification_wav")
-    n_spr = 0
-    for f in sorted(glob.glob(os.path.join(wav_dir, "*.wav"))):
-        jf = os.path.join(js_dir, os.path.basename(f)[:-4] + ".json")
-        if not os.path.exists(jf):
-            continue
-        try:
-            d = json.load(open(jf))
-        except Exception:
-            continue
-        if d.get("record_annotation") == "Poor Quality":
-            continue
-        ts = {e.get("type") for e in (d.get("event_annotation") or [])}
-        crackle = bool(ts & {"Fine Crackle", "Coarse Crackle"})
-        if "Wheeze" in ts and not crackle and len(ts - {"Normal"}) == 1:
-            lbl = 2
-        elif crackle or (ts & {"Rhonchi", "Stridor"}) or len(ts - {"Normal"}) > 1:
-            continue          # bo: crackle/ronchi/stridor va file tron nhieu loai
-        elif not ts - {"Normal"}:
-            lbl = 0
-        else:
-            continue
-        items.append((f, lbl, "spr" + os.path.basename(f).split("_")[0], "sprsound"))
-        n_spr += 1
-    print(f"  sprsound: {n_spr} file (chi Normal/Wheeze sach)", flush=True)
+    if not DROP_SPR:
+        # SPRSound (BV Nhi Dong Singapore, 8 kHz) — nguon CONG KHAI khac mien thiet bi.
+        # Nhan theo event_annotation cua tung file json. Chi giu file sach (khong
+        # Poor Quality). Tach benh nhan theo 8 so dau cua ten file.
+        js_dir = os.path.join(SPRSOUND, "train_classification_json")
+        wav_dir = os.path.join(SPRSOUND, "train_classification_wav")
+        n_spr = 0
+        for f in sorted(glob.glob(os.path.join(wav_dir, "*.wav"))):
+            jf = os.path.join(js_dir, os.path.basename(f)[:-4] + ".json")
+            if not os.path.exists(jf):
+                continue
+            try:
+                d = json.load(open(jf))
+            except Exception:
+                continue
+            if d.get("record_annotation") == "Poor Quality":
+                continue
+            ts = {e.get("type") for e in (d.get("event_annotation") or [])}
+            crackle = bool(ts & {"Fine Crackle", "Coarse Crackle"})
+            if "Wheeze" in ts and not crackle and len(ts - {"Normal"}) == 1:
+                lbl = 2
+            elif crackle or (ts & {"Rhonchi", "Stridor"}) or len(ts - {"Normal"}) > 1:
+                continue          # bo: crackle/ronchi/stridor va file tron nhieu loai
+            elif not ts - {"Normal"}:
+                lbl = 0
+            else:
+                continue
+            items.append((f, lbl, "spr" + os.path.basename(f).split("_")[0], "sprsound"))
+            n_spr += 1
+        print(f"  sprsound: {n_spr} file (chi Normal/Wheeze sach)", flush=True)
+
 
     # CoughVID: chi dung lam nhieu/do bai (chi co lop cough)
     fs = sorted(glob.glob(os.path.join(COUGHVID, "*.wav")))
@@ -299,6 +303,13 @@ def build(args):
                              ("coughvid", TEST_PATIENT_FRAC, VAL_PATIENT_FRAC)):
         d = pat_label_count(src_name)
         if not d:
+            if DROP_SPR and src_name == "sprsound":
+                # v11: SPRsound bi loai khoi items, nhung make_split cua v9 van
+                # da tieu thu rng tren 4 nhom benh nhan (both=33, only0=191,
+                # only2=7, other=0). Phai tieu thu rng y het de split
+                # coughvid/board cua v11 trung voi v9.
+                for _n in (33, 191, 7, 0):
+                    rng.shuffle([0] * _n)
             continue
         tst, val = make_split(d, ft, fv)
         for p in d:
@@ -558,11 +569,11 @@ def train(args):
             out["val_" + srcn] = report(m_v, "val/" + srcn)
         if m_t.sum():
             out["test_" + srcn] = report(m_t, "TEST/" + srcn)
-    json.dump(out, open(os.path.join(OUT, "v10_metrics.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(OUT, f"{TAG}_metrics.json"), "w"), indent=1)
 
     conv = tf.lite.TFLiteConverter.from_keras_model(model)
     tfl = conv.convert()
-    open(os.path.join(OUT, "asthma_v10_f32.tflite"), "wb").write(tfl)
+    open(os.path.join(OUT, f"asthma_{TAG}_f32.tflite"), "wb").write(tfl)
     print(f"  tflite: {len(tfl)} bytes", flush=True)
     it = tf.lite.Interpreter(model_content=tfl)
     it.allocate_tensors()
