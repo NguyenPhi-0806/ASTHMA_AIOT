@@ -1,0 +1,114 @@
+{
+ "folds": 5,
+ "seed": 42,
+ "per_fold": [
+  {
+   "fold": 0,
+   "n_test_patient": 24,
+   "wheeze_auc": 0.673,
+   "wheeze_recall": 0.1958,
+   "normal_recall": 0.9269,
+   "recall_T0.1665": 0.7428,
+   "precision_T0.1665": 0.5895,
+   "precision_T0.3132": 0.6363,
+   "platt": [
+    0.7333494845030017,
+    0.04972673967226115
+   ]
+  },
+  {
+   "fold": 1,
+   "n_test_patient": 24,
+   "wheeze_auc": 0.715,
+   "wheeze_recall": 0.3712,
+   "normal_recall": 0.9727,
+   "recall_T0.1665": 0.8747,
+   "precision_T0.1665": 0.2478,
+   "precision_T0.3132": 0.3107,
+   "platt": [
+    0.48434552950167503,
+    0.2550716176872178
+   ]
+  },
+  {
+   "fold": 2,
+   "n_test_patient": 24,
+   "wheeze_auc": 0.5488,
+   "wheeze_recall": 0.2764,
+   "normal_recall": 0.8645,
+   "recall_T0.1665": 0.0317,
+   "precision_T0.1665": 0.6835,
+   "precision_T0.3132": 0.0,
+   "platt": [
+    0.380954604225082,
+    -2.3180055560778525
+   ]
+  },
+  {
+   "fold": 3,
+   "n_test_patient": 23,
+   "wheeze_auc": 0.5156,
+   "wheeze_recall": 0.4203,
+   "normal_recall": 0.591,
+   "recall_T0.1665": 0.7585,
+   "precision_T0.1665": 0.0508,
+   "precision_T0.3132": 0.0529,
+   "platt": [
+    1.1784540858326347,
+    -1.2137845955903308
+   ]
+  },
+  {
+   "fold": 4,
+   "n_test_patient": 23,
+   "wheeze_auc": 0.6891,
+   "wheeze_recall": 0.4065,
+   "normal_recall": 0.8237,
+   "recall_T0.1665": 0.9962,
+   "precision_T0.1665": 0.2755,
+   "precision_T0.3132": 0.2996,
+   "platt": [
+    0.23864031111232606,
+    0.25340918760887965
+   ]
+  }
+ ],
+ "aggregate": {
+  "wheeze_auc": {
+   "mean": 0.6283,
+   "std": 0.0898,
+   "min": 0.5156,
+   "max": 0.715
+  },
+  "wheeze_recall": {
+   "mean": 0.334,
+   "std": 0.0955,
+   "min": 0.1958,
+   "max": 0.4203
+  },
+  "normal_recall": {
+   "mean": 0.8358,
+   "std": 0.1483,
+   "min": 0.591,
+   "max": 0.9727
+  },
+  "recall_T0.1665": {
+   "mean": 0.6808,
+   "std": 0.3769,
+   "min": 0.0317,
+   "max": 0.9962
+  },
+  "precision_T0.1665": {
+   "mean": 0.3694,
+   "std": 0.2609,
+   "min": 0.0508,
+   "max": 0.6835
+  },
+  "precision_T0.3132": {
+   "mean": 0.2599,
+   "std": 0.2531,
+   "min": 0.0,
+   "max": 0.6363
+  }
+ }
+}

@@ -58,9 +58,10 @@ wheeze của các bệnh nhân này. Riêng `p195` khác biệt rõ về âm h�
 1. **Mở rộng board bằng replay, không thu wheeze thật** (không có nguồn wheeze
    bệnh nhân). Dùng `replay_clips/` (41 clip wheeze ICBHI) phát qua loa → mic
    ESP32, thêm biến thể gain như `phone_test/` đã làm, để có wheeze miền thiết bị.
-2. **Cross-validation theo bệnh nhân (k-fold patient)** thay vì một split
-   76/18/24 — ước lượng phương sai giữa bệnh nhân, tránh chọn ngưỡng trên một
-   tập val may mắn.
+2. ~~Cross-validation theo bệnh nhân~~ **đã chạy 5 fold**: AUC 0.628 ± 0.090
+   (0.516–0.715), precision @.1665 dao động 0.051–0.684. Xác nhận vấn đề là
+   tổng quát hoá giữa bệnh nhân; mọi so sánh < 0.1 AUC trên split đơn vô nghĩa.
+   Xem `../colab_kfold_result/KFOLD_REPORT.md`.
 3. ~~A/B `V10_BOARD_REPEAT`~~ **đã chạy, giả thuyết bị bác bỏ**: repeat 8 làm
    AUC ICBHI 0.646 → 0.561 và board normal_recall 0.735 → 0.677. Giữ repeat 2.
    Xem `../colab_board_result/BOARD_REPORT.md`.
