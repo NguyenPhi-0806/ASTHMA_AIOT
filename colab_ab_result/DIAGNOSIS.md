@@ -55,13 +55,15 @@ wheeze của các bệnh nhân này. Riêng `p195` khác biệt rõ về âm h�
 
 ## 5. Việc nên làm tiếp (theo thứ tự tác động)
 
-1. **Thu thêm board có wheeze.** Không có wheeze thật từ thiết bị thì không
-   thể kiểm chứng đầu ra trên hardware hiện tại.
+1. **Mở rộng board bằng replay, không thu wheeze thật** (không có nguồn wheeze
+   bệnh nhân). Dùng `replay_clips/` (41 clip wheeze ICBHI) phát qua loa → mic
+   ESP32, thêm biến thể gain như `phone_test/` đã làm, để có wheeze miền thiết bị.
 2. **Cross-validation theo bệnh nhân (k-fold patient)** thay vì một split
    76/18/24 — ước lượng phương sai giữa bệnh nhân, tránh chọn ngưỡng trên một
    tập val may mắn.
-3. **A/B `V10_BOARD_REPEAT`** (hiện 2, v9 từng dùng 8) để cân bằng board vs
-   ICBHI, đo lại `normal_recall` và wheeze AUC trên cùng split.
+3. ~~A/B `V10_BOARD_REPEAT`~~ **đã chạy, giả thuyết bị bác bỏ**: repeat 8 làm
+   AUC ICBHI 0.646 → 0.561 và board normal_recall 0.735 → 0.677. Giữ repeat 2.
+   Xem `../colab_board_result/BOARD_REPORT.md`.
 4. **Kiểm tra p195 và các ca 0-recall** bằng nghe lại audio gốc, xác nhận
    nhãn và thiết bị thu trước khi đổ lỗi cho mô hình.
 5. Chỉ sau khi (1)–(3) cải thiện mới quay lại QAT INT8 và nạp firmware.
