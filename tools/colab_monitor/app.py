@@ -112,7 +112,21 @@ class Collector:
             })
         if st["status"] == "missing":
             for arm in arms:
-                arm["phase"] = "missing"
+                tag = arm["tag"]
+                key = f"{tag}_metrics.json"
+                m = self.cache.get(key)
+                if m is None:
+                    local = self.out_dir / key
+                    if local.exists():
+                        try:
+                            m = json.loads(local.read_text())
+                            self.cache[key] = m
+                        except (ValueError, OSError):
+                            pass
+                if m is not None:
+                    arm["phase"], arm["metrics"] = "done", m
+                else:
+                    arm["phase"] = "missing"
         split_hash = []
         try:
             log = run_cli(["log", "-s", self.session, "-n", "400"])
