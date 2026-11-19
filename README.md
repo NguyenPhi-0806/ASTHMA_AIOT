@@ -40,6 +40,16 @@ Patient Node --AES-128-GCM/ESP-NOW--> Gateway --MQTT--> Dashboard Qt6
 - Plan 4 Dashboard: `docs/superpowers/plans/2026-10-12-dashboard.md`
 - Plan 5 Ops hardening: `docs/superpowers/plans/2026-10-16-ops-hardening.md`
 
+## Kết quả A/B ablation SPRsound (2026-11-19)
+
+Chạy cùng tarball, cùng seed, cùng split (`SPLIT_HASH 795886c19817c241`,
+24 bệnh nhân / 2028 mẫu test). Bỏ SPRsound **không đổi đáng kể** hiệu năng
+ICBHI: wheeze AUC 0.6479 (giữ) vs 0.6461 (bỏ), wheeze recall 0.2454 cả hai.
+Chi tiết + ngưỡng calibrate: `colab_ab_result/AB_REPORT.md`.
+
+Lưu ý: các số AUC ~0.83 của bản v10 cũ đến từ split cấp recording (ID `cv...`),
+không phải patient-disjoint — không dùng làm mốc so sánh.
+
 ## Vận hành thực tế (sau audit 2026-10-16)
 
 Provision trước khi nạp bản hiện trường:
