@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colab Train Monitor</title>
+<style>
+  :root {
+    --fg: var(--foreground, #e8e8ea);
+    --mut: var(--muted-foreground, #8b8b93);
+    --acc: var(--accent, #6ea8fe);
+    --bd: var(--border, #2a2a30);
+    --card: var(--card, #17171b);
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: inherit; color: var(--fg); background: transparent; }
+  h1 { font-size: 19px; margin: 0 0 2px; letter-spacing: .2px; }
+  .sub { color: var(--mut); font-size: 12px; margin-bottom: 14px; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  button {
+    background: var(--card); color: var(--fg); border: 1px solid var(--bd);
+    border-radius: 8px; padding: 6px 11px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--acc); }
+  .pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--bd); }
+  .pill.busy { color: var(--warn); border-color: #7c5f1a; }
+  .pill.idle { color: var(--ok); border-color: #216e3a; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--bd); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .phase { font-size: 11px; font-weight: 500; color: var(--mut); }
+  .phase.training { color: var(--warn); }
+  .phase.done { color: var(--ok); }
+  .track { height: 5px; background: var(--bd); border-radius: 4px; overflow: hidden; margin: 8px 0 12px; }
+  .fill { height: 100%; background: var(--acc); border-radius: 4px; transition: width .6s; }
+  .fill.done { background: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 3px 0; border-bottom: 1px solid var(--bd); }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  .muted { color: var(--mut); }
+  .cmp { margin-top: 12px; font-size: 12px; }
+  .cmp td:nth-child(2), .cmp td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  pre { font-size: 11px; color: var(--mut); white-space: pre-wrap; margin: 10px 0 0; }
+  .foot { color: var(--mut); font-size: 11px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Colab Train Monitor</h1>
+<div class="sub" id="meta">Dang ket noi...</div>
+<div class="bar">
+  <span class="pill" id="status">?</span>
+  <button id="perm">Bat thong bao</button>
+  <button id="test">Thu am thanh</button>
+  <span class="muted" id="tick" style="font-size:11px"></span>
+</div>
+<div class="grid" id="cards"></div>
+<div class="card cmp" id="cmp" style="margin-top:12px; display:none"></div>
+<pre id="hash"></pre>
+<div class="foot" id="err"></div>
+
+<script>
+const INTERVAL = 10;
+let notified = localStorage.getItem("colabmon_notified") === "1";
+let n = 0;
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = v => typeof v === "number" ? v.toFixed(4) : (v ?? "-");
+
+const PHASE = {
+  pending: ["Chua bat dau", 4, ""],
+  features: ["Dang trich xuat dac trung", 28, "training"],
+  training: ["Dang huan luyen", 78, "training"],
+  done: ["Xong", 100, "done"],
+};
+
+function metricRows(m) {
+  const ic = m?.test_icbhi || {}, t = ic["T0.1665"] || {};
+  return [
+    ["Wheeze AUC (test)", ic.wheeze_auc],
+    ["Recall @ T0.1665", t.recall],
+    ["Precision @ T0.1665", t.precision],
+    ["Wheeze recall", ic.wheeze_recall],
+    ["Normal recall", ic.normal_recall],
+    ["Cough recall (test)", m?.test_coughvid?.cough_recall],
+  ].map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${fmt(v)}</td></tr>`).join("");
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .18, .36].forEach(d => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880; o.type = "sine";
+      g.gain.setValueAtTime(.0001, ctx.currentTime + d);
+      g.gain.exponentialRampToValueAtTime(.18, ctx.currentTime + d + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + d + .14);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + .16);
+    });
+  } catch (e) {}
+}
+
+function notify(title, body) {
+  beep();
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification(title, { body });
+  }
+}
+
+function comparison(arms) {
+  const [a, b] = arms.map(x => x.metrics);
+  if (!a || !b) return "";
+  const rows = [
+    ["Wheeze AUC", a.test_icbhi?.wheeze_auc, b.test_icbhi?.wheeze_auc],
+    ["Recall @T0.1665", a.test_icbhi?.["T0.1665"]?.recall, b.test_icbhi?.["T0.1665"]?.recall],
+    ["Precision @T0.1665", a.test_icbhi?.["T0.1665"]?.precision, b.test_icbhi?.["T0.1665"]?.precision],
+    ["Wheeze recall", a.test_icbhi?.wheeze_recall, b.test_icbhi?.wheeze_recall],
+  ];
+  return `<strong style="font-size:13px">So sanh cung-split: keep → drop</strong>
+    <table><tr><td class="muted">metric</td><td>keep</td><td>drop</td></tr>` +
+    rows.map(([k, x, y]) => {
+      const d = (typeof x === "number" && typeof y === "number") ? y - x : null;
+      const cls = d === null ? "" : (d >= 0 ? "up" : "down");
+      return `<tr><td class="muted">${k}</td><td>${fmt(x)}</td><td class="${cls}">${fmt(y)} ${d === null ? "" : `(${d >= 0 ? "+" : ""}${d.toFixed(4)})`}</td></tr>`;
+    }).join("") + `</table>`;
+}
+
+async function tick() {
+  try {
+    const s = await (await fetch("/api/status?t=" + Date.now())).json();
+    const st = document.getElementById("status");
+    st.textContent = `Colab: ${s.status || "?"}`;
+    st.className = "pill " + (s.status === "busy" ? "busy" : "idle");
+    document.getElementById("meta").textContent =
+      `${s.session || "?"} · cap nhat luc ${new Date((s.updated || 0) * 1000).toLocaleTimeString("vi-VN")} · ${esc(s.last || "")}`;
+
+    document.getElementById("cards").innerHTML = (s.arms || []).map(arm => {
+      const [label, width, cls] = PHASE[arm.phase] || ["?", 0, ""];
+      return `<div class="card">
+        <h2>${esc(arm.label)} <span class="phase ${cls}">${esc(label)}</span></h2>
+        <div class="track"><div class="fill ${cls}" style="width:${width}%"></div></div>
+        <table>${arm.metrics ? metricRows(arm.metrics) : `<tr><td class="muted">${esc(s.raw || "dang cho du lieu...")}</td></tr>`}</table>
+      </div>`;
+    }).join("");
+
+    const done = (s.arms || []).filter(x => x.phase === "done").length;
+    const cmp = document.getElementById("cmp");
+    cmp.style.display = done === 2 ? "block" : "none";
+    if (done === 2) {
+      cmp.innerHTML = comparison(s.arms);
+      if (!notified) {
+        notified = true;
+        localStorage.setItem("colabmon_notified", "1");
+        notify("Train A/B xong roi", "Ca 2 nhánh da co metrics. Mo app de xem so sanh.");
+      }
+    }
+    document.getElementById("hash").textContent = (s.split_hash || []).join("\n");
+    document.getElementById("err").textContent = s.error || "";
+    n = 0;
+  } catch (e) {
+    document.getElementById("err").textContent = "Khong doc duoc API: " + e.message;
+  }
+}
+
+document.getElementById("perm").onclick = async () => {
+  if (!("Notification" in window)) return alert("Trinh duyet khong ho tro thong bao");
+  const r = await Notification.requestPermission();
+  document.getElementById("perm").textContent = r === "granted" ? "Da bat thong bao" : "Thong bao bi tu choi";
+};
+document.getElementById("test").onclick = () => notify("Test", "Thong bao hoat dong.");
+tick();
+setInterval(tick, INTERVAL * 1000);
+setInterval(() => {
+  n = (n + 1) % INTERVAL;
+  document.getElementById("tick").textContent = `tu dong cap nhat sau ${INTERVAL - n}s`;
+}, 1000);
+</script>
+</body>
+</html>
