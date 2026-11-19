@@ -1,0 +1,134 @@
+{
+ "platt": [
+  0.4652573935903573,
+  -0.9653883517951551
+ ],
+ "val_icbhi": {
+  "n": 2052,
+  "wheeze_auc": 0.8298,
+  "T0.1665": {
+   "recall": 0.7769,
+   "precision": 0.4051,
+   "n_flag": 748
+  },
+  "T0.3132": {
+   "recall": 0.5179,
+   "precision": 0.5387,
+   "n_flag": 375
+  },
+  "normal_recall": 0.8724,
+  "wheeze_recall": 0.5692,
+  "head_flag_sigmoid": 375,
+  "head_flag_softmax": 434,
+  "head_mismatch": 59
+ },
+ "test_icbhi": {
+  "n": 2028,
+  "wheeze_auc": 0.6479,
+  "T0.1665": {
+   "recall": 0.3736,
+   "precision": 0.2394,
+   "n_flag": 426
+  },
+  "T0.3132": {
+   "recall": 0.2198,
+   "precision": 0.438,
+   "n_flag": 137
+  },
+  "normal_recall": 0.9373,
+  "wheeze_recall": 0.2454,
+  "head_flag_sigmoid": 137,
+  "head_flag_softmax": 174,
+  "head_mismatch": 37
+ },
+ "val_sprsound": {
+  "n": 566,
+  "wheeze_auc": 0.8726,
+  "T0.1665": {
+   "recall": 0.3538,
+   "precision": 0.5897,
+   "n_flag": 39
+  },
+  "T0.3132": {
+   "recall": 0.2154,
+   "precision": 0.8235,
+   "n_flag": 17
+  },
+  "normal_recall": 0.992,
+  "wheeze_recall": 0.2308,
+  "head_flag_sigmoid": 17,
+  "head_flag_softmax": 19,
+  "head_mismatch": 2
+ },
+ "test_sprsound": {
+  "n": 1063,
+  "wheeze_auc": 0.8974,
+  "T0.1665": {
+   "recall": 0.35,
+   "precision": 0.35,
+   "n_flag": 40
+  },
+  "T0.3132": {
+   "recall": 0.1,
+   "precision": 0.3636,
+   "n_flag": 11
+  },
+  "normal_recall": 0.9902,
+  "wheeze_recall": 0.15,
+  "head_flag_sigmoid": 11,
+  "head_flag_softmax": 16,
+  "head_mismatch": 5
+ },
+ "val_coughvid": {
+  "n": 73,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "cough_recall": 0.9863,
+  "head_flag_sigmoid": 0,
+  "head_flag_softmax": 0,
+  "head_mismatch": 0
+ },
+ "test_coughvid": {
+  "n": 99,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 2
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 1
+  },
+  "cough_recall": 0.9192,
+  "head_flag_sigmoid": 1,
+  "head_flag_softmax": 1,
+  "head_mismatch": 0
+ },
+ "test_board": {
+  "n": 69,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 4
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 2
+  },
+  "normal_recall": 0.6765,
+  "cough_recall": 0.8571,
+  "head_flag_sigmoid": 2,
+  "head_flag_softmax": 2,
+  "head_mismatch": 0
+ }
+}
