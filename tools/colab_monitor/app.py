@@ -201,9 +201,17 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--interval", type=int, default=10)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--arms", default="Giữ SPRsound:v9same,Bỏ SPRsound:v11same",
+                    help="danh sách 'label:tag', phân cách bằng dấu phẩy")
     a = ap.parse_args()
 
-    arms = [("keep (co SPRsound)", "v9same"), ("drop (bo SPRsound)", "v11same")]
+    arms = []
+    for part in a.arms.split(","):
+        label, _, tag = part.strip().partition(":")
+        if tag:
+            arms.append((label.strip(), tag.strip()))
+    if not arms:
+        arms = [("Giữ SPRsound", "v9same"), ("Bỏ SPRsound", "v11same")]
     c = Collector(a.session, a.remote_root, a.out, arms, a.interval)
     Handler.collector = c
     Handler.interval = a.interval
