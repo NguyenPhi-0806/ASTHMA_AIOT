@@ -1,68 +1,162 @@
 {
- "_comment": "Nguon chan ly DUY NHAT cua firmware Asthma AIoT. Sinh tu file that, khong nhap tay.",
- "generated_at": "2026-11-06T10:39:56+07:00",
- "generator": "docs/release/make_manifest.py",
- "build": {
-  "platformio_env": "env:esp32dev",
-  "platformio_ini": "Final_Project_NCKH/Patient_Node/platformio.ini",
-  "include_path": "/home/nht/Downloads/AI_Train/Train_last/esp32_headers",
-  "board": "esp32-s3-devkitc-1",
-  "memory_type": "qio_opi",
-  "flags": [
-   "-DAI_USE_FLOAT_MODEL=1"
-  ],
-  "model_header": "Train_last/esp32_headers/Asthma_Model.h",
-  "config_header": "Train_last/esp32_headers/ai_config.h",
-  "model_name": "v9",
-  "model_bytes": 104124,
-  "model_crc32": "b45f9136",
-  "model_sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
-  "platt": {
-   "a": 0.701,
-   "b": 0.2379
+  "schema_version": 2,
+  "status": "FROZEN_DEFAULT_DEPLOYMENT",
+  "generated_at": "2026-11-21T03:03:28+07:00",
+  "generator": "docs/release/make_manifest.py",
+  "model": {
+    "id": "v15_qfriendly_qat_int8",
+    "architecture": "DS-CNN 3x5 + SE(Conv1x1) + Residual + DualPool (BN-folded + ReLU6)",
+    "quantization": "INT8 weights & activations (per-channel weight + activation STE QAT, float32 I/O boundary)",
+    "bytes": 78312,
+    "crc32": "1ba03024",
+    "sha256": "1dc2003930c8dfac3c9daba40031446c79947cd4145818d389cc666fb53bd362",
+    "n_graph_ops": 38,
+    "tflm_ops": [
+      "ADD",
+      "CONV_2D",
+      "DEPTHWISE_CONV_2D",
+      "DEQUANTIZE",
+      "FULLY_CONNECTED",
+      "LOGISTIC",
+      "MAX_POOL_2D",
+      "MEAN",
+      "MUL",
+      "QUANTIZE",
+      "SOFTMAX"
+    ],
+    "unsupported_tflm_ops": [],
+    "io_contract": {
+      "input": {
+        "shape": [
+          1,
+          64,
+          129,
+          1
+        ],
+        "dtype": "float32",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      "output_softmax": {
+        "shape": [
+          1,
+          3
+        ],
+        "dtype": "float32",
+        "classes": [
+          "Normal",
+          "Cough",
+          "Wheeze"
+        ]
+      },
+      "output_wheeze": {
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "float32",
+        "calibration": "Platt"
+      }
+    }
   },
-  "thresholds": {
-   "T_ALERT": 0.34,
-   "T_CONFIRM": 0.465
+  "artifacts": {
+    "source_tflite": "colab_v15_result/asthma_v15_qf_qat_int8.tflite",
+    "deploy_tflite": "Train_last/models/Asthma_3Class_Float32.tflite",
+    "firmware_header": "Train_last/esp32_headers/Asthma_Model.h",
+    "config_header": "Train_last/esp32_headers/ai_config.h",
+    "all_sha256_match": true
   },
-  "threshold_fit_date": "2026-11-04",
-  "quality_gate": {
-   "Q_MIN_RMS": 0.006
+  "dsp_contract": {
+    "profile": "F0 (validated by 5-fold A/B vs C4: +0.0501 AUC)",
+    "sample_rate_hz": 16000,
+    "duration_sec": 5.0,
+    "total_samples": 80000,
+    "bandpass_hz": [
+      100.0,
+      2000.0
+    ],
+    "filter_order": 5,
+    "pre_emphasis": 0.97,
+    "n_mels": 64,
+    "n_fft": 1024,
+    "hop_length": 625,
+    "frames": 129,
+    "db_range": [
+      -80.0,
+      0.0
+    ]
   },
-  "vad_trigger": {
-   "VAD_THRESH": 0.02
-  }
- },
- "deprecated": [
-  {
-   "path": "Final_Project_NCKH/AI_Model",
-   "reason": "Ban sao 31/10/2026: model v8.1 + Platt v8.3 + nguong cu. KHONG duoc build.",
-   "model_bytes": 104944,
-   "model_sha256": "2ff1155d83e536444fd8a12cc7bb26594e0402769b2a4060f6dd34fd5ee31822",
-   "platt": {
-    "a": 0.6587,
-    "b": -1.3435
-   },
-   "thresholds": {
+  "build": {
+    "platformio_env": "env:esp32dev",
+    "platformio_ini": "ASTHMA_AIOT/firmware/platformio.ini",
+    "board": "esp32-s3-devkitc-1",
+    "memory_type": "qio_opi",
+    "tflm_lib": "nickjgniklu/ESP_TF@^2.1.2",
+    "flags": [
+      "-DAI_USE_FLOAT_MODEL=1",
+      "-DESP_NN=1",
+      "-DCONFIG_NN_OPTIMIZED=1",
+      "-DARCH_ESP32_S3=1"
+    ]
+  },
+  "calibration_and_thresholds": {
+    "platt": {
+      "a": 2.2071,
+      "b": -0.0797
+    },
     "T_ALERT": 0.1665,
-    "T_CONFIRM": 0.3132
-   },
-   "marked_on": "2026-11-05"
+    "T_CONFIRM": 0.3132,
+    "uncertain_thr": 0.1,
+    "debounce": {
+      "k": 2,
+      "n": 3
+    },
+    "cooldown_sec": {
+      "wheeze": 30,
+      "suspected": 15
+    },
+    "vad_thresh_rms": 0.035,
+    "quality_gate_min_rms": 0.006
   },
-  {
-   "path": "AI_REVIEW_PACKAGE_ASTHMA_AI/00_PROMPT*.md .. 05_*.md + metrics/v9_metrics.json",
-   "reason": "Goi gui AI review: dung Platt v9 nhung nguong CU (0.1665/0.3132). Khong mo ta firmware dang nap.",
-   "marked_on": "2026-11-05"
+  "validation_5fold_icbhi_clean": {
+    "wheeze_auc": {
+      "mean": 0.8188,
+      "std": 0.0811
+    },
+    "delta_auc": {
+      "mean": 0.0002,
+      "std": 0.0004
+    },
+    "normal_recall": {
+      "mean": 0.8761,
+      "std": 0.0698
+    },
+    "wheeze_recall": {
+      "mean": 0.6038,
+      "std": 0.1531
+    },
+    "recall_T0.3132": {
+      "mean": 0.6655,
+      "std": 0.0961
+    },
+    "precision_T0.3132": {
+      "mean": 0.6571,
+      "std": 0.1557
+    },
+    "board_cough": {
+      "mean": 0.8857,
+      "std": 0.0404
+    }
+  },
+  "hardware_benchmark_esp32s3": {
+    "device": "ESP32-S3 N8R8 240MHz (MAC 80:B5:4E:E8:0B:CC)",
+    "flash_bytes": 1008165,
+    "ram_bytes": 163468,
+    "arena_bytes": 217196,
+    "latency_ms_1win": 301.875,
+    "blk_cham_ms_3win": 6096.5,
+    "tier3_live_eval": "Defense_Package/tier3_hardware_eval.json"
   }
- ],
- "reference_artifact": {
-  "path": "trainV9/asthma_v9_f32.tflite",
-  "bytes": 104124,
-  "sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
-  "matches_build_model": true
- },
- "metrics": {
-  "source": "bin/replay_v9_metrics.json (tai lap bang bin/replay_v9_metrics.py)",
-  "note": "So cuoi cung phai khop voi file JSON nay; KHONG trich comment trong code."
- }
 }

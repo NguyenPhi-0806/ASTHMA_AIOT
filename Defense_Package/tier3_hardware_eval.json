@@ -1,0 +1,347 @@
+{
+  "generated_at": "2026-11-21T03:02:56+07:00",
+  "port": "/dev/ttyACM0",
+  "firmware_env": "esp32dev (v15_qfriendly QAT INT8 + ESP-NN S3 SIMD)",
+  "ambient_vad_eval": {
+    "duration_sec": 20,
+    "vad_thresh_firmware": 0.035,
+    "rms": {
+      "n": 3,
+      "min": 0.009,
+      "median": 0.012,
+      "mean": 0.01533,
+      "std": 0.0085,
+      "p95": 0.025,
+      "max": 0.025
+    },
+    "peak": {
+      "n": 3,
+      "min": 747.0,
+      "median": 847.0,
+      "mean": 1215.0,
+      "std": 725.72171,
+      "p95": 2051.0,
+      "max": 2051.0
+    },
+    "total_overruns": 3,
+    "n_exceed_vad_thresh": 0,
+    "false_vad_rate": 0.0
+  },
+  "live_check_summary": {
+    "n_checks": 8,
+    "n_ai_windows": 24,
+    "event_counts": {
+      "NORMAL": 8
+    },
+    "false_wheeze_alerts": 0,
+    "false_wheeze_rate": 0.0,
+    "lat_ms": {
+      "n": 8,
+      "min": 301.0,
+      "median": 302.0,
+      "mean": 301.875,
+      "std": 0.35355,
+      "p95": 302.0,
+      "max": 302.0
+    },
+    "blk_cham_ms": {
+      "n": 8,
+      "min": 6095.0,
+      "median": 6096.0,
+      "mean": 6096.5,
+      "std": 1.41421,
+      "p95": 6099.0,
+      "max": 6099.0
+    },
+    "arena_bytes": [
+      217196
+    ],
+    "p_normal": {
+      "n": 8,
+      "min": 0.755,
+      "median": 0.879,
+      "mean": 0.86613,
+      "std": 0.05041,
+      "p95": 0.91,
+      "max": 0.91
+    },
+    "p_cough": {
+      "n": 8,
+      "min": 0.027,
+      "median": 0.035,
+      "mean": 0.03712,
+      "std": 0.00849,
+      "p95": 0.054,
+      "max": 0.054
+    },
+    "p_wheeze_platt": {
+      "n": 8,
+      "min": 0.004,
+      "median": 0.012,
+      "mean": 0.015,
+      "std": 0.01013,
+      "p95": 0.033,
+      "max": 0.033
+    },
+    "rms_hot": {
+      "n": 8,
+      "min": 0.022,
+      "median": 0.0326,
+      "mean": 0.03356,
+      "std": 0.00893,
+      "p95": 0.0437,
+      "max": 0.0437
+    },
+    "floored_pct": {
+      "n": 8,
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 0.0,
+      "std": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    }
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 90.4,
+        "pwr": 1.149,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 1,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6099,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 1311,
+        "rms_hot": 0.0262,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -40.6,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.904,
+        "p_cough": 0.027,
+        "p_wheeze": 0.011
+      }
+    },
+    {
+      "trial": 2,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 89.3,
+        "pwr": 1.06,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 2,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6095,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 1838,
+        "rms_hot": 0.0291,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -51.9,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.893,
+        "p_cough": 0.031,
+        "p_wheeze": 0.011
+      }
+    },
+    {
+      "trial": 3,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 87.3,
+        "pwr": 1.343,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 3,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6097,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 1771,
+        "rms_hot": 0.022,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -43.2,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.873,
+        "p_cough": 0.035,
+        "p_wheeze": 0.013
+      }
+    },
+    {
+      "trial": 4,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 91.0,
+        "pwr": 0.396,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 4,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6096,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 1378,
+        "rms_hot": 0.0255,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -46.0,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.91,
+        "p_cough": 0.035,
+        "p_wheeze": 0.004
+      }
+    },
+    {
+      "trial": 5,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 87.3,
+        "pwr": 2.792,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 5,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6095,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 2492,
+        "rms_hot": 0.0426,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -54.2,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.873,
+        "p_cough": 0.035,
+        "p_wheeze": 0.028
+      }
+    },
+    {
+      "trial": 6,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 75.5,
+        "pwr": 3.315,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 6,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6096,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 2466,
+        "rms_hot": 0.0361,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -50.8,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.755,
+        "p_cough": 0.045,
+        "p_wheeze": 0.033
+      }
+    },
+    {
+      "trial": 7,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 88.5,
+        "pwr": 0.746,
+        "lat_ms": 301,
+        "arena_bytes": 217196,
+        "q_depth": 7,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6096,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 2272,
+        "rms_hot": 0.0433,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -44.3,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.885,
+        "p_cough": 0.035,
+        "p_wheeze": 0.007
+      }
+    },
+    {
+      "trial": 8,
+      "ai": {
+        "event": "NORMAL",
+        "conf_pct": 83.6,
+        "pwr": 1.343,
+        "lat_ms": 302,
+        "arena_bytes": 217196,
+        "q_depth": 8,
+        "drops": 0
+      },
+      "tim": {
+        "blk_cham_ms": 6098,
+        "event": "NORMAL"
+      },
+      "gatewhy": {
+        "q": 0,
+        "peak": 1540,
+        "rms_hot": 0.0437,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.0,
+        "mel_min_db": -52.0,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.836,
+        "p_cough": 0.054,
+        "p_wheeze": 0.013
+      }
+    }
+  ]
+}
