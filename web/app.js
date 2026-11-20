@@ -16,6 +16,7 @@ const KIND_LABEL = { wheeze: "Kho khe", cough: "Ho", spo2: "SpO2 thap" };
 const ENV_STALE_MS = 10 * 60 * 1000;  // env gui 2 phut/lan -> qua 10 phut la mat ket noi
 let unsubs = [];
 let latestEnv = null;
+let latestSessions = [];
 
 function say(text) {
   $("msg").textContent = text || "";
@@ -72,6 +73,122 @@ function alertRows(a) {
   ];
 }
 
+function sessionCard(s) {
+  const box = document.createElement("div");
+  box.className = "session-box";
+
+  const head = document.createElement("div");
+  head.className = "session-head";
+  const mins = Math.max(1, Math.round((s.window_sec || 900) / 60));
+  const title = document.createElement("strong");
+  title.textContent = `Phien ${mins} phut (${fmtTs(s.server_ts)})`;
+  const pill = document.createElement("span");
+  const risk = s.risk || "insufficient";
+  pill.className = `badge badge-${risk}`;
+  pill.textContent = s.risk_label || risk;
+  head.append(title, pill);
+  box.append(head);
+
+  box.append(
+    row("Ty le kho khe (Wheeze Burden)", `${s.wheeze_burden_pct ?? 0}%`),
+    row("So lan su kien", `Kho khe: ${s.n_wheeze ?? 0} | Nghi ngo: ${s.n_suspected ?? 0} | Ho: ${s.n_cough ?? 0} | Binh thuong: ${s.n_normal ?? 0}`),
+    row("Chat luong am thanh", `${s.audio_quality_pct ?? 0}% (${s.n_valid ?? 0}/${s.n_total ?? 0} mau hop le)`),
+    row("Nhip tim / SpO2", `HR TB: ${s.hr_avg ?? "-"} | SpO2 min: ${s.spo2_min != null ? s.spo2_min + "%" : "-"}`),
+  );
+
+  if (s.env_pm25 != null || s.env_temp_c != null || s.env_hum_rh != null) {
+    box.append(row(
+      "Moi truong phien",
+      `PM2.5: ${s.env_pm25 ?? "-"} µg/m³ | ${s.env_temp_c ?? "-"}°C | Am: ${s.env_hum_rh ?? "-"}%`,
+    ));
+  }
+  if (s.env_note) {
+    const en = document.createElement("div");
+    en.className = "env-note";
+    en.textContent = s.env_note;
+    box.append(en);
+  }
+  if (s.advice) {
+    const adv = document.createElement("p");
+    adv.className = "advice";
+    adv.textContent = s.advice;
+    box.append(adv);
+  }
+  if (s.disclaimer) {
+    const dis = document.createElement("div");
+    dis.className = "disclaimer";
+    dis.textContent = s.disclaimer;
+    box.append(dis);
+  }
+  return [box];
+}
+
+function renderTrend(sessions) {
+  const host = $("trend");
+  host.replaceChildren();
+  if (!sessions.length) {
+    const p = document.createElement("span");
+    p.className = "muted";
+    p.textContent = "Chua co du lieu xu huong";
+    host.append(p);
+    return;
+  }
+  const items = [...sessions].reverse(); // cu -> moi
+  const W = 400, H = 120, padL = 28, padB = 22, padT = 12, padR = 10;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxVal = Math.max(25, ...items.map((s) => Number(s.wheeze_burden_pct || 0)));
+  const colors = { low: "#1e8e3e", moderate: "#d97706", high: "#c0392b", insufficient: "#64748b" };
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "trend-svg");
+
+  // Duong moc 15% (nguong canh bao cao)
+  const y15 = padT + plotH * (1 - 15 / maxVal);
+  const guide = document.createElementNS(ns, "line");
+  guide.setAttribute("x1", padL); guide.setAttribute("x2", W - padR);
+  guide.setAttribute("y1", y15); guide.setAttribute("y2", y15);
+  guide.setAttribute("stroke", "#c0392b66"); guide.setAttribute("stroke-dasharray", "4 3");
+  svg.append(guide);
+
+  const step = plotW / items.length;
+  const barW = Math.min(28, Math.max(8, step * 0.6));
+  items.forEach((s, i) => {
+    const val = Number(s.wheeze_burden_pct || 0);
+    const bh = Math.max(2, plotH * (val / maxVal));
+    const x = padL + i * step + (step - barW) / 2;
+    const y = padT + plotH - bh;
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", x); rect.setAttribute("y", y);
+    rect.setAttribute("width", barW); rect.setAttribute("height", bh);
+    rect.setAttribute("rx", "3");
+    rect.setAttribute("fill", colors[s.risk] || colors.low);
+    svg.append(rect);
+
+    const lbl = document.createElementNS(ns, "text");
+    lbl.setAttribute("x", x + barW / 2); lbl.setAttribute("y", H - 6);
+    lbl.setAttribute("text-anchor", "middle"); lbl.setAttribute("font-size", "9");
+    lbl.setAttribute("fill", "currentColor");
+    lbl.textContent = `${val.toFixed(0)}%`;
+    svg.append(lbl);
+  });
+  host.append(svg);
+}
+
+function exportSessionsCsv() {
+  if (!latestSessions.length) { say("Chua co phien nao de xuat CSV."); return; }
+  const cols = ["ended_epoch", "risk", "wheeze_burden_pct", "n_wheeze", "n_suspected", "n_cough",
+                "n_normal", "audio_quality_pct", "hr_avg", "spo2_min", "env_pm25", "env_hum_rh", "advice"];
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [cols.join(","), ...latestSessions.map((s) => cols.map((c) => esc(s[c])).join(","))];
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `asthma_sessions_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 function envRows(e) {
   return [
     row("Nhiet do", e.temp_c != null ? `${e.temp_c}°C` : "-"),
@@ -123,6 +240,16 @@ function start(user) {
       (err) => say(err.message),
     );
   }, (err) => say(err.message)));
+
+  unsubs.push(onSnapshot(
+    query(collection(db, "sessions"), orderBy("server_ts", "desc"), limit(10)),
+    (qs) => {
+      latestSessions = qs.docs.map((d) => d.data());
+      render($("sessions"), latestSessions, sessionCard);
+      renderTrend(latestSessions);
+    },
+    (err) => say(err.message),
+  ));
 
   unsubs.push(onSnapshot(
     query(collection(db, "alerts"), orderBy("server_ts", "desc"), limit(10)),
@@ -187,6 +314,8 @@ $("enable-push").addEventListener("click", () => {
   say("");
   enablePush(auth.currentUser).catch((err) => say(err.message));
 });
+$("print-report").addEventListener("click", () => window.print());
+$("export-csv").addEventListener("click", exportSessionsCsv);
 
 onAuthStateChanged(auth, (user) => {
   unsubs.forEach((u) => u());

@@ -12,6 +12,7 @@ service cloud.firestore {
       match /events/{event} { allow read: if member(); allow write: if false; }
     }
     match /alerts/{alert} { allow read: if member(); allow write: if false; }
+    match /sessions/{session} { allow read: if member(); allow write: if false; }
     match /env/{doc} { allow read: if member(); allow write: if false; }
     match /users/{uid}/tokens/{token} {
       allow read, write: if request.auth != null && request.auth.uid == uid;

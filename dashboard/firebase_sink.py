@@ -42,6 +42,9 @@ class FirebaseSink:
     def on_env(self, env):
         self._put(("env", env))
 
+    def on_session(self, summary):
+        self._put(("session", summary))
+
     def _put(self, item):
         try:
             self._q.put_nowait(item)
@@ -106,15 +109,24 @@ class FirebaseSink:
         if kind == "env":
             self._db.collection("env").add({**payload, "server_ts": self._server_ts})
             return
+        if kind == "session":
+            self._db.collection("sessions").add({**payload, "server_ts": self._server_ts})
+            if self._messaging is None:
+                return
+            self._broadcast(self._session_message, payload)
+            return
         self._db.collection("alerts").add({**payload, "server_ts": self._server_ts})
         if self._messaging is None:
             return
+        self._broadcast(self._message, payload)
+
+    def _broadcast(self, builder, payload):
         for doc in self._db.collection_group(TOKENS_COLLECTION_GROUP).stream():
             token = doc.to_dict().get("token")
             if not token:
                 continue
             try:
-                self._messaging.send(self._message(token, payload))
+                self._messaging.send(builder(token, payload))
                 self.sent += 1
             except Exception as e:
                 if _is_dead_token(e):
@@ -125,6 +137,30 @@ class FirebaseSink:
                         self.failed += 1
                 else:
                     self.failed += 1
+
+    @staticmethod
+    def _session_message(token, summary):
+        mins = max(1, int(round(summary.get("window_sec", 900) / 60)))
+        risk_lbl = summary.get("risk_label", summary.get("risk", ""))
+        title = "Báo cáo phiên %d phút: %s" % (mins, risk_lbl)
+        parts = [
+            "Khò khè: %d" % summary.get("n_wheeze", 0),
+            "Ho: %d" % summary.get("n_cough", 0),
+            "Tỷ lệ khò khè: %.1f%%" % summary.get("wheeze_burden_pct", 0.0),
+        ]
+        if summary.get("spo2_min") is not None:
+            parts.append("SpO2 thấp nhất: %.0f%%" % summary["spo2_min"])
+        if summary.get("env_pm25") is not None and summary["env_pm25"] >= 35.0:
+            parts.append("PM2.5: %.0f µg/m³" % summary["env_pm25"])
+        return {
+            "token": token,
+            "notification": {"title": title, "body": " | ".join(parts)},
+            "data": {
+                "kind": "session",
+                "risk": str(summary.get("risk", "low")),
+                "node_id": str(summary.get("node_id", "unknown")),
+            },
+        }
 
     @staticmethod
     def _message(token, alert):
