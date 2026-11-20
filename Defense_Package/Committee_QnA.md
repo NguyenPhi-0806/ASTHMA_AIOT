@@ -71,8 +71,12 @@
   - `PTQ INT16x8` (thuần): `94.3 KB` (`-46.3%`), **`AUC = 0.8744` (`Δ = +0.0009`)**, `Normal recall = 94.2%`, `Board cough = 91.4%`, `0` op lạ.
   - `PTQ INT8`: `82.6 KB` (`-52.9%`), **`AUC = 0.8701` (`Δ = -0.0034`)**, `Prec@.3132 = 67.1%` (sau fit lại Platt), `0` op lạ — là ứng viên số 1 để bật `esp-nn` SIMD rút độ trễ `CHECK` từ ~10s xuống ~3–4s.
   - `QAT INT8` (STE 10 ep): `82.7 KB`, `AUC = 0.8667` (`Δ = -0.0068`) — chứng minh `PTQ INT8` per-channel hiệu chuẩn bằng 300 mẫu train phân tầng đã đủ tốt và cần fit lại Platt khi đổi sang INT8.
+- **Đo thực tế trực tiếp trên chip ESP32-S3 (240 MHz, `/dev/ttyACM0`):**
+  - `FP32` (`tflite-micro`): `Lat = 3.865 ms`, `blk_cham (3 cửa sổ) = 16,78 s`, `ARENA = 1.067.964 B`.
+  - `PTQ INT8` (chưa bật `ESP-NN`): `Lat = 4.373 ms` (chậm hơn 13% vì kernel C++ tham chiếu không dùng SIMD), `ARENA = 276.700 B`.
+  - **`PTQ INT8 + ESP-NN S3 SIMD`** (`ESP_TF 2.1.2`, cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1`): **`Lat = 784 ms` (nhanh gấp 4,93×!)**, **`blk_cham = 7,54 s`**, **`ARENA = 275.644 B` (giảm 3,87×!)**, `EV=NORMAL 80,1%`, 0 crash.
 - **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_quant_result/quant_study_summary.json`, `Defense_Package/Hardware_Log_v14.txt`.
-- **Giới hạn:** Thời gian thực thi trên chip ESP32-S3 của `PTQ INT8` / `PTQ INT16x8` với `esp-nn` chưa nạp đo trực tiếp vì ưu tiên giữ firmware FP32 ổn định cho buổi bảo vệ.
+- **Giới hạn:** Khi mở rộng kiểm chứng lên bản `v14_hflung` đa miền (`ICBHI + 5.000 HF_Lung_V1`), `PTQ INT8` bị nén dải động kích hoạt (`val_AUC 0.8984 → 0.8093`, `Normal recall 92.4% → 52.0%`), trong khi `PTQ INT16x8` giữ nguyên **100%** độ chính xác (`val_AUC = 0.8986`, `Normal recall = 92.2%`, `Board flag = 0/69`) nhưng `ESP_TF 2.1.2` chưa hỗ trợ `FULLY_CONNECTED INT16×INT8` (`input=int16 != filter=int8`). Do đó giữ **`FP32 v14_hflung`** là quyết định tối ưu có đầy đủ bằng chứng phần cứng–phần mềm!
 
 ---
 

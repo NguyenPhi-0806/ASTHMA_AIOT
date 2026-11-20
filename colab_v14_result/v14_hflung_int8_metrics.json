@@ -1,0 +1,145 @@
+{
+ "n_rep_calib": 400,
+ "hf_lung_samples": 5000,
+ "variants": {
+  "fp32": {
+   "name": "fp32",
+   "bytes": 175500,
+   "kb": 171.4,
+   "ops": [
+    "ADD",
+    "CONV_2D",
+    "DEPTHWISE_CONV_2D",
+    "FULLY_CONNECTED",
+    "LOGISTIC",
+    "MAX_POOL_2D",
+    "MEAN",
+    "MUL",
+    "SOFTMAX"
+   ],
+   "unsupported_tflm_ops": [],
+   "platt": [
+    2.434945,
+    -0.572669
+   ],
+   "val_icbhi": {
+    "n": 2241,
+    "wheeze_auc": 0.8984,
+    "normal_recall": 0.9242,
+    "wheeze_recall": 0.7789,
+    "recall_T0.1665": 0.8498,
+    "precision_T0.1665": 0.5974,
+    "recall_T0.3132": 0.7937,
+    "precision_T0.3132": 0.7599,
+    "head_mismatch": 47
+   },
+   "test_board": {
+    "n": 69,
+    "normal_recall": 0.7059,
+    "cough_recall": 0.8857,
+    "n_flag_T0.1665": 1,
+    "n_flag_T0.3132": 0,
+    "head_mismatch": 0
+   },
+   "test_coughvid": {
+    "n": 99,
+    "cough_recall": 0.9394
+   },
+   "delta_val_auc_vs_fp32": 0.0
+  },
+  "ptq_int8": {
+   "name": "ptq_int8",
+   "bytes": 82640,
+   "kb": 80.7,
+   "ops": [
+    "ADD",
+    "CONV_2D",
+    "DEPTHWISE_CONV_2D",
+    "DEQUANTIZE",
+    "FULLY_CONNECTED",
+    "LOGISTIC",
+    "MAX_POOL_2D",
+    "MEAN",
+    "MUL",
+    "QUANTIZE",
+    "SOFTMAX"
+   ],
+   "unsupported_tflm_ops": [],
+   "platt": [
+    1.970733,
+    -1.580277
+   ],
+   "val_icbhi": {
+    "n": 2241,
+    "wheeze_auc": 0.8093,
+    "normal_recall": 0.5199,
+    "wheeze_recall": 0.8218,
+    "recall_T0.1665": 0.8531,
+    "precision_T0.1665": 0.3793,
+    "recall_T0.3132": 0.6749,
+    "precision_T0.3132": 0.555,
+    "head_mismatch": 529
+   },
+   "test_board": {
+    "n": 69,
+    "normal_recall": 0.6765,
+    "cough_recall": 0.8857,
+    "n_flag_T0.1665": 0,
+    "n_flag_T0.3132": 0,
+    "head_mismatch": 0
+   },
+   "test_coughvid": {
+    "n": 99,
+    "cough_recall": 0.9394
+   },
+   "delta_val_auc_vs_fp32": -0.0891
+  },
+  "ptq_int16x8": {
+   "name": "ptq_int16x8",
+   "bytes": 94320,
+   "kb": 92.1,
+   "ops": [
+    "ADD",
+    "CONV_2D",
+    "DEPTHWISE_CONV_2D",
+    "DEQUANTIZE",
+    "FULLY_CONNECTED",
+    "LOGISTIC",
+    "MAX_POOL_2D",
+    "MEAN",
+    "MUL",
+    "QUANTIZE",
+    "SOFTMAX"
+   ],
+   "unsupported_tflm_ops": [],
+   "platt": [
+    2.461411,
+    -0.610656
+   ],
+   "val_icbhi": {
+    "n": 2241,
+    "wheeze_auc": 0.8986,
+    "normal_recall": 0.9223,
+    "wheeze_recall": 0.7789,
+    "recall_T0.1665": 0.8531,
+    "precision_T0.1665": 0.6005,
+    "recall_T0.3132": 0.7954,
+    "precision_T0.3132": 0.7579,
+    "head_mismatch": 47
+   },
+   "test_board": {
+    "n": 69,
+    "normal_recall": 0.7059,
+    "cough_recall": 0.8857,
+    "n_flag_T0.1665": 1,
+    "n_flag_T0.3132": 0,
+    "head_mismatch": 0
+   },
+   "test_coughvid": {
+    "n": 99,
+    "cough_recall": 0.9394
+   },
+   "delta_val_auc_vs_fp32": 0.0002
+  }
+ }
+}

@@ -22,7 +22,15 @@
 | **PTQ INT16x8** *(thuần)* | **94.320 B** (92,1 KiB) | **1,86×** (-46,3%) | **0,8744** | **`+0,0009`** | **94,19%** | 79,70% / **81,02%** | **68,32%** / 65,73% | **191** / 231 | **91,43%** | 94,95% | 11 ops (+QUANT/DEQUANT, `0` unsup) |
 | **QAT INT8** *(STE 10 ep)* | **82.712 B** (80,8 KiB) | **2,12×** (-52,9%) | 0,8667 | `-0,0068` | 91,13% | 81,52% / 77,39% | 58,05% / **68,77%** | 276 / **107** | 85,71% | 94,95% | 11 ops (+QUANT/DEQUANT, `0` unsup) |
 
-> **Ghi chú về thời gian CPU tham chiếu (`cpu_ms_per_sample`):** Khi tắt delegate (`BUILTIN_WITHOUT_DEFAULT_DELEGATES`) trên CPU x86 Colab, kernel C++ thuần chạy `1,40 ms (FP32)` vs `3,58 ms (INT8)` vs `17,56 ms (INT16x8)` vì x86 có FPU phần cứng còn nhánh INT8/INT16x8 tham chiếu không dùng SIMD. **Trên chip ESP32-S3 (Xtensa LX7 + PIE 128-bit SIMD thông qua `esp-nn`):** chính `INT8` mới mở khóa lệnh `INT8 MAC` 128-bit (tăng tốc thực tế ~2,5–4× so với FP32, đưa độ trễ `CHECK` từ ~10s xuống ~3–4s), còn `INT16x8` chỉ có hỗ trợ `esp-nn` một phần và tốn tensor arena gấp 2× `INT8` (nhưng vẫn nhỏ hơn 2× so với `FP32`).
+> **Đo thực tế trên phần cứng ESP32-S3 (`MAC 80:b5:4e:e8:0b:cc`, 240 MHz, `/dev/ttyACM0`, ngày 20/11/2026):**
+>
+> | Cấu hình đo trực tiếp trên chip ESP32-S3 | Model | Flash | RAM Arena (PSRAM) | Suy luận 1 cửa sổ (`Lat`) | Tổng chấm 3 cửa sổ (`blk_cham`) | Tăng tốc AI |
+> |---|---:|---:|---:|---:|---:|---:|
+> | **FP32 `v14_hflung`** (`tflite-micro 1.26.44`) | 175.500 B | 32,6% (`1.088 KB`) | 1.067.964 B (`1,02 MB`) | 3.865 ms | 16.781 ms | 1,00× |
+> | **PTQ INT8** (`tflite-micro`, chưa bật `ESP-NN`) | 82.640 B | 29,9% (`999 KB`) | 276.700 B (`270 KB`) | 4.373 ms | 18.304 ms | 0,88× |
+> | **PTQ INT8 + `ESP-NN` S3 SIMD** (`ESP_TF 2.1.2`) | **82.640 B** | **30,3%** (`1.012 KB`) | **275.644 B** (`269 KB`) | **784 ms** *(0,78 s)* | **7.543 ms** *(7,5 s)* | **4,93×** |
+>
+> **Kết luận phần cứng:** Khi bật đủ 3 cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1` (liên kết trực tiếp assembly PIE 128-bit `esp_nn_conv_s8_esp32s3`, `esp_nn_depthwise_conv_s8_esp32s3`, `esp_nn_fully_connected_s8_esp32s3`), **`PTQ INT8` tăng tốc suy luận gấp 4,93× so với `FP32` (`3.865 ms → 784 ms`) và 5,58× so với `INT8` chưa bật `ESP-NN`, đồng thời giảm RAM arena tới 3,87× (`1.067.964 B → 275.644 B`)**. Tổng thời gian chấm 3 cửa sổ `CHECK` giảm từ `16,78 s → 7,54 s` (trong đó AI chỉ còn `3 × 0,78s = 2,35s`, nhanh hơn cả DSP!).
 
 ---
 
@@ -44,12 +52,20 @@
 
 ---
 
-## 3. Khuyến nghị triển khai
+## 3. Kiểm chứng mở rộng trên bản `v14_hflung` đầy đủ (ICBHI + 5.000 `HF_Lung_V1`) & giới hạn `ESP_TF`
 
-- **Cho buổi bảo vệ hiện tại:** Giữ nguyên bản **`v14_hflung` FP32** (`175,5 KB`) đang chạy ổn định trên mạch ESP32-S3 N8R8 (`Flash 32,6%`, `RAM 49,8%`, `arena 1,07 MB / 8 MB PSRAM`, đã kiểm chứng đủ 5-fold `AUC 0,7856 ± 0,0924` và log thực tế trên `/dev/ttyACM0`).
-- **Cho giai đoạn tối ưu tốc độ (`CHECK ~10s → ~3–4s`) trên thiết bị đeo dùng pin:**
-  1. Chọn **`PTQ INT8` (`82,6 KB`, `ΔAUC = -0,0034`)** kết hợp bật `esp-nn` SIMD trong PlatformIO/ESP-IDF + đăng ký thêm `AddQuantize()` / `AddDequantize()` trong `ai_tflm.cpp` (`MicroMutableOpResolver<13>`) + fit lại tham số Platt trên tập Val.
-  2. Nếu muốn nén dung lượng gần 2× mà **tuyệt đối không suy hao độ chính xác**, dùng **`PTQ INT16x8` (`94,3 KB`, `ΔAUC = +0,0009`)** và đo thời gian thực trực tiếp trên phần cứng ESP32-S3.
+Khi áp dụng `PTQ INT8` và `PTQ INT16x8` lên bản `v14_hflung` đầy đủ (17.573 mẫu đa miền `ICBHI + HF_Lung_V1 + Board + CoughVID`, hiệu chuẩn bằng 400 mẫu train phân tầng — xem `colab_v14_result/v14_hflung_int8_metrics.json`):
+
+| Biến thể `v14_hflung` (đa miền) | Dung lượng | Val AUC (2.241 mẫu) | Normal Recall | Prec @.3132 | Board Flag (69 mẫu) | Trạng thái trên ESP32-S3 (`ESP_TF 2.1.2`) |
+|---|---:|---:|---:|---:|---:|---|
+| **FP32 `v14_hflung`** *(triển khai)* | **175,5 KB** | **0,8984** | **92,4%** | **76,0%** | **0/69** | `OK` (`Lat 3.865 ms`, `Arena 1,02 MB`) |
+| **PTQ INT8** *(bị sụt đa miền)* | 82,6 KB | 0,8093 (`-0,0891`) | 52,0% | 55,5% | 0/69 | Chạy nhanh (`784 ms`), nhưng **không đạt độ chính xác** |
+| **PTQ INT16x8** *(thuần, 0 suy hao)* | **94,3 KB** | **0,8986** (`+0,0002`) | **92,2%** | **75,8%** | **0/69** | `ESP_TF 2.1.2` báo `FULLY_CONNECTED: Hybrid models are not supported` (`input=int16 != filter=int8`) |
+
+### Kết luận tổng hợp (3 bằng chứng phần cứng–phần mềm khép kín)
+1. **Tại sao giữ `FP32 v14_hflung` cho buổi bảo vệ:** Đạt độ chính xác cao nhất (`5-fold AUC 0,7856`, `Val AUC 0,8984`, `Normal recall 92,4%`, `Board flag 0/69`), chạy ổn định tuyệt đối trên ESP32-S3 N8R8 (`Flash 32,6%`, `RAM 49,8%`, `PSRAM 1,07/8 MB`).
+2. **Tiềm năng tăng tốc phần cứng đã chứng minh thực đo:** Khi bật `ESP-NN` PIE 128-bit SIMD trên ESP32-S3, **`PTQ INT8` giảm thời gian suy luận từ `3.865 ms → 784 ms` (nhanh `4,93×`), `blk_cham` từ `16,78 s → 7,54 s`, và RAM arena từ `1,02 MB → 269 KB` (`3,87×`)**. Trên miền đơn `ICBHI`, `PTQ INT8` chỉ hụt `0,0034` AUC; nhưng trên dữ liệu đa miền `ICBHI + HF_Lung_V1`, kích hoạt 8-bit bị nén dải động (kéo `Normal recall` xuống `52%`).
+3. **Hướng giải quyết triệt để cho giai đoạn 2:** Dùng **`PTQ INT16x8` (`94,3 KB`, bảo toàn `100%` độ chính xác đa miền `AUC 0,8986`)** trên bản TFLM/ESP-IDF mới hỗ trợ `FULLY_CONNECTED INT16×INT8`, hoặc dùng ReLU6 + QAT per-channel để ổn định dải động `INT8` đa miền mà vẫn tận dụng tốc độ `784 ms` của `ESP-NN`.
 
 ---
 
