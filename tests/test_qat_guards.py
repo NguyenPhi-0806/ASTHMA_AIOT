@@ -167,7 +167,7 @@ def test_ai_config_thresholds():
         assert 0.05 <= got <= 0.95, "%s = %.4f ngoai khoang hop le" % (name, got)
     # 3) OCR nguyen: nguong phai nearest-0.01 cua Platt(p_raw), tuc file config va
     #    Platt phai duoc cap nhat CUNG nhau (khong lech model/nguong nhu vu 03/11).
-    for name, raw in (("AI_WHEEZE_T_ALERT", 0.373), ("AI_WHEEZE_T_CONFIRM", 0.464)):
+    for name, raw in (("AI_WHEEZE_T_ALERT", 0.333), ("AI_WHEEZE_T_CONFIRM", 0.421)):
         want = platt(raw)
         got = num(name)
         assert abs(got - want) < 0.01, (

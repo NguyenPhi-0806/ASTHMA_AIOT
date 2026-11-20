@@ -8,8 +8,8 @@
 
 ### Q01. Nhóm không có bệnh nhân hen thật thì làm sao chứng minh AI nhận diện đúng?
 - **Kết luận:** Đánh giá khách quan bằng 5-fold chia tách hoàn toàn theo bệnh nhân trên dữ liệu lâm sàng công khai (ICBHI), kết hợp kiểm thử phần cứng vòng kín qua mic INMP441.
-- **Số liệu:** `AUC = 0.7856 ± 0.0924`, `Normal recall = 90.1% ± 6.9%`, `Precision @.3132 = 61.6% ± 12.8%`, `Board cough recall = 90.9%` trên 118 bệnh nhân ICBHI (11.196 cửa sổ sạch 1×).
-- **Minh chứng:** `colab_v14_result/V14_REPORT.md`, `tools/train_kfold_patient.py`.
+- **Số liệu:** Bản triển khai `v15_qfriendly` INT8 (`78.3 KB`) đạt `AUC = 0.8188 ± 0.0811`, `Normal recall = 87.6% ± 7.0%`, `Precision @.3132 = 65.7% ± 15.6%`, `Board cough recall = 88.6%` trên 118 bệnh nhân ICBHI (11.196 cửa sổ sạch 1×), vượt bản `v14_hflung` FP32 trước đó (`0.7856 ± 0.0924`).
+- **Minh chứng:** `colab_v15_result/V15_REPORT.md`, `colab_v14_result/V14_REPORT.md`, `tools/train_kfold_patient.py`.
 - **Giới hạn:** Chưa có thử nghiệm lâm sàng trực tiếp trên bệnh nhân hen bằng mic INMP441; đề tài định vị là nguyên mẫu hỗ trợ theo dõi/sàng lọc sơ bộ.
 
 ### Q02. Làm sao đảm bảo không có rò rỉ dữ liệu (data leakage) giữa train và test?
@@ -40,11 +40,11 @@
 
 ## Nhóm B — Kiến trúc AI, TinyML & Huấn luyện
 
-### Q06. Tại sao model chỉ 175.5 KB lại đạt `0.7856`, tiệm cận MobileNetV2 ~9 MB (`0.8056`)?
-- **Kết luận:** Nhờ thiết kế kiến trúc riêng cho hình thái phổ khò khè kết hợp Knowledge Distillation và cân bằng bệnh nhân.
-- **Số liệu:** Tiến hóa trên cùng 5-fold sạch: Baseline DS-CNN (`0.6932`) → `+Mixup/L2/Cosine` (`0.7192`) → `+Kernel 3×5 + SE + Res + Dual Avg+Max Pool` (`0.7545`) → `+Patient-balance + Joint ckpt + Focal` (`0.7650`) → `+MobileNetV2 KD` (`0.7723`) → `+HF_Lung_V1` (`0.7856`).
-- **Minh chứng:** `tools/train_v12_final.py`, `tools/train_v13_m1_kd.py`, `tools/train_v14_hflung.py`.
-- **Giới hạn:** Vẫn kém Teacher 9 MB khoảng ~2 điểm AUC do giới hạn dung lượng trên vi điều khiển.
+### Q06. Tại sao model chỉ 78.3 KB INT8 (`v15_qfriendly`) lại đạt `0.8188`, vượt cả Teacher MobileNetV2 ~9.4 MB (`0.7989`)?
+- **Kết luận:** Nhờ thiết kế kiến trúc riêng cho hình thái phổ khò khè kết hợp Knowledge Distillation, mở rộng dữ liệu người lớn HF_Lung_V1 và chuẩn hóa khối `SeparableConv2D → BN → ReLU6` thân thiện lượng tử hóa.
+- **Số liệu:** Tiến hóa trên cùng 5-fold sạch: Baseline DS-CNN (`0.6932`) → `+Mixup/L2/Cosine` (`0.7192`) → `+Kernel 3×5 + SE + Res + Dual Avg+Max Pool` (`0.7545`) → `+Patient-balance + Joint ckpt + Focal` (`0.7650`) → `+MobileNetV2 KD` (`0.7723`) → `+HF_Lung_V1 v14 FP32` (`0.7856`) → **`v15_qfriendly` BN-fold + ReLU6 INT8 (`0.8188 ± 0.0811`, `ΔAUC = +0.0002` vs FP32)**.
+- **Minh chứng:** `tools/train_v12_final.py`, `tools/train_v13_m1_kd.py`, `tools/train_v14_hflung.py`, `tools/train_v15_qfriendly_int8.py`.
+- **Giới hạn:** Phương sai giữa nhóm bệnh nhân vẫn còn `±0.081` (fold 3 khó nhất `0.681`, đã tăng từ `0.644` ở `v14`).
 
 ### Q07. Vì sao dùng Dual Pooling (Avg + Max) thay vì GlobalAveragePooling2D thông thường?
 - **Kết luận:** Tiếng khò khè thường chỉ kéo dài 0.4–1.0 giây trong cửa sổ 5 giây; nếu chỉ lấy trung bình (`GAP`), 80% khoảng thở bình thường sẽ làm loãng tín hiệu khò khè.
@@ -64,19 +64,19 @@
 - **Minh chứng:** `colab_board_result/BOARD_REPORT.md`, `colab_noise_result/NOISE_REPORT.md`.
 - **Giới hạn:** ~29% thở thường trên board nhầm sang `cough` (nhưng **không** báo nhầm `wheeze`); cần bổ sung thêm mẫu nhiễu phòng/tiếng nói đa dạng hơn từ INMP441 ở giai đoạn sau.
 
-### Q10. Tại sao giữ model Float32 (175.5 KB) mà không ép lượng tử hóa INT8? Nhóm có đo thử INT8 / INT16x8 / QAT chưa?
-- **Kết luận:** ESP32-S3 N8R8 có sẵn 8 MB PSRAM và 8–16 MB Flash nên bản Float32 chạy vừa khít và an toàn nhất cho đợt bảo vệ; đồng thời nhóm **đã khảo sát đầy đủ 4 biến thể** (`FP32`, `PTQ INT8`, `PTQ INT16x8`, `QAT INT8`) bằng `tf.lite.Interpreter` thật để sẵn sàng tối ưu tốc độ cho giai đoạn 2.
-- **Số liệu:** Bản FP32 hiện tại chỉ dùng `32.6%` Flash, `49.8%` RAM nội, arena `1.07 MB / 8 MB` PSRAM. Trong thực nghiệm lượng tử hóa trên 2.241 mẫu ICBHI sạch (Fold 0):
-  - `FP32`: `175.5 KB`, `AUC = 0.8735`, `Board cough = 91.4%`.
-  - `PTQ INT16x8` (thuần): `94.3 KB` (`-46.3%`), **`AUC = 0.8744` (`Δ = +0.0009`)**, `Normal recall = 94.2%`, `Board cough = 91.4%`, `0` op lạ.
-  - `PTQ INT8`: `82.6 KB` (`-52.9%`), **`AUC = 0.8701` (`Δ = -0.0034`)**, `Prec@.3132 = 67.1%` (sau fit lại Platt), `0` op lạ — là ứng viên số 1 để bật `esp-nn` SIMD rút độ trễ `CHECK` từ ~10s xuống ~3–4s.
-  - `QAT INT8` (STE 10 ep): `82.7 KB`, `AUC = 0.8667` (`Δ = -0.0068`) — chứng minh `PTQ INT8` per-channel hiệu chuẩn bằng 300 mẫu train phân tầng đã đủ tốt và cần fit lại Platt khi đổi sang INT8.
+### Q10. Nhóm đã lượng tử hóa INT8 thành công chưa? Kết quả so với Float32 và đo thực tế trên ESP32-S3 ra sao?
+- **Kết luận:** **Đã lượng tử hóa INT8 thành công và chốt làm bản triển khai mặc định (`v15_qfriendly` QAT INT8, 78,3 KB)** sau khi khắc phục triệt để lỗi sụt đa miền của bản `v14` cũ, đạt tốc độ nhanh gấp **12,76×** và giảm RAM arena **4,92×** mà **không suy hao AUC (`Δ = +0,0002`)**.
+- **Số liệu:** Trong khảo sát ban đầu trên kiến trúc `v14` cũ (đặt `ReLU` trước `BN`):
+  - Trên miền đơn ICBHI (Fold 0): `FP32` `0,8735`, `PTQ INT16x8` `0,8744` (`+0,0009`), `PTQ INT8` `0,8701` (`-0,0034`), `QAT STE` cũ `0,8667`.
+  - Khi mở rộng đa miền `ICBHI + 5.000 HF_Lung_V1`, `v14 PTQ INT8` tụt mạnh (`Val AUC 0,8984 → 0,8093`, `Normal recall 92,4% → 52,0%`) vì `ReLU → BN` không fold được 8 op `MUL/ADD` và kích hoạt vọt lên `47,1` (`scale = 0,1914`), trong khi `PTQ INT16x8` (`0,8986`) bị `ESP_TF 2.1.2` từ chối ở `FULLY_CONNECTED INT16×INT8`.
+  - **Giải pháp `v15_qfriendly`:** Chuyển sang `SeparableConv2D(use_bias=False) → BN → ReLU6` + analytical BN folding + Per-Channel/Activation QAT + fit lại Platt (`a=2,2071, b=-0,0797`). Kết quả **5-fold ICBHI sạch đạt `AUC = 0,8188 ± 0,0811` (`Δ = +0,0002 ± 0,0004` so với FP32, vượt `v14` +3,32 điểm)**, 38 op chuẩn (0 op lạ).
 - **Đo thực tế trực tiếp trên chip ESP32-S3 (240 MHz, `/dev/ttyACM0`):**
-  - `FP32` (`tflite-micro`): `Lat = 3.865 ms`, `blk_cham (3 cửa sổ) = 16,78 s`, `ARENA = 1.067.964 B`.
-  - `PTQ INT8` (chưa bật `ESP-NN`): `Lat = 4.373 ms` (chậm hơn 13% vì kernel C++ tham chiếu không dùng SIMD), `ARENA = 276.700 B`.
-  - **`PTQ INT8 + ESP-NN S3 SIMD`** (`ESP_TF 2.1.2`, cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1`): **`Lat = 784 ms` (nhanh gấp 4,93×!)**, **`blk_cham = 7,54 s`**, **`ARENA = 275.644 B` (giảm 3,87×!)**, `EV=NORMAL 80,1%`, 0 crash.
-- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_quant_result/quant_study_summary.json`, `Defense_Package/Hardware_Log_v14.txt`.
-- **Giới hạn:** Khi mở rộng kiểm chứng lên bản `v14_hflung` đa miền (`ICBHI + 5.000 HF_Lung_V1`), `PTQ INT8` bị nén dải động kích hoạt (`val_AUC 0.8984 → 0.8093`, `Normal recall 92.4% → 52.0%`), trong khi `PTQ INT16x8` giữ nguyên **100%** độ chính xác (`val_AUC = 0.8986`, `Normal recall = 92.2%`, `Board flag = 0/69`) nhưng `ESP_TF 2.1.2` chưa hỗ trợ `FULLY_CONNECTED INT16×INT8` (`input=int16 != filter=int8`). Do đó giữ **`FP32 v14_hflung`** là quyết định tối ưu có đầy đủ bằng chứng phần cứng–phần mềm!
+  - `v14_hflung` FP32 (`tflite-micro`): `Lat = 3.865 ms`, `blk_cham (3 cửa sổ) = 16,78 s`, `ARENA = 1.067.964 B`.
+  - `v14` PTQ INT8 (chưa bật `ESP-NN`): `Lat = 4.373 ms` (chậm hơn 13% vì kernel C++ tham chiếu không dùng SIMD), `ARENA = 276.700 B`.
+  - `v14` PTQ INT8 + `ESP-NN` S3 SIMD (`ESP_TF 2.1.2`): `Lat = 784 ms` (`4,93×`), `blk_cham = 7,54 s`, `ARENA = 275.644 B` (`3,87×`), nhưng bị sụt đa miền (`Val AUC 0,8984 → 0,8093`, `Normal recall 52%`) do `ReLU` đặt trước `BN` (không fold được 8 op `MUL/ADD`, kích hoạt vọt lên `47,1`).
+  - **`v15_qfriendly` INT8 (BN-folded + ReLU6 + Per-Channel/Activation QAT + `ESP-NN` S3 SIMD):** Khắc phục triệt để lỗi sụt đa miền — **5-fold ICBHI sạch đạt `AUC = 0,8188 ± 0,0811` (`ΔAUC = +0,0002 ± 0,0004` so với FP32, vượt `v14_hflung` +3,32 điểm và vượt cả Teacher MobileNetV2 9,4 MB `0,7989`)**, `Prec@.3132 = 65,7%`, **78.312 B** (`-55,4%`), **`Lat = 303 ms` (nhanh 12,76× so với FP32!)**, **`ARENA = 217.196 B` (giảm 4,92×!)**, **`blk_cham = 6,10 s`**, `EV=NORMAL 93,0%`, 0 crash.
+- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_v15_result/V15_REPORT.md`, `colab_v15_result/v15_cv_summary.json`, `Defense_Package/Hardware_Log_v14.txt`.
+- **Giới hạn:** Cần đo thêm thống kê thực địa tầng 3 (FPR/giờ theo môi trường phòng, recall qua loa theo khoảng cách và thời lượng pin) cho bản `v15_qfriendly` INT8 trước khi chốt thay hẳn nhánh mặc định.
 
 ---
 

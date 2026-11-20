@@ -64,14 +64,22 @@
 // (bin/replay_v9_metrics.py) duoc: TEST ICBHI @0.4650 recall 0.5969 / precision 0.7371 /
 // FPR 0.1646; board test n=69 (KHONG phai 70) FPR 0.0000. Moi so cong bo phai lay tu
 // bin/replay_v9_metrics.json, KHONG trich comment.
-// v14_hflung (2026-11-20): ICBHI + 5,000 cua so nguoi lon HF_Lung_V1 + M1 + MobileNetV2 KD,
-//   175,500 bytes float32 (0 op TFLM moi). 5-fold ICBHI sach+phan tang:
-//   AUC 0.7856 +/- 0.0924 (Teacher 0.8056; normal_recall 90.1%, prec@0.3132 61.6%).
-//   Platt a=2.1993 b=-0.4706 (fit tren val_icbhi 2241 mau):
-//   - T_ALERT   = 0.1665 (p_raw 0.373): val recall 84.8% / prec 58.4%, board 1/69
-//   - T_CONFIRM = 0.3132 (p_raw 0.464): val recall 79.0% / prec 77.1%, board 1/69
-#define AI_PLATT_A               2.1993f
-#define AI_PLATT_B               -0.4706f
+// v14_hflung (2026-11-20): ICBHI + 5,000 HF_Lung_V1 + M1 + MobileNetV2 KD, 175,500 B FP32.
+//   5-fold ICBHI sach: AUC 0.7856 +/- 0.0924; Platt a=2.1993 b=-0.4706.
+// v15_qfriendly (2026-11-21 — DANG DEPLOY): BN-folded + ReLU6 + Per-Channel/Activation QAT INT8
+//   (float32 I/O boundary -> giu nguyen -DAI_USE_FLOAT_MODEL=1, 78,312 bytes, 38 ops, 0 op TFLM moi).
+//   5-fold ICBHI sach+phan tang: AUC 0.8188 +/- 0.0811 (dAUC +0.0002 vs FP32, vuot Teacher 0.7989;
+//   Normal recall 87.6%, Prec@.3132 65.7%, Board cough 88.6%).
+//   ESP32-S3 (ESP_TF 2.1.2 + ESP-NN S3 SIMD): Lat 303 ms (12.76x), Arena 217,196 B (4.92x), blk_cham 6.1 s.
+//   Platt a=2.2071 b=-0.0797 (fit tren val_icbhi 2241 mau):
+//   - T_ALERT   = 0.1665 (p_raw 0.333): val AUC 0.9155, Normal R 94.2%
+//   - T_CONFIRM = 0.3132 (p_raw 0.421): val recall 80.7% / prec 72.4%, CoughVID 97.0%
+#ifndef AI_PLATT_A
+#define AI_PLATT_A               2.2071f
+#endif
+#ifndef AI_PLATT_B
+#define AI_PLATT_B               -0.0797f
+#endif
 #define AI_WHEEZE_T_ALERT        0.1665f
 #define AI_WHEEZE_T_CONFIRM      0.3132f
 #define AI_UNCERTAIN_THR         0.10f

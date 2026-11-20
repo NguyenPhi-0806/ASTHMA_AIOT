@@ -40,21 +40,23 @@ Patient Node --AES-128-GCM/ESP-NOW--> Gateway --MQTT--> Dashboard Qt6
 - Plan 4 Dashboard: `docs/superpowers/plans/2026-10-12-dashboard.md`
 - Plan 5 Ops hardening: `docs/superpowers/plans/2026-10-16-ops-hardening.md`
 
-## Kết quả đánh giá chuẩn 5-fold ICBHI sạch + phân tầng (2026-11-20)
+## Kết quả đánh giá chuẩn 5-fold ICBHI sạch + phân tầng (2026-11-21)
 
 Đánh giá trên **118 bệnh nhân ICBHI (11.196 cửa sổ sạch 1×, 0 overlap, tỷ lệ wheeze đều 27.0%–27.2%/fold)** bằng `tools/train_kfold_patient.py`:
 
 | Phiên bản | Kích thước ESP32 | Wheeze AUC (5-fold) | Normal recall | Precision @.3132 | Board cough recall |
 |---|---:|---:|---:|---:|---:|
-| Baseline (cấu hình v9/v11) | 104 KB | 0.6932 ± 0.0781 | 0.7393 ± 0.0944 | 0.4806 ± 0.0887 | ~0.88 |
-| `v12_reg` (Mixup + Jitter + L2 + Cosine) | 104.6 KB | 0.7192 ± 0.1155 | 0.8418 ± 0.0669 | 0.5509 ± 0.1498 | 0.8914 ± 0.0424 |
-| `v12_arch_final` (`3×5` + SE + Res + DualPool) | 175.5 KB | 0.7545 ± 0.0836 | 0.6639 ± 0.2777 | 0.5750 ± 0.1575 | 0.8800 ± 0.0470 |
-| `v13_m1` (+ Patient-balance + Joint ckpt + Focal) | 175.5 KB | 0.7650 ± 0.0870 | 0.8157 ± 0.1370 | 0.5660 ± 0.1309 | 0.9029 ± 0.0256 |
-| `v13_kd` (+ MobileNetV2 KD, chỉ ICBHI) | 175.5 KB | 0.7723 ± 0.0803 | 0.8632 ± 0.1277 | 0.5681 ± 0.0929 | 0.9086 ± 0.0239 |
-| **`v14_hflung` (+ HF_Lung_V1 + KD — Đang deploy)** | **175.5 KB** | **0.7856 ± 0.0924** | **0.9010 ± 0.0687** | **0.6162 ± 0.1276** | **0.9086 ± 0.0373** |
+| Baseline (cấu hình v9/v11) | 104 KB | 0.6932 ± 0.0781 | 73.93% ± 9.44% | 48.06% ± 8.87% | ~88.0% |
+| `v12_reg` (Mixup + Jitter + L2 + Cosine) | 104.6 KB | 0.7192 ± 0.1155 | 84.18% ± 6.69% | 55.09% ± 14.98% | 89.14% ± 4.24% |
+| `v12_arch_final` (`3×5` + SE + Res + DualPool) | 175.5 KB | 0.7545 ± 0.0836 | 66.39% ± 27.77% | 57.50% ± 15.75% | 88.00% ± 4.70% |
+| `v13_m1` (+ Patient-balance + Joint ckpt + Focal) | 175.5 KB | 0.7650 ± 0.0870 | 81.57% ± 13.70% | 56.60% ± 13.09% | 90.29% ± 2.56% |
+| `v13_kd` (+ MobileNetV2 KD, chỉ ICBHI) | 175.5 KB | 0.7723 ± 0.0803 | 86.32% ± 12.77% | 56.81% ± 9.29% | 90.86% ± 2.39% |
+| `v14_hflung` (+ HF_Lung_V1 + KD, FP32) | 175.5 KB | 0.7856 ± 0.0924 | 90.10% ± 6.87% | 61.62% ± 12.76% | 90.86% ± 3.73% |
+| **`v15_qfriendly` INT8 (BN-fold + ReLU6 + QAT — Đang deploy)** | **78.3 KB** | **0.8188 ± 0.0811** | **87.61% ± 6.98%** | **65.71% ± 15.57%** | **88.57% ± 4.04%** |
 
-- **Bản đang deploy (`v14_hflung`, 175,500 bytes float32, 0 op TFLM mới):** Platt `a=2.1993, b=-0.4706`, `T_ALERT=0.1665`, `T_CONFIRM=0.3132`, `AI_VAD_THRESH=0.035`. Chi tiết: `colab_v14_result/V14_REPORT.md` (Teacher MobileNetV2 5-fold đạt `0.8056 ± 0.0763`).
-- **Các A/B kiểm chứng trước đó:** bỏ SPRSound (`colab_ab_result/AB_REPORT.md`), `BOARD_REPEAT=2` vs `8` (`colab_board_result/BOARD_REPORT.md`), tắt `noise_pool` (`colab_noise_result/NOISE_REPORT.md`).
+- **Bản đang deploy mặc định (`v15_qfriendly` QAT INT8, 78,312 bytes, 38 ops, 0 op TFLM mới):** Đảo `SeparableConv2D → BN → ReLU6` + analytical BN folding + per-channel/activation QAT, triệt tiêu hoàn toàn suy hao INT8 đa miền (`ΔAUC = +0.0002 ± 0.0004` so với FP32, vượt cả Teacher MobileNetV2 9.4 MB `0.7989 ± 0.0805`). Platt `a=2.2071, b=-0.0797`, `T_ALERT=0.1665`, `T_CONFIRM=0.3132`, `AI_VAD_THRESH=0.035`.
+- **Hiệu năng đo thực tế trên ESP32-S3 (`[env:esp32dev]`, `ESP_TF 2.1.2` + `ESP-NN` PIE 128-bit SIMD):** Suy luận `Lat = 303 ms` (nhanh **12,76×** so với FP32 `3.865 ms` và **2,59×** so với v14 INT8 `784 ms`), `ARENA = 217.196 B` (giảm **4,92×** so với `1,07 MB`), `blk_cham = 6,1 s` (từ `16,8 s`), Flash `30,2%`. Chi tiết: `colab_v15_result/V15_REPORT.md`.
+- **Các A/B kiểm chứng trước đó:** bỏ SPRSound (`colab_ab_result/AB_REPORT.md`), `BOARD_REPEAT=2` vs `8` (`colab_board_result/BOARD_REPORT.md`), tắt `noise_pool` (`colab_noise_result/NOISE_REPORT.md`), bác bỏ DSP C4 (`colab_c4_result/C4_REPORT.md`).
 - **Báo cáo phiên đo 2 tầng:** `dashboard/session_tracker.py` tự tổng hợp phiên 15 phút (`SESSION_WINDOW_SEC=900`, đổi `60` khi demo), tính `Wheeze Burden %` + SpO2 + ngữ cảnh PM2.5/độ ẩm, đẩy Firestore `sessions/` + FCM và hiển thị biểu đồ + xuất PDF/CSV trên `web/`.
 
 ## Vận hành thực tế (sau audit 2026-10-16)

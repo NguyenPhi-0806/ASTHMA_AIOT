@@ -25,3 +25,18 @@
 [GATEWHY] mel: min=-39.8 max=0.0 floored=0% (>90% = gan nhu im lang)
 [GATEWHY] p: normal=0.759 cough=0.097 wheeze=0.018  (last CHECK, Platt)
 [GATEWHY] thresh: T_ALERT=0.1665 T_CONFIRM=0.3132 => can p_wheeze>=0.3132 de bao
+
+## 4. Biên dịch & đo thực tế bản `v15_qfriendly` QAT INT8 + ESP-NN S3 SIMD (`pio run -e esp32s3_v15_int8 -t upload`, 21/11/2026)
+- Chip: ESP32-S3 (MAC `80:B5:4E:E8:0B:CC`), Embedded PSRAM 8MB, CPU 240MHz, `/dev/ttyACM0`
+- Library: `nickjgniklu/ESP_TF@2.1.2` (`-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1`)
+- RAM:   49.9% (163,468 / 327,680 bytes)
+- Flash: 30.2% (1,008,165 / 3,342,336 bytes — giảm 80 KB so với FP32)
+- Model header: `Train_last/esp32_headers/Asthma_Model_v15_qf_qat_int8.h` (`78,312 bytes`, BN-folded + ReLU6, 38 ops)
+- Config: `Platt a=2.2071, b=-0.0797`, `T_ALERT=0.1665`, `T_CONFIRM=0.3132`
+- Log đo thực tế `check` + `gatewhy`:
+  ASTHMA AIoT - Patient Node v3.1 (model 78312 bytes, Platt 2.2071/-0.0797, T 0.1665/0.3132)
+  [AI] EV=NORMAL CONF=93.0% BT Pwr=1.060 Lat=303ms ARENA=217196 Q=0 D=0
+  [TIM] blk_cham=6098ms ev=NORMAL
+  [GATEWHY] q=0 peak=3368 rms_hot=0.0825 (min 0.006) voice=100% gap=0.00s frames=200
+  [GATEWHY] mel: min=-35.1 max=0.0 floored=0% (>90% = gan nhu im lang)
+  [GATEWHY] p: normal=0.930 cough=0.027 wheeze=0.011  (last CHECK, Platt)
