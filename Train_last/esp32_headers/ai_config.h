@@ -64,16 +64,22 @@
 // (bin/replay_v9_metrics.py) duoc: TEST ICBHI @0.4650 recall 0.5969 / precision 0.7371 /
 // FPR 0.1646; board test n=69 (KHONG phai 70) FPR 0.0000. Moi so cong bo phai lay tu
 // bin/replay_v9_metrics.json, KHONG trich comment.
-#define AI_PLATT_A               0.7010f
-#define AI_PLATT_B               0.2379f
-#define AI_WHEEZE_T_ALERT        0.3400f
-#define AI_WHEEZE_T_CONFIRM      0.4650f
+// v14_hflung (2026-11-20): ICBHI + 5,000 cua so nguoi lon HF_Lung_V1 + M1 + MobileNetV2 KD,
+//   175,500 bytes float32 (0 op TFLM moi). 5-fold ICBHI sach+phan tang:
+//   AUC 0.7856 +/- 0.0924 (Teacher 0.8056; normal_recall 90.1%, prec@0.3132 61.6%).
+//   Platt a=2.1993 b=-0.4706 (fit tren val_icbhi 2241 mau):
+//   - T_ALERT   = 0.1665 (p_raw 0.373): val recall 84.8% / prec 58.4%, board 1/69
+//   - T_CONFIRM = 0.3132 (p_raw 0.464): val recall 79.0% / prec 77.1%, board 1/69
+#define AI_PLATT_A               2.1993f
+#define AI_PLATT_B               -0.4706f
+#define AI_WHEEZE_T_ALERT        0.1665f
+#define AI_WHEEZE_T_CONFIRM      0.3132f
 #define AI_UNCERTAIN_THR         0.10f
 #define AI_DEBOUNCE_K            2
 #define AI_DEBOUNCE_N            3
 #define AI_COOLDOWN_SEC          30
 #define AI_COOLDOWN_SUSPECT_SEC  15  // SUSPECTED bao lap nhanh hon WHEEZE (nhay hon, can theo doi sat)
-#define AI_VAD_THRESH            0.02f // RMS trigger MONITOR (do tren mach 10/2026: nen phong 0.013-0.025, ho o khoang cach thuong 0.03-0.09, di sat mic 0.24)
+#define AI_VAD_THRESH            0.035f // RMS trigger MONITOR (nang 0.02->0.035 vi nen phong yen tinh do that 0.013-0.026)
 // 01/11/2026: ha 0.015 -> 0.006 — mic hien tai ambient RMS ~0.005-0.010
 // (thap hon phong hieu chuan 10/2026). Do lai khi doi phong/mic.
 #define AI_Q_MIN_RMS             0.006f

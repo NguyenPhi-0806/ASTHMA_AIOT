@@ -1,0 +1,21 @@
+{
+ "fold": 2,
+ "best_epoch": 18,
+ "n_test_sample": 2238,
+ "wheeze_auc": 0.7596,
+ "wheeze_recall": 0.3793,
+ "normal_recall": 0.9564,
+ "recall_T0.1665": 0.8785,
+ "precision_T0.1665": 0.3075,
+ "recall_T0.3132": 0.5337,
+ "precision_T0.3132": 0.7112,
+ "head_mismatch": 196,
+ "board_normal_recall": 0.6471,
+ "board_cough_recall": 0.8857,
+ "board_false_wz_T0.1665": 4,
+ "platt": [
+  1.6490071248463085,
+  -0.44575055520455614
+ ],
+ "teacher_auc": 0.7848
+}

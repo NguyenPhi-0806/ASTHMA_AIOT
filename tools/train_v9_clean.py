@@ -56,6 +56,7 @@ COUGHVID = os.environ.get("V10_COUGHVID", "/home/nht/retrain_work/data/cough")
 OUT = os.environ.get("V10_OUT", os.path.join(ROOT, "trainV10"))
 TAG = os.environ.get("V10_TAG", "v10")
 DROP_SPR = os.environ.get("V11_DROP_SPR", "0") == "1"  # v11: bo SPRsound
+NOISE_MIX_ICBHI = os.environ.get("V11_NOISE_ICBHI", "1") == "1"  # A/B: tron nhieu board vao ICBHI train
 SR, NS = D.SAMPLE_RATE, D.TOTAL_SAMPLES          # 16000, 80000 (5 s)
 SEED = 42
 TEST_PATIENT_FRAC = 0.20
@@ -340,7 +341,7 @@ def build(args):
                 raise ValueError(f"{source}/{partition} missing normal or wheeze: {labels}")
 
     # ---- 1) trich feature ----
-    X, Y, SPLIT, SRC, PAT = [], [], [], [], []
+    X, Y, SPLIT, SRC, PAT, IS_NOISY = [], [], [], [], [], []
     t0 = time.time()
     # Build the noise pool BEFORE processing any source. Held-out audio
     # must never contribute to training augmentation.
@@ -358,15 +359,16 @@ def build(args):
             break
     with open(os.path.join(OUT, "noise_manifest.json"), "w") as stream:
         json.dump({"policy": "board-normal-train-only; preloaded before all sources",
+                   "noise_mix_icbhi": NOISE_MIX_ICBHI,
                    "paths": noise_paths, "seed": SEED}, stream, indent=2)
 
     def add(y, lbl, split, src, pat, noise_it):
         """Them 1 cua so goc + ban tron nhieu (CHO CA 3 LOP nhu nhau)."""
-        X.append(mel(y)); Y.append(lbl); SPLIT.append(split); SRC.append(src); PAT.append(pat)
-        if split == "train" and noise_it is not None and len(noise_pool):
+        X.append(mel(y)); Y.append(lbl); SPLIT.append(split); SRC.append(src); PAT.append(pat); IS_NOISY.append(False)
+        if split == "train" and noise_it is not None and len(noise_pool) and (NOISE_MIX_ICBHI or src != "icbhi"):
             noise = noise_pool[int(noise_it.integers(len(noise_pool)))]
             z = mix_noise(y, noise, noise_it, float(noise_it.uniform(*SNR_RANGE)))
-            X.append(mel(z)); Y.append(lbl); SPLIT.append(split); SRC.append(src); PAT.append(pat)
+            X.append(mel(z)); Y.append(lbl); SPLIT.append(split); SRC.append(src); PAT.append(pat); IS_NOISY.append(True)
 
     for i, (path, lbl, pat, src) in enumerate(items):
         if src in ("icbhi", "sprsound", "coughvid"):
@@ -395,16 +397,19 @@ def build(args):
             SPLIT += [SPLIT[i] for i in keep] * (SPR_REPEAT - 1)
             SRC += [SRC[i] for i in keep] * (SPR_REPEAT - 1)
             PAT += [PAT[i] for i in keep] * (SPR_REPEAT - 1)
+            IS_NOISY += [IS_NOISY[i] for i in keep] * (SPR_REPEAT - 1)
     X = np.stack(X)
     Y = np.array(Y, np.int16)
     SPLIT = np.array(SPLIT)
     SRC = np.array(SRC)
     PAT = np.array(PAT)
+    IS_NOISY = np.array(IS_NOISY, dtype=bool)
     print(f"  xong: {X.shape} | nhan {np.bincount(Y).tolist()} | "
-          f"{time.time() - t0:.0f}s", flush=True)
+          f"noisy={int(IS_NOISY.sum())} | {time.time() - t0:.0f}s", flush=True)
 
     np.savez_compressed(os.path.join(OUT, "features.npz"),
-                        X=X, y=Y, split=SPLIT, source=SRC, patient=PAT)
+                        X=X, y=Y, split=SPLIT, source=SRC, patient=PAT,
+                        is_noisy=IS_NOISY)
     json.dump({"patients_test": sorted(test_p), "patients_val": sorted(val_p),
                "board_test": sorted(board_test), "seed": SEED},
               open(os.path.join(OUT, "split.json"), "w"), indent=1)

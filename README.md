@@ -40,15 +40,22 @@ Patient Node --AES-128-GCM/ESP-NOW--> Gateway --MQTT--> Dashboard Qt6
 - Plan 4 Dashboard: `docs/superpowers/plans/2026-10-12-dashboard.md`
 - Plan 5 Ops hardening: `docs/superpowers/plans/2026-10-16-ops-hardening.md`
 
-## Kết quả A/B ablation SPRsound (2026-11-19)
+## Kết quả đánh giá chuẩn 5-fold ICBHI sạch + phân tầng (2026-11-20)
 
-Chạy cùng tarball, cùng seed, cùng split (`SPLIT_HASH 795886c19817c241`,
-24 bệnh nhân / 2028 mẫu test). Bỏ SPRsound **không đổi đáng kể** hiệu năng
-ICBHI: wheeze AUC 0.6479 (giữ) vs 0.6461 (bỏ), wheeze recall 0.2454 cả hai.
-Chi tiết + ngưỡng calibrate: `colab_ab_result/AB_REPORT.md`.
+Đánh giá trên **118 bệnh nhân ICBHI (11.196 cửa sổ sạch 1×, 0 overlap, tỷ lệ wheeze đều 27.0%–27.2%/fold)** bằng `tools/train_kfold_patient.py`:
 
-Lưu ý: các số AUC ~0.83 của bản v10 cũ đến từ split cấp recording (ID `cv...`),
-không phải patient-disjoint — không dùng làm mốc so sánh.
+| Phiên bản | Kích thước ESP32 | Wheeze AUC (5-fold) | Normal recall | Precision @.3132 | Board cough recall |
+|---|---:|---:|---:|---:|---:|
+| Baseline (cấu hình v9/v11) | 104 KB | 0.6932 ± 0.0781 | 0.7393 ± 0.0944 | 0.4806 ± 0.0887 | ~0.88 |
+| `v12_reg` (Mixup + Jitter + L2 + Cosine) | 104.6 KB | 0.7192 ± 0.1155 | 0.8418 ± 0.0669 | 0.5509 ± 0.1498 | 0.8914 ± 0.0424 |
+| `v12_arch_final` (`3×5` + SE + Res + DualPool) | 175.5 KB | 0.7545 ± 0.0836 | 0.6639 ± 0.2777 | 0.5750 ± 0.1575 | 0.8800 ± 0.0470 |
+| `v13_m1` (+ Patient-balance + Joint ckpt + Focal) | 175.5 KB | 0.7650 ± 0.0870 | 0.8157 ± 0.1370 | 0.5660 ± 0.1309 | 0.9029 ± 0.0256 |
+| `v13_kd` (+ MobileNetV2 KD, chỉ ICBHI) | 175.5 KB | 0.7723 ± 0.0803 | 0.8632 ± 0.1277 | 0.5681 ± 0.0929 | 0.9086 ± 0.0239 |
+| **`v14_hflung` (+ HF_Lung_V1 + KD — Đang deploy)** | **175.5 KB** | **0.7856 ± 0.0924** | **0.9010 ± 0.0687** | **0.6162 ± 0.1276** | **0.9086 ± 0.0373** |
+
+- **Bản đang deploy (`v14_hflung`, 175,500 bytes float32, 0 op TFLM mới):** Platt `a=2.1993, b=-0.4706`, `T_ALERT=0.1665`, `T_CONFIRM=0.3132`, `AI_VAD_THRESH=0.035`. Chi tiết: `colab_v14_result/V14_REPORT.md` (Teacher MobileNetV2 5-fold đạt `0.8056 ± 0.0763`).
+- **Các A/B kiểm chứng trước đó:** bỏ SPRSound (`colab_ab_result/AB_REPORT.md`), `BOARD_REPEAT=2` vs `8` (`colab_board_result/BOARD_REPORT.md`), tắt `noise_pool` (`colab_noise_result/NOISE_REPORT.md`).
+- **Báo cáo phiên đo 2 tầng:** `dashboard/session_tracker.py` tự tổng hợp phiên 15 phút (`SESSION_WINDOW_SEC=900`, đổi `60` khi demo), tính `Wheeze Burden %` + SpO2 + ngữ cảnh PM2.5/độ ẩm, đẩy Firestore `sessions/` + FCM và hiển thị biểu đồ + xuất PDF/CSV trên `web/`.
 
 ## Vận hành thực tế (sau audit 2026-10-16)
 
