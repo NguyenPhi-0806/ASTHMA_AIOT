@@ -64,11 +64,15 @@
 - **Minh chứng:** `colab_board_result/BOARD_REPORT.md`, `colab_noise_result/NOISE_REPORT.md`.
 - **Giới hạn:** ~29% thở thường trên board nhầm sang `cough` (nhưng **không** báo nhầm `wheeze`); cần bổ sung thêm mẫu nhiễu phòng/tiếng nói đa dạng hơn từ INMP441 ở giai đoạn sau.
 
-### Q10. Tại sao giữ model Float32 (175.5 KB) mà không ép lượng tử hóa INT8?
-- **Kết luận:** ESP32-S3 N8R8 có sẵn 8 MB PSRAM và 8–16 MB Flash; bản Float32 chạy vừa khít và giữ 100% độ chính xác của mô hình 2 đầu ra (không suy hao lượng tử hóa).
-- **Số liệu:** Flash chỉ dùng `32.6%`, RAM nội `49.8%`, arena PSRAM `1.02 MB / 1.40 MB` (trên tổng 8 MB PSRAM).
-- **Minh chứng:** `Defense_Package/Hardware_Log_v14.txt`, `ASTHMA_AIOT/firmware/platformio.ini`.
-- **Giới hạn:** Thời gian suy luận Float32 lâu hơn INT8 (~2.5s/phiếu); INT8 là hướng tối ưu tốc độ nếu sau này cần thiết bị đeo chạy pin siêu tiết kiệm.
+### Q10. Tại sao giữ model Float32 (175.5 KB) mà không ép lượng tử hóa INT8? Nhóm có đo thử INT8 / INT16x8 / QAT chưa?
+- **Kết luận:** ESP32-S3 N8R8 có sẵn 8 MB PSRAM và 8–16 MB Flash nên bản Float32 chạy vừa khít và an toàn nhất cho đợt bảo vệ; đồng thời nhóm **đã khảo sát đầy đủ 4 biến thể** (`FP32`, `PTQ INT8`, `PTQ INT16x8`, `QAT INT8`) bằng `tf.lite.Interpreter` thật để sẵn sàng tối ưu tốc độ cho giai đoạn 2.
+- **Số liệu:** Bản FP32 hiện tại chỉ dùng `32.6%` Flash, `49.8%` RAM nội, arena `1.07 MB / 8 MB` PSRAM. Trong thực nghiệm lượng tử hóa trên 2.241 mẫu ICBHI sạch (Fold 0):
+  - `FP32`: `175.5 KB`, `AUC = 0.8735`, `Board cough = 91.4%`.
+  - `PTQ INT16x8` (thuần): `94.3 KB` (`-46.3%`), **`AUC = 0.8744` (`Δ = +0.0009`)**, `Normal recall = 94.2%`, `Board cough = 91.4%`, `0` op lạ.
+  - `PTQ INT8`: `82.6 KB` (`-52.9%`), **`AUC = 0.8701` (`Δ = -0.0034`)**, `Prec@.3132 = 67.1%` (sau fit lại Platt), `0` op lạ — là ứng viên số 1 để bật `esp-nn` SIMD rút độ trễ `CHECK` từ ~10s xuống ~3–4s.
+  - `QAT INT8` (STE 10 ep): `82.7 KB`, `AUC = 0.8667` (`Δ = -0.0068`) — chứng minh `PTQ INT8` per-channel hiệu chuẩn bằng 300 mẫu train phân tầng đã đủ tốt và cần fit lại Platt khi đổi sang INT8.
+- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_quant_result/quant_study_summary.json`, `Defense_Package/Hardware_Log_v14.txt`.
+- **Giới hạn:** Thời gian thực thi trên chip ESP32-S3 của `PTQ INT8` / `PTQ INT16x8` với `esp-nn` chưa nạp đo trực tiếp vì ưu tiên giữ firmware FP32 ổn định cho buổi bảo vệ.
 
 ---
 
