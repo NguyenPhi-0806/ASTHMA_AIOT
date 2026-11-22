@@ -19,4 +19,11 @@
 #define GW_ENV_PUB_MS 120000u  // ban tin moi truong len asthma/env (nhip song PWA)
 #define GW_TFT_INTERVAL_MS 500u
 #define GW_STATUS_INTERVAL_MS 60000u
+
+// Resilience & data freshness (khong ton them phan cung)
+#define GW_WDT_TIMEOUT_SEC 30u       // hardware Task Watchdog 30s
+#define GW_REPROBE_INTERVAL_MS 5000u // thu ket noi lai cam bien I2C loi moi 5s
+#define GW_SGP_WARMUP_MS 15000u      // SGP30 warm-up 15s truoc khi coi TVOC/eCO2 hop le
+#define GW_ENV_MAX_AGE_MS 30000u     // qua 30s khong doc duoc moi -> xoa bit hop le env
+#define GW_GPS_MAX_AGE_MS 15000u     // qua 15s khong co fix moi -> xoa bit hop le GPS
 #endif

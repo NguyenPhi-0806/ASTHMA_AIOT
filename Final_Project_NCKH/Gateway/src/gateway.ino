@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_task_wdt.h>
 #include <Wire.h>
 
 #include "secure_link.h"
@@ -92,6 +93,8 @@ static void on_recv(const uint8_t *mac, const uint8_t *data, int len) {
 
 // Drain event da ACCEPT -> JSON -> MQTT. Chay trong loop (context WiFi an toan).
 static void drain_events(void) {
+    uint32_t now = millis();
+    env_prune_stale(&s_env, now, GW_ENV_MAX_AGE_MS, GW_GPS_MAX_AGE_MS);
     while (s_pend_head != s_pend_tail) {
         Node_Payload_t pl = s_pend_payload[s_pend_head];
         uint32_t seq = s_pend_seq[s_pend_head];
@@ -118,7 +121,7 @@ static void gps_poll(void) {
             char utc[16];
             int fix = 0;
             if (gps_parse_sentence(s_gps_line, &lat, &lon, utc, sizeof(utc), &fix) && fix) {
-                env_set_gps(&s_env, 1, lat, lon, utc);
+                env_set_gps_at(&s_env, 1, lat, lon, utc, millis());
             }
             s_gps_len = 0;
         } else if (c != '\r' && s_gps_len < (int)sizeof(s_gps_line) - 1) {
@@ -162,13 +165,18 @@ void setup() {
     GpsSerial.begin(9600, SERIAL_8N1, GW_GPS_RX, GW_GPS_TX);  // NEO-M8N
 
     uplink_init();
+    esp_task_wdt_init(GW_WDT_TIMEOUT_SEC, true);
+    esp_task_wdt_add(NULL);
     s_last_env = millis();
     s_last_status = millis();
     s_last_envpub = millis();
-    Serial.println("[GW] ready");
+    Serial.printf("[GW] ready (WDT=%us reprobe=%ums env_ttl=%ums gps_ttl=%ums)\n",
+                  (unsigned)GW_WDT_TIMEOUT_SEC, (unsigned)GW_REPROBE_INTERVAL_MS,
+                  (unsigned)GW_ENV_MAX_AGE_MS, (unsigned)GW_GPS_MAX_AGE_MS);
 }
 
 void loop() {
+    esp_task_wdt_reset();
     uint32_t now = millis();
 
     uplink_poll(now);
@@ -181,6 +189,7 @@ void loop() {
         uint8_t ch = WiFi.channel();
         if (ch != 0) esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
     }
+    env_sensors_reprobe(now);
     gps_poll();
     drain_events();
     if (s_flag_drop) { s_flag_drop = false; Serial.println("[GW] DROP (tag/type)"); }
@@ -188,14 +197,9 @@ void loop() {
 
     if (now - s_last_env >= GW_ENV_INTERVAL_MS) {
         s_last_env = now;
-        EnvSnapshot_t fresh;
-        env_read_all(&fresh);
-        // Giu GPS (doc lien tuc) neu ban moi chua co fix.
-        fresh.valid_mask |= (s_env.valid_mask & SENSOR_GPS_BIT3);
-        fresh.lat = s_env.lat; fresh.lon = s_env.lon;
-        memcpy(fresh.utc, s_env.utc, sizeof(fresh.utc));
-        s_env = fresh;
+        env_read_all_at(&s_env, now);
     }
+    env_prune_stale(&s_env, now, GW_ENV_MAX_AGE_MS, GW_GPS_MAX_AGE_MS);
 
     // Ban tin moi truong dinh ky -> asthma/env (nhip song cho PWA, 2 phut/lan).
     // Best-effort: offline thi bo, khong xep hang (uplink_publish_env).
@@ -209,14 +213,15 @@ void loop() {
 
     if (now - s_last_status >= GW_STATUS_INTERVAL_MS) {
         s_last_status = now;
-        char st[224];  // du cho qdrop/ack_fail (snprintf cat an toan neu tran)
+        char st[256];  // du cho qdrop/ack_fail/reprobes (snprintf cat an toan neu tran)
         snprintf(st, sizeof(st),
                  "{\"uptime_ms\":%lu,\"events\":%lu,\"dups\":%lu,\"drops\":%lu,"
                  "\"pub_ok\":%lu,\"pub_pending\":%lu,\"qdrop\":%d,\"ack_fail\":%lu,"
-                 "\"wifi\":%d,\"mqtt\":%d}",
+                 "\"reprobes\":%lu,\"wifi\":%d,\"mqtt\":%d}",
                  (unsigned long)now, (unsigned long)s_events, (unsigned long)s_dups,
                  (unsigned long)s_drops, (unsigned long)s_pub_ok, (unsigned long)s_pub_pending,
                  uplink_queue_dropped(), (unsigned long)s_ack_fail,
+                 (unsigned long)env_sensors_reprobe_count(),
                  WiFi.status() == WL_CONNECTED, uplink_connected());
         uplink_publish_status(st);
     }
