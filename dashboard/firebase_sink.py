@@ -120,13 +120,28 @@ class FirebaseSink:
             return
         self._broadcast(self._message, payload)
 
+    def _to_sdk_message(self, msg_dict):
+        """Wrap dict thanh firebase_admin.messaging.Message khi dung SDK that;
+        giu nguyen dict cho mock don gian trong unit test."""
+        msg_cls = getattr(self._messaging, "Message", None)
+        notif_cls = getattr(self._messaging, "Notification", None)
+        if msg_cls is not None and notif_cls is not None:
+            n = msg_dict.get("notification") or {}
+            data = {str(k): str(v) for k, v in (msg_dict.get("data") or {}).items()}
+            return msg_cls(
+                token=msg_dict["token"],
+                notification=notif_cls(title=n.get("title", ""), body=n.get("body", "")),
+                data=data,
+            )
+        return msg_dict
+
     def _broadcast(self, builder, payload):
         for doc in self._db.collection_group(TOKENS_COLLECTION_GROUP).stream():
             token = doc.to_dict().get("token")
             if not token:
                 continue
             try:
-                self._messaging.send(builder(token, payload))
+                self._messaging.send(self._to_sdk_message(builder(token, payload)))
                 self.sent += 1
             except Exception as e:
                 if _is_dead_token(e):

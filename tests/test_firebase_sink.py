@@ -164,3 +164,42 @@ def test_transient_error_retried_once():
     s.flush()
     assert s.failed == 0  # lan dau loi, retry thanh cong
     assert any(p == "alerts" for p, _, _ in db.writes)
+
+
+def test_real_sdk_message_wrapper():
+    """Khi messaging la firebase_admin.messaging that (co Message & Notification),
+    FirebaseSink phai boc dict thanh doi tuong Message thay vi truyen dict tho."""
+    from dashboard.firebase_sink import FirebaseSink
+
+    class _FakeNotification:
+        def __init__(self, title, body):
+            self.title, self.body = title, body
+
+    class _FakeMessage:
+        def __init__(self, token, notification, data):
+            self.token, self.notification, self.data = token, notification, data
+
+    class _RealLikeMessaging:
+        Message = _FakeMessage
+        Notification = _FakeNotification
+
+        def __init__(self):
+            self.sent = []
+
+        def send(self, msg):
+            assert isinstance(msg, _FakeMessage), "firebase_admin.messaging.send requires Message!"
+            assert isinstance(msg.notification, _FakeNotification)
+            self.sent.append(msg)
+
+    db = _DB(tokens=["tok_real"])
+    m = _RealLikeMessaging()
+    s = FirebaseSink(db, m)
+    s.on_alert({"kind": "wheeze", "level": "high", "conf": 86, "node_id": "aa"})
+    s.on_session({"window_sec": 900, "risk": "moderate", "risk_label": "Theo doi",
+                  "wheeze_burden_pct": 12.5, "n_wheeze": 2, "n_cough": 1})
+    s.flush()
+    assert len(m.sent) == 2
+    assert m.sent[0].token == "tok_real"
+    assert "khò khè" in m.sent[0].notification.title.lower()
+    assert m.sent[1].data["kind"] == "session"
+

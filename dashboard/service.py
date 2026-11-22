@@ -13,6 +13,23 @@ from dashboard.firebase_sink import FirebaseSink  # noqa: E402
 from dashboard.mqtt_bridge import Bridge  # noqa: E402
 from dashboard.session_tracker import DEFAULT_WINDOW_SEC, SessionTracker  # noqa: E402
 from dashboard.store import Store  # noqa: E402
+from dashboard.telegram_sink import TelegramSink  # noqa: E402
+
+DEFAULT_GW_OFFLINE_SEC = 600  # 10 phut khong nhan ban tin env/event -> canh bao mat ket noi
+
+
+def _fanout(*callbacks):
+    fns = [fn for fn in callbacks if fn is not None]
+    if not fns:
+        return None
+    if len(fns) == 1:
+        return fns[0]
+
+    def _call(payload):
+        for fn in fns:
+            fn(payload)
+
+    return _call
 
 
 def build(config):
@@ -52,39 +69,72 @@ def main():
     host = os.environ.get("GW_MQTT_HOST", "127.0.0.1")
     port = int(os.environ.get("GW_MQTT_PORT", "1883"))
     win_sec = int(os.environ.get("SESSION_WINDOW_SEC", str(DEFAULT_WINDOW_SEC)))
-    sink = FirebaseSink.from_env()
-    if sink is None:
-        print("[SVC] chay local, khong sink: thieu FIREBASE_PROJECT_ID / GOOGLE_APPLICATION_CREDENTIALS", flush=True)
-    else:
-        sink.start()
-    store, bridge = build({"host": host, "port": port,
-                           "session_window_sec": win_sec,
-                           "on_event": sink.on_event if sink else None,
-                           "on_alert": sink.on_alert if sink else None,
-                           "on_env": sink.on_env if sink else None,
-                           "on_session": sink.on_session if sink else None})
+    offline_sec = int(os.environ.get("GW_OFFLINE_SEC", str(DEFAULT_GW_OFFLINE_SEC)))
+
+    fb_sink = FirebaseSink.from_env()
+    tg_sink = TelegramSink.from_env()
+    active_names = []
+    if fb_sink is not None:
+        fb_sink.start()
+        active_names.append("firebase")
+    if tg_sink is not None:
+        tg_sink.start()
+        active_names.append("telegram")
+    if not active_names:
+        print("[SVC] chay local, khong sink: thieu FIREBASE_* va TELEGRAM_*", flush=True)
+
+    last_gw_seen = [None, "gateway"]  # [monotonic_ts, gw_id]
+
+    def _mark_seen(payload):
+        gid = payload.get("gw_id") or payload.get("node_id") or last_gw_seen[1]
+        last_gw_seen[0] = time.monotonic()
+        last_gw_seen[1] = gid
+        if tg_sink is not None:
+            tg_sink.on_online(gid)
+
+    store, bridge = build({
+        "host": host,
+        "port": port,
+        "session_window_sec": win_sec,
+        "on_event": _fanout(_mark_seen, fb_sink.on_event if fb_sink else None),
+        "on_alert": _fanout(fb_sink.on_alert if fb_sink else None,
+                            tg_sink.on_alert if tg_sink else None),
+        "on_env": _fanout(_mark_seen, fb_sink.on_env if fb_sink else None),
+        "on_session": _fanout(fb_sink.on_session if fb_sink else None,
+                              tg_sink.on_session if tg_sink else None),
+    })
     tracker = store.session_tracker
     bridge.start()
     print("[SVC] MQTT %s:%s sink=%s session_window=%ds"
-          % (host, port, "on" if sink else "off", win_sec), flush=True)
+          % (host, port, "+".join(active_names) if active_names else "off", win_sec), flush=True)
     last_log = time.monotonic()
     try:
         while True:
             time.sleep(1)
+            now_m = time.monotonic()
             if tracker is not None:
                 tracker.flush_expired()
-            if sink is not None and time.monotonic() - last_log >= 60:
-                last_log = time.monotonic()
-                print("[SVC] events=%d dropped=%d failed=%d"
-                      % (sink.sent, sink.dropped, sink.failed), flush=True)
+            if (tg_sink is not None and last_gw_seen[0] is not None
+                    and now_m - last_gw_seen[0] >= offline_sec):
+                tg_sink.on_offline(last_gw_seen[1], now_m - last_gw_seen[0])
+            if (fb_sink is not None or tg_sink is not None) and now_m - last_log >= 60:
+                last_log = now_m
+                parts = []
+                if fb_sink is not None:
+                    parts.append("fb(sent=%d drop=%d fail=%d)" % (fb_sink.sent, fb_sink.dropped, fb_sink.failed))
+                if tg_sink is not None:
+                    parts.append("tg(sent=%d drop=%d fail=%d)" % (tg_sink.sent, tg_sink.dropped, tg_sink.failed))
+                print("[SVC] " + " ".join(parts), flush=True)
     except KeyboardInterrupt:
         pass
     finally:
         bridge.stop()
         if tracker is not None:
             tracker.flush_all()
-        if sink is not None:
-            sink.close()
+        if fb_sink is not None:
+            fb_sink.close()
+        if tg_sink is not None:
+            tg_sink.close()
     return 0
 
 
