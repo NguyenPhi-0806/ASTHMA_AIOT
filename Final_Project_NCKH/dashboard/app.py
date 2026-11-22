@@ -174,14 +174,21 @@ except ImportError:
 
 if _QT_AVAILABLE:
     class DemoController(_QObject):
-        """Dieu khien gia lap realtime tu giao dien QML (nut Gia lap +1 / Auto Demo)."""
+        """Dieu khien gia lap realtime & xuat bao cao CSV/JSON tu giao dien QML."""
         autoChanged = _Signal()
+        exportChanged = _Signal()
 
-        def __init__(self, store, win, state_fn=None, interval_ms=2000):
+        def __init__(self, store, win, state_fn=None, interval_ms=2000, db=None, export_dir=None):
             super().__init__()
             self._store = store
             self._win = win
             self._state_fn = state_fn or (lambda: "DEMO")
+            self._db = db
+            self._export_dir = export_dir or os.environ.get(
+                "DASHBOARD_EXPORT_DIR",
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "exports"),
+            )
+            self._export_notice = ""
             self._step = 0
             self._auto = False
             self._timer = _QTimer(self)
@@ -192,11 +199,15 @@ if _QT_AVAILABLE:
         def autoRunning(self):
             return self._auto
 
+        @_Property(str, notify=exportChanged)
+        def exportNotice(self):
+            return self._export_notice
+
         @_Slot()
         def stepDemo(self):
             inject_demo_step(self._store, self._step)
             self._step += 1
-            push_to_window(self._win, self._store, self._state_fn())
+            push_to_window(self._win, self._store, self._state_fn(), db=self._db)
 
         @_Slot()
         def toggleAutoDemo(self):
@@ -207,6 +218,45 @@ if _QT_AVAILABLE:
                 self._timer.start()
                 self._auto = True
             self.autoChanged.emit()
+
+        @_Slot(str, result=str)
+        def exportCsv(self, table="events"):
+            if self._db is None:
+                self._export_notice = "Chưa bật kho SQLite (DASHBOARD_DB=off)"
+                self.exportChanged.emit()
+                return ""
+            import datetime
+            ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            out_path = os.path.join(self._export_dir, f"asthma_{table}_{ts}.csv")
+            try:
+                n = self._db.export_csv(out_path, table=table)
+                self._export_notice = f"Đã xuất {n} dòng → exports/{os.path.basename(out_path)}"
+            except Exception as e:
+                self._export_notice = f"Lỗi xuất CSV: {e}"
+                out_path = ""
+            self.exportChanged.emit()
+            return out_path
+
+        @_Slot(result=str)
+        def exportJson(self):
+            if self._db is None:
+                self._export_notice = "Chưa bật kho SQLite (DASHBOARD_DB=off)"
+                self.exportChanged.emit()
+                return ""
+            import datetime
+            ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            out_path = os.path.join(self._export_dir, f"asthma_report_{ts}.json")
+            try:
+                cnt = self._db.export_json(out_path)
+                self._export_notice = (
+                    f"Đã xuất JSON ({cnt['events']} sk, {cnt['alerts']} cb) → "
+                    f"exports/{os.path.basename(out_path)}"
+                )
+            except Exception as e:
+                self._export_notice = f"Lỗi xuất JSON: {e}"
+                out_path = ""
+            self.exportChanged.emit()
+            return out_path
 
         def stop(self):
             if self._auto:
@@ -290,7 +340,7 @@ def _view_ts(e):
     return ""
 
 
-def push_to_window(win, store, broker_state="offline"):
+def push_to_window(win, store, broker_state="offline", db=None):
     """Day store -> QML root props. QML tu refresh (property var co notify mac dinh)."""
     events, alerts, status = store.snapshot()  # snapshot duoi lock (paho thread ghi song song)
     now_ts = events[0].get("gw_ts_ms") if events else None
@@ -305,6 +355,19 @@ def push_to_window(win, store, broker_state="offline"):
     win.setProperty("envData", env_view)
     win.setProperty("sensorChips", _decode_sensor_chips(mask))
     win.setProperty("sessionReport", _view_session_report(events, env_view))
+    if db is not None:
+        c = db.counts()
+        db_stats = {
+            "enabled": True,
+            "path": db.path,
+            "events": c["events"],
+            "alerts": c["alerts"],
+            "env": c["env"],
+            "sessions": c["sessions"],
+        }
+    else:
+        db_stats = {"enabled": False, "path": "", "events": 0, "alerts": 0, "env": 0, "sessions": 0}
+    win.setProperty("dbStats", db_stats)
     win.setProperty("status", {
         "broker": broker_state.upper(),
         "events": len(events),
@@ -330,6 +393,7 @@ def run_smoke(demo=False):
     from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
     from PySide6.QtCore import QTimer, QUrl
 
+    from dashboard.history_db import HistoryDB
     from dashboard.store import Store, parse_record
     app = QApplication([])
     engine = QQmlApplicationEngine()
@@ -340,7 +404,8 @@ def run_smoke(demo=False):
     if win is None:
         print("SMOKE FAIL:", comp.errors())
         return 1
-    s = Store()
+    db = HistoryDB(":memory:")
+    s = Store(on_event=db.on_event, on_alert=db.on_alert, on_env=db.on_env)
     if demo:
         for i in range(len(DEMO_STEPS)):
             inject_demo_step(s, i)
@@ -349,11 +414,12 @@ def run_smoke(demo=False):
         for r in SELFTEST_RECORDS:
             s.add(parse_record(r))
         broker_state = "OFFLINE"
-    ctrl = DemoController(s, win, state_fn=lambda: broker_state)
+    ctrl = DemoController(s, win, state_fn=lambda: broker_state, db=db)
     win.setProperty("demoCtrl", ctrl)
-    push_to_window(win, s, broker_state)
+    push_to_window(win, s, broker_state, db=db)
     QTimer.singleShot(800, app.quit)
     app.exec()
+    db.close()
     print("SMOKE ok")
     return 0
 
@@ -373,10 +439,12 @@ def main():
     from PySide6.QtWidgets import QApplication
     from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
     from PySide6.QtCore import QTimer, QUrl
+    from dashboard.history_db import HistoryDB
     from dashboard.store import Store
 
     if demo_mode:
-        store = Store()
+        db = HistoryDB(":memory:")
+        store = Store(on_event=db.on_event, on_alert=db.on_alert, on_env=db.on_env)
         bridge = None
     else:
         from dashboard.mqtt_bridge import Bridge
@@ -387,7 +455,13 @@ def main():
             os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "dashboard_store.json"),
         )
-        store = Store(path=store_path)  # restart khong mat lich su
+        db = HistoryDB.from_env()
+        store = Store(
+            path=store_path,
+            on_event=db.on_event if db else None,
+            on_alert=db.on_alert if db else None,
+            on_env=db.on_env if db else None,
+        )  # restart khong mat lich su + ghi SQLite WAL dai han
         bridge = Bridge(store, broker, port)
         bridge.start()
 
@@ -401,10 +475,12 @@ def main():
         print("QML load failed:", comp.errors(), file=sys.stderr)
         if bridge is not None:
             bridge.stop()
+        if db is not None:
+            db.close()
         return 1
 
     state_fn = (lambda: "DEMO") if demo_mode else (lambda: bridge.state)
-    ctrl = DemoController(store, win, state_fn=state_fn)
+    ctrl = DemoController(store, win, state_fn=state_fn, db=db)
     win.setProperty("demoCtrl", ctrl)
 
     tick = 0
@@ -412,7 +488,7 @@ def main():
     def refresh():
         nonlocal tick
         tick += 1
-        push_to_window(win, store, state_fn())
+        push_to_window(win, store, state_fn(), db=db)
         if bridge is not None and tick % 10 == 0:  # ~5s/lan, khong ghi disk moi 500ms
             store.save()
 
@@ -429,6 +505,8 @@ def main():
     if bridge is not None:
         store.save()  # giu lich su truoc khi thoat
         bridge.stop()
+    if db is not None:
+        db.close()
     return rc
 
 

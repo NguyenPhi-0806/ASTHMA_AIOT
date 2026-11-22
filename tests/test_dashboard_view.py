@@ -61,3 +61,34 @@ def test_sensor_chips_env_view_and_demo_steps():
     assert "PM2.5" in rep["env_note"]
 
 
+def test_demo_controller_export_csv_and_json(tmp_path):
+    from dashboard.app import _QT_AVAILABLE, DemoController, inject_demo_step
+    from dashboard.history_db import HistoryDB
+    from dashboard.store import Store
+
+    if not _QT_AVAILABLE:
+        return
+
+    class _FakeWin:
+        def __init__(self):
+            self.props = {}
+
+        def setProperty(self, k, v):
+            self.props[k] = v
+
+    db = HistoryDB(":memory:")
+    s = Store(on_event=db.on_event, on_alert=db.on_alert, on_env=db.on_env)
+    win = _FakeWin()
+    ctrl = DemoController(s, win, state_fn=lambda: "DEMO", db=db, export_dir=str(tmp_path))
+    for _ in range(5):
+        ctrl.stepDemo()
+
+    assert win.props["dbStats"]["events"] == 5
+    csv_path = ctrl.exportCsv("events")
+    assert csv_path.endswith(".csv") and "Đã xuất 5 dòng" in ctrl.exportNotice
+    json_path = ctrl.exportJson()
+    assert json_path.endswith(".json") and "Đã xuất JSON" in ctrl.exportNotice
+    db.close()
+
+
+

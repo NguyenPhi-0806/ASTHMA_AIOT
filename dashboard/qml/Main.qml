@@ -56,6 +56,9 @@ ApplicationWindow {
         uptime_ms: 0, pub_ok: 0, pub_pending: 0,
         qdrop: 0, ack_fail: 0, reprobes: 0, wifi: 0, mqtt: 0
     })
+    property var dbStats: ({
+        enabled: false, path: "", events: 0, alerts: 0, env: 0, sessions: 0
+    })
     property var demoCtrl: null
     property int pageIndex: 0
 
@@ -793,8 +796,123 @@ ApplicationWindow {
                 }
 
                 // ==================== PAGE 1: SỰ KIỆN & CẢNH BÁO ====================
-                RowLayout {
-                    spacing: 12
+                ColumnLayout {
+                    spacing: 10
+
+                    // Thanh xuat du lieu SQLite -> CSV / JSON
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 48
+                        radius: 10
+                        color: theme.surface
+                        border.width: 1
+                        border.color: theme.border
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 8
+
+                            Text {
+                                text: "Kho SQLite: " + (root.dbStats.events || 0) + " sự kiện · " + (root.dbStats.alerts || 0) + " cảnh báo"
+                                color: theme.text
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+
+                            Text {
+                                visible: root.demoCtrl && root.demoCtrl.exportNotice !== ""
+                                text: root.demoCtrl ? root.demoCtrl.exportNotice : ""
+                                color: theme.green
+                                font.pixelSize: 11
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                            }
+
+                            Item {
+                                visible: !(root.demoCtrl && root.demoCtrl.exportNotice !== "")
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                implicitHeight: 28
+                                implicitWidth: csvEvLbl.implicitWidth + 18
+                                radius: 6
+                                color: theme.blueSoft
+                                border.width: 1
+                                border.color: theme.blue
+                                opacity: (root.demoCtrl && root.dbStats.enabled) ? 1.0 : 0.45
+                                Text {
+                                    id: csvEvLbl
+                                    anchors.centerIn: parent
+                                    text: "Xuất CSV Sự kiện"
+                                    color: theme.blue
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: Boolean(root.demoCtrl && root.dbStats.enabled)
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.demoCtrl.exportCsv("events")
+                                }
+                            }
+
+                            Rectangle {
+                                implicitHeight: 28
+                                implicitWidth: csvAlLbl.implicitWidth + 18
+                                radius: 6
+                                color: theme.amberSoft
+                                border.width: 1
+                                border.color: theme.amber
+                                opacity: (root.demoCtrl && root.dbStats.enabled) ? 1.0 : 0.45
+                                Text {
+                                    id: csvAlLbl
+                                    anchors.centerIn: parent
+                                    text: "Xuất CSV Cảnh báo"
+                                    color: theme.amber
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: Boolean(root.demoCtrl && root.dbStats.enabled)
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.demoCtrl.exportCsv("alerts")
+                                }
+                            }
+
+                            Rectangle {
+                                implicitHeight: 28
+                                implicitWidth: jsonLbl.implicitWidth + 18
+                                radius: 6
+                                color: theme.greenSoft
+                                border.width: 1
+                                border.color: theme.green
+                                opacity: (root.demoCtrl && root.dbStats.enabled) ? 1.0 : 0.45
+                                Text {
+                                    id: jsonLbl
+                                    anchors.centerIn: parent
+                                    text: "Xuất JSON Báo cáo"
+                                    color: theme.green
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: Boolean(root.demoCtrl && root.dbStats.enabled)
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.demoCtrl.exportJson()
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 12
 
                     // Events list
                     Rectangle {
@@ -963,6 +1081,7 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -1221,6 +1340,29 @@ ApplicationWindow {
 
                             Text {
                                 text: "Lệnh chạy: python3 dashboard/app.py (MQTT thực)  |  python3 dashboard/app.py --demo (Giả lập tự động)"
+                                color: theme.text2
+                                font.pixelSize: 12
+                            }
+
+                            Rectangle { Layout.fillWidth: true; height: 1; color: theme.border }
+
+                            Text {
+                                text: "Kho lưu lịch sử SQLite (WAL): "
+                                      + (root.dbStats.enabled
+                                         ? ((root.dbStats.path === ":memory:" ? "Bộ nhớ tạm (:memory: — chế độ Demo)" : root.dbStats.path))
+                                         : "Đang tắt (DASHBOARD_DB=off)")
+                                color: theme.text
+                                font.pixelSize: 12
+                                font.bold: true
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+
+                            Text {
+                                text: "Bản ghi đã lưu — Sự kiện: " + (root.dbStats.events || 0)
+                                      + "  |  Cảnh báo: " + (root.dbStats.alerts || 0)
+                                      + "  |  Môi trường: " + (root.dbStats.env || 0)
+                                      + "  |  Phiên 2 tầng: " + (root.dbStats.sessions || 0)
                                 color: theme.text2
                                 font.pixelSize: 12
                             }
