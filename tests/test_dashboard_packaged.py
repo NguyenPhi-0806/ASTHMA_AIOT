@@ -5,7 +5,17 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "Final_Project_NCKH", "dashboard")
 LIVE = os.path.join(ROOT, "dashboard")
-FILES = ["store.py", "app.py", "mqtt_bridge.py", "qml/Main.qml"]
+FILES = [
+    "store.py",
+    "app.py",
+    "mqtt_bridge.py",
+    "session_tracker.py",
+    "qml/Main.qml",
+    "qml/components/Theme.qml",
+    "qml/components/Sparkline.qml",
+    "qml/components/MetricTile.qml",
+    "qml/components/SensorChip.qml",
+]
 
 
 def test_dong_goi_chay_duoc_theo_readme():
