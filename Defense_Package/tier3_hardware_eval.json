@@ -1,31 +1,31 @@
 {
-  "generated_at": "2026-11-21T03:02:56+07:00",
+  "generated_at": "2026-11-23T00:45:52+07:00",
   "port": "/dev/ttyACM0",
   "firmware_env": "esp32dev (v15_qfriendly QAT INT8 + ESP-NN S3 SIMD)",
   "ambient_vad_eval": {
     "duration_sec": 20,
     "vad_thresh_firmware": 0.035,
     "rms": {
-      "n": 3,
-      "min": 0.009,
-      "median": 0.012,
-      "mean": 0.01533,
-      "std": 0.0085,
-      "p95": 0.025,
-      "max": 0.025
+      "n": 2,
+      "min": 0.01,
+      "median": 0.1235,
+      "mean": 0.1235,
+      "std": 0.16051,
+      "p95": 0.237,
+      "max": 0.237
     },
     "peak": {
-      "n": 3,
-      "min": 747.0,
-      "median": 847.0,
-      "mean": 1215.0,
-      "std": 725.72171,
-      "p95": 2051.0,
-      "max": 2051.0
+      "n": 2,
+      "min": 453.0,
+      "median": 7301.0,
+      "mean": 7301.0,
+      "std": 9684.53448,
+      "p95": 14149.0,
+      "max": 14149.0
     },
-    "total_overruns": 3,
-    "n_exceed_vad_thresh": 0,
-    "false_vad_rate": 0.0
+    "total_overruns": 0,
+    "n_exceed_vad_thresh": 1,
+    "false_vad_rate": 0.5
   },
   "live_check_summary": {
     "n_checks": 8,
@@ -39,58 +39,58 @@
       "n": 8,
       "min": 301.0,
       "median": 302.0,
-      "mean": 301.875,
-      "std": 0.35355,
+      "mean": 301.75,
+      "std": 0.46291,
       "p95": 302.0,
       "max": 302.0
     },
     "blk_cham_ms": {
-      "n": 8,
-      "min": 6095.0,
-      "median": 6096.0,
-      "mean": 6096.5,
-      "std": 1.41421,
-      "p95": 6099.0,
-      "max": 6099.0
+      "n": 7,
+      "min": 3785.0,
+      "median": 3786.0,
+      "mean": 3785.71429,
+      "std": 0.48795,
+      "p95": 3786.0,
+      "max": 3786.0
     },
     "arena_bytes": [
-      217196
+      218232
     ],
     "p_normal": {
       "n": 8,
-      "min": 0.755,
-      "median": 0.879,
-      "mean": 0.86613,
-      "std": 0.05041,
-      "p95": 0.91,
-      "max": 0.91
+      "min": 0.837,
+      "median": 0.8785,
+      "mean": 0.88025,
+      "std": 0.02742,
+      "p95": 0.915,
+      "max": 0.915
     },
     "p_cough": {
       "n": 8,
-      "min": 0.027,
-      "median": 0.035,
-      "mean": 0.03712,
-      "std": 0.00849,
-      "p95": 0.054,
-      "max": 0.054
+      "min": 0.035,
+      "median": 0.039,
+      "mean": 0.03862,
+      "std": 0.00325,
+      "p95": 0.042,
+      "max": 0.042
     },
     "p_wheeze_platt": {
       "n": 8,
       "min": 0.004,
-      "median": 0.012,
-      "mean": 0.015,
-      "std": 0.01013,
-      "p95": 0.033,
-      "max": 0.033
+      "median": 0.006,
+      "mean": 0.00725,
+      "std": 0.00315,
+      "p95": 0.013,
+      "max": 0.013
     },
     "rms_hot": {
       "n": 8,
-      "min": 0.022,
-      "median": 0.0326,
-      "mean": 0.03356,
-      "std": 0.00893,
-      "p95": 0.0437,
-      "max": 0.0437
+      "min": 0.0336,
+      "median": 0.0491,
+      "mean": 0.05366,
+      "std": 0.01812,
+      "p95": 0.0831,
+      "max": 0.0831
     },
     "floored_pct": {
       "n": 8,
@@ -107,115 +107,142 @@
       "trial": 1,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 90.4,
-        "pwr": 1.149,
+        "conf_pct": 85.9,
+        "pwr": 1.343,
         "lat_ms": 302,
-        "arena_bytes": 217196,
-        "q_depth": 1,
+        "arena_bytes": 218232,
+        "q_depth": 0,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6099,
+        "blk_cham_ms": 3786,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 1311,
-        "rms_hot": 0.0262,
+        "peak": 2078,
+        "rms_hot": 0.0336,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -40.6,
+        "mel_min_db": -42.0,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.904,
-        "p_cough": 0.027,
-        "p_wheeze": 0.011
+        "p_normal": 0.859,
+        "p_cough": 0.042,
+        "p_wheeze": 0.013
       }
     },
     {
       "trial": 2,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 89.3,
-        "pwr": 1.06,
-        "lat_ms": 302,
-        "arena_bytes": 217196,
-        "q_depth": 2,
+        "conf_pct": 91.5,
+        "pwr": 0.445,
+        "lat_ms": 301,
+        "arena_bytes": 218232,
+        "q_depth": 1,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6095,
+        "blk_cham_ms": 3785,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 1838,
-        "rms_hot": 0.0291,
+        "peak": 2994,
+        "rms_hot": 0.0377,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -51.9,
+        "mel_min_db": -41.3,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.893,
-        "p_cough": 0.031,
-        "p_wheeze": 0.011
+        "p_normal": 0.915,
+        "p_cough": 0.035,
+        "p_wheeze": 0.004
       }
     },
     {
       "trial": 3,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 87.3,
-        "pwr": 1.343,
+        "conf_pct": 90.1,
+        "pwr": 0.554,
         "lat_ms": 302,
-        "arena_bytes": 217196,
-        "q_depth": 3,
+        "arena_bytes": 218232,
+        "q_depth": 2,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6097,
+        "blk_cham_ms": 3786,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 1771,
-        "rms_hot": 0.022,
+        "peak": 1929,
+        "rms_hot": 0.0407,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -43.2,
+        "mel_min_db": -36.8,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.873,
+        "p_normal": 0.901,
         "p_cough": 0.035,
-        "p_wheeze": 0.013
+        "p_wheeze": 0.006
       }
     },
     {
       "trial": 4,
       "ai": {
         "event": "NORMAL",
+        "conf_pct": 87.1,
+        "pwr": 0.894,
+        "lat_ms": 301,
+        "arena_bytes": 218232,
+        "q_depth": 3,
+        "drops": 0
+      },
+      "tim": null,
+      "gatewhy": {
+        "q": 0,
+        "peak": 3815,
+        "rms_hot": 0.0474,
+        "q_min_rms": 0.006,
+        "voice_pct": 100.0,
+        "gap_sec": 0.03,
+        "mel_min_db": -40.2,
+        "mel_max_db": 0.0,
+        "floored_pct": 0.0,
+        "p_normal": 0.871,
+        "p_cough": 0.039,
+        "p_wheeze": 0.009
+      }
+    },
+    {
+      "trial": 5,
+      "ai": {
+        "event": "NORMAL",
         "conf_pct": 91.0,
-        "pwr": 0.396,
+        "pwr": 0.351,
         "lat_ms": 302,
-        "arena_bytes": 217196,
+        "arena_bytes": 218232,
         "q_depth": 4,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6096,
+        "blk_cham_ms": 3786,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 1378,
-        "rms_hot": 0.0255,
+        "peak": 3029,
+        "rms_hot": 0.0508,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -46.0,
+        "mel_min_db": -40.6,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
         "p_normal": 0.91,
@@ -224,123 +251,93 @@
       }
     },
     {
-      "trial": 5,
+      "trial": 6,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 87.3,
-        "pwr": 2.792,
+        "conf_pct": 86.3,
+        "pwr": 0.614,
         "lat_ms": 302,
-        "arena_bytes": 217196,
+        "arena_bytes": 218232,
         "q_depth": 5,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6095,
+        "blk_cham_ms": 3786,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 2492,
-        "rms_hot": 0.0426,
+        "peak": 4290,
+        "rms_hot": 0.0594,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -54.2,
+        "mel_min_db": -36.9,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.873,
-        "p_cough": 0.035,
-        "p_wheeze": 0.028
-      }
-    },
-    {
-      "trial": 6,
-      "ai": {
-        "event": "NORMAL",
-        "conf_pct": 75.5,
-        "pwr": 3.315,
-        "lat_ms": 302,
-        "arena_bytes": 217196,
-        "q_depth": 6,
-        "drops": 0
-      },
-      "tim": {
-        "blk_cham_ms": 6096,
-        "event": "NORMAL"
-      },
-      "gatewhy": {
-        "q": 0,
-        "peak": 2466,
-        "rms_hot": 0.0361,
-        "q_min_rms": 0.006,
-        "voice_pct": 100.0,
-        "gap_sec": 0.0,
-        "mel_min_db": -50.8,
-        "mel_max_db": 0.0,
-        "floored_pct": 0.0,
-        "p_normal": 0.755,
-        "p_cough": 0.045,
-        "p_wheeze": 0.033
+        "p_normal": 0.863,
+        "p_cough": 0.042,
+        "p_wheeze": 0.006
       }
     },
     {
       "trial": 7,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 88.5,
-        "pwr": 0.746,
-        "lat_ms": 301,
-        "arena_bytes": 217196,
-        "q_depth": 7,
+        "conf_pct": 83.7,
+        "pwr": 0.975,
+        "lat_ms": 302,
+        "arena_bytes": 218232,
+        "q_depth": 6,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6096,
+        "blk_cham_ms": 3785,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 2272,
-        "rms_hot": 0.0433,
+        "peak": 4389,
+        "rms_hot": 0.0766,
         "q_min_rms": 0.006,
         "voice_pct": 100.0,
         "gap_sec": 0.0,
-        "mel_min_db": -44.3,
+        "mel_min_db": -34.5,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.885,
-        "p_cough": 0.035,
-        "p_wheeze": 0.007
+        "p_normal": 0.837,
+        "p_cough": 0.042,
+        "p_wheeze": 0.01
       }
     },
     {
       "trial": 8,
       "ai": {
         "event": "NORMAL",
-        "conf_pct": 83.6,
-        "pwr": 1.343,
+        "conf_pct": 88.6,
+        "pwr": 0.614,
         "lat_ms": 302,
-        "arena_bytes": 217196,
-        "q_depth": 8,
+        "arena_bytes": 218232,
+        "q_depth": 7,
         "drops": 0
       },
       "tim": {
-        "blk_cham_ms": 6098,
+        "blk_cham_ms": 3786,
         "event": "NORMAL"
       },
       "gatewhy": {
         "q": 0,
-        "peak": 1540,
-        "rms_hot": 0.0437,
+        "peak": 5660,
+        "rms_hot": 0.0831,
         "q_min_rms": 0.006,
-        "voice_pct": 100.0,
-        "gap_sec": 0.0,
-        "mel_min_db": -52.0,
+        "voice_pct": 98.0,
+        "gap_sec": 0.05,
+        "mel_min_db": -46.3,
         "mel_max_db": 0.0,
         "floored_pct": 0.0,
-        "p_normal": 0.836,
-        "p_cough": 0.054,
-        "p_wheeze": 0.013
+        "p_normal": 0.886,
+        "p_cough": 0.039,
+        "p_wheeze": 0.006
       }
     }
   ]

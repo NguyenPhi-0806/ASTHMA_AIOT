@@ -152,11 +152,11 @@
   },
   "hardware_benchmark_esp32s3": {
     "device": "ESP32-S3 N8R8 240MHz (MAC 80:B5:4E:E8:0B:CC)",
-    "flash_bytes": 1008165,
-    "ram_bytes": 163468,
-    "arena_bytes": 217196,
-    "latency_ms_1win": 301.875,
-    "blk_cham_ms_3win": 6096.5,
+    "flash_bytes": 1008581,
+    "ram_bytes": 163460,
+    "arena_bytes": 218232,
+    "latency_ms_1win": 301.75,
+    "blk_cham_ms_3win": 3785.7,
     "tier3_live_eval": "Defense_Package/tier3_hardware_eval.json"
   }
 }
