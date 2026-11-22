@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "firmware": "esp32dev (v15_qfriendly QAT INT8 + per-channel FC + 3-branch gate)",
+  "sessions": [
+    {
+      "session_id": "room_noise_20261123_010202",
+      "scenario": "room_noise",
+      "recorded_at": "2026-11-23T01:03:11+07:00",
+      "wav": null,
+      "trials": [
+        {
+          "trial": 1,
+          "event": "NORMAL",
+          "bad_reason": null,
+          "lat_ms": 301,
+          "blk_cham_ms": 3787,
+          "rms_hot": 0.0207,
+          "p_normal": 0.914,
+          "p_cough": 0.035,
+          "p_wheeze": 0.006
+        },
+        {
+          "trial": 2,
+          "event": "NORMAL",
+          "bad_reason": null,
+          "lat_ms": 301,
+          "blk_cham_ms": -1,
+          "rms_hot": 0.0133,
+          "p_normal": 0.914,
+          "p_cough": 0.035,
+          "p_wheeze": 0.006
+        },
+        {
+          "trial": 3,
+          "event": "NORMAL",
+          "bad_reason": null,
+          "lat_ms": 301,
+          "blk_cham_ms": 3786,
+          "rms_hot": 0.0128,
+          "p_normal": 0.886,
+          "p_cough": 0.035,
+          "p_wheeze": 0.007
+        },
+        {
+          "trial": 4,
+          "event": "NORMAL",
+          "bad_reason": null,
+          "lat_ms": 301,
+          "blk_cham_ms": 2703,
+          "rms_hot": 0.0129,
+          "p_normal": 0.758,
+          "p_cough": 0.06,
+          "p_wheeze": 0.039
+        }
+      ]
+    }
+  ],
+  "by_scenario": {
+    "room_noise": {
+      "n_sessions": 1,
+      "n_checks": 4,
+      "n_windows": 12,
+      "event_counts": {
+        "NORMAL": 4
+      },
+      "bad_audio_reasons": {},
+      "false_wheeze_alerts": 0,
+      "false_wheeze_rate": 0.0,
+      "p_wheeze_platt": {
+        "n": 4,
+        "min": 0.006,
+        "median": 0.0065,
+        "mean": 0.0145,
+        "std": 0.01634,
+        "p95": 0.039,
+        "max": 0.039
+      },
+      "rms_hot": {
+        "n": 4,
+        "min": 0.0128,
+        "median": 0.0131,
+        "mean": 0.01493,
+        "std": 0.00386,
+        "p95": 0.0207,
+        "max": 0.0207
+      }
+    }
+  },
+  "updated_at": "2026-11-23T01:03:11+07:00"
+}
