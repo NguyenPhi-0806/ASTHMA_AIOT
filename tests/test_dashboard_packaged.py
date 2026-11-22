@@ -10,6 +10,7 @@ FILES = [
     "app.py",
     "mqtt_bridge.py",
     "session_tracker.py",
+    "history_db.py",
     "qml/Main.qml",
     "qml/components/Theme.qml",
     "qml/components/Sparkline.qml",

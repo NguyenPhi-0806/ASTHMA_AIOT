@@ -10,6 +10,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dashboard.firebase_sink import FirebaseSink  # noqa: E402
+from dashboard.history_db import HistoryDB  # noqa: E402
 from dashboard.mqtt_bridge import Bridge  # noqa: E402
 from dashboard.session_tracker import DEFAULT_WINDOW_SEC, SessionTracker  # noqa: E402
 from dashboard.store import Store  # noqa: E402
@@ -73,7 +74,10 @@ def main():
 
     fb_sink = FirebaseSink.from_env()
     tg_sink = TelegramSink.from_env()
+    db_sink = HistoryDB.from_env()
     active_names = []
+    if db_sink is not None:
+        active_names.append("sqlite")
     if fb_sink is not None:
         fb_sink.start()
         active_names.append("firebase")
@@ -96,11 +100,17 @@ def main():
         "host": host,
         "port": port,
         "session_window_sec": win_sec,
-        "on_event": _fanout(_mark_seen, fb_sink.on_event if fb_sink else None),
-        "on_alert": _fanout(fb_sink.on_alert if fb_sink else None,
+        "on_event": _fanout(_mark_seen,
+                            db_sink.on_event if db_sink else None,
+                            fb_sink.on_event if fb_sink else None),
+        "on_alert": _fanout(db_sink.on_alert if db_sink else None,
+                            fb_sink.on_alert if fb_sink else None,
                             tg_sink.on_alert if tg_sink else None),
-        "on_env": _fanout(_mark_seen, fb_sink.on_env if fb_sink else None),
-        "on_session": _fanout(fb_sink.on_session if fb_sink else None,
+        "on_env": _fanout(_mark_seen,
+                          db_sink.on_env if db_sink else None,
+                          fb_sink.on_env if fb_sink else None),
+        "on_session": _fanout(db_sink.on_session if db_sink else None,
+                              fb_sink.on_session if fb_sink else None,
                               tg_sink.on_session if tg_sink else None),
     })
     tracker = store.session_tracker
@@ -135,6 +145,8 @@ def main():
             fb_sink.close()
         if tg_sink is not None:
             tg_sink.close()
+        if db_sink is not None:
+            db_sink.close()
     return 0
 
 

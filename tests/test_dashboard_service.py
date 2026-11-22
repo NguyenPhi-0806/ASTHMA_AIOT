@@ -10,9 +10,12 @@ def test_build_wires_callbacks_and_no_persistence():
     assert bridge.store is store and bridge.state == "offline"
 
 
-def test_main_without_firebase_still_starts(monkeypatch):
+def test_main_without_firebase_still_starts(monkeypatch, tmp_path):
     from dashboard import service
+    monkeypatch.setenv("DASHBOARD_DB", str(tmp_path / "svc_test.db"))
     monkeypatch.setattr(service, "FirebaseSink", type("S", (), {"from_env": staticmethod(lambda: None)}))
+    monkeypatch.setattr(service, "TelegramSink", type("T", (), {"from_env": staticmethod(lambda: None)}))
     monkeypatch.setattr(service.Bridge, "start", lambda self: None)
     monkeypatch.setattr(service.time, "sleep", lambda s: (_ for _ in ()).throw(KeyboardInterrupt))
     assert service.main() == 0  # Ctrl-C -> thoat sach
+    assert (tmp_path / "svc_test.db").exists()

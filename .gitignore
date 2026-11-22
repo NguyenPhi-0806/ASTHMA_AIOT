@@ -118,3 +118,10 @@ retrain.tar.gz
 **/features.npz
 **/features_*.npz
 retrain_*_colab.log
+
+# --- Du lieu chay thuc te cua Dashboard (SQLite WAL & file xuat CSV/JSON) ---
+*.db
+*.db-wal
+*.db-shm
+**/dashboard/exports/
+**/dashboard/dashboard_store.json
