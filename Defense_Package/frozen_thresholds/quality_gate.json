@@ -4,7 +4,14 @@
   "source_header": "ASTHMA_AIOT/firmware/main/ai_dsp.h + Train_last/esp32_headers/ai_config.h",
   "parameters": {
     "AI_Q_MIN_RMS": 0.006,
-    "clipping_check": "enabled (AI_Q_CLIPPING)",
+    "AI_Q_CLIP_AMP": 0.9765625,
+    "AI_Q_MAX_CLIP_RATIO": 0.005,
+    "AI_Q_BLOCK_SAMPLES": 256,
+    "AI_Q_BLOCK_MIN_MAV": 0.00061035,
+    "AI_Q_MIN_ACTIVE_RATIO": 0.01,
+    "branches": ["AI_Q_CLIPPING", "AI_Q_INACTIVE", "AI_Q_TOO_QUIET"],
+    "clipping_check": "enabled (AI_Q_CLIPPING, |pcm16| >= 32000 > 0.5%)",
+    "inactive_check": "enabled (AI_Q_INACTIVE, active 256-sample blocks with MAV >= 20/32768 < 1%)",
     "spectral_rumble_noise_gate": "diagnostic-only (disabled for blocking after audit 03/11/2026 showed 30-90% false block on real coughs)"
   },
   "live_hardware_measurement": {
