@@ -341,3 +341,13 @@ def test_trends_snapshot_bounded_and_ordered():
     assert tr["spo2"][-1] == 97.0
 
 
+def test_bridge_status_passes_reprobes():
+    from dashboard.mqtt_bridge import Bridge, TOPIC_STATUS
+    s = Store()
+    b = Bridge(s, "127.0.0.1", 1883)
+    ok = b.feed(TOPIC_STATUS, b'{"uptime_ms":60000,"pub_ok":12,"reprobes":3,"wifi":1,"mqtt":1}')
+    assert ok is True
+    assert s.status["reprobes"] == 3 and s.status["pub_ok"] == 12
+
+
+

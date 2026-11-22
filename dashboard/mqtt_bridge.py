@@ -53,7 +53,8 @@ class Bridge:
             d = json.loads(payload)
             if isinstance(d, dict) and self.store is not None:
                 allow = ("uptime_ms", "events", "dups", "drops", "pub_ok",
-                         "pub_pending", "qdrop", "ack_fail", "wifi", "mqtt")
+                         "pub_pending", "qdrop", "ack_fail", "reprobes",
+                         "wifi", "mqtt")
                 self.store.set_status({k: d[k] for k in allow if k in d})
                 return True
             return False

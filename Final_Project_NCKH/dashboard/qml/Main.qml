@@ -177,10 +177,10 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     implicitHeight: 32
                     radius: 8
-                    color: (status.broker === "CONNECTED" || status.broker === "DEMO")
+                    color: (status.broker === "ONLINE" || status.broker === "CONNECTED" || status.broker === "DEMO")
                            ? theme.greenSoft : theme.amberSoft
                     border.width: 1
-                    border.color: (status.broker === "CONNECTED" || status.broker === "DEMO")
+                    border.color: (status.broker === "ONLINE" || status.broker === "CONNECTED" || status.broker === "DEMO")
                                   ? theme.green : theme.amber
 
                     RowLayout {
@@ -193,7 +193,7 @@ ApplicationWindow {
                             width: 8
                             height: 8
                             radius: 4
-                            color: (status.broker === "CONNECTED" || status.broker === "DEMO")
+                            color: (status.broker === "ONLINE" || status.broker === "CONNECTED" || status.broker === "DEMO")
                                    ? theme.green : theme.amber
                         }
                         Text {
@@ -1142,7 +1142,7 @@ ApplicationWindow {
                             theme: theme
                             title: "Trạng thái Broker"
                             valueText: root.status.broker || "OFFLINE"
-                            accent: (root.status.broker === "CONNECTED" || root.status.broker === "DEMO") ? theme.green : theme.amber
+                            accent: (root.status.broker === "ONLINE" || root.status.broker === "CONNECTED" || root.status.broker === "DEMO") ? theme.green : theme.amber
                             showSparkline: false
                             note: "WiFi=" + (root.status.wifi || 0) + "  MQTT=" + (root.status.mqtt || 0)
                         }
