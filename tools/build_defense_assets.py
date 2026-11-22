@@ -85,7 +85,7 @@ plt.close()
 
 # --- Fig 3: Baseline vs v14_hflung FP32 vs v15_qf INT8 across 4 key metrics ---
 metrics = ["Wheeze AUC", "Normal Recall", "Precision @0.3132", "Board Cough Recall"]
-base_vals = [69.32, 73.93, 48.06, 88.00]
+base_vals = [69.32, 73.93, 48.06, 88.57]
 v14_vals = [78.56, 90.10, 61.62, 90.86]
 v15_vals = [81.88, 87.61, 65.71, 88.57]
 
@@ -118,7 +118,7 @@ hw_labels = [
     "v15_qf QAT INT8\n+ ESP-NN\n(78.3 KB)",
 ]
 lat_ms = [3865, 784, 303]
-arena_kb = [1042.9, 269.2, 212.1]
+arena_kb = [1068.0, 275.6, 217.2]
 hw_colors = ["#64748b", "#0284c7", "#047857"]
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.2), dpi=300)

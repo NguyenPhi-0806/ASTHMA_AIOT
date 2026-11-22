@@ -67,9 +67,9 @@ Biên dịch và nạp qua PlatformIO env `[env:esp32s3_v15_int8]` (`nickjgniklu
 
 | Cấu hình trên ESP32-S3 240 MHz | Model | Flash | RAM Arena (PSRAM) | Suy luận 1 cửa sổ (`Lat`) | Tổng chấm 3 cửa sổ (`blk_cham`) | Tăng tốc AI |
 |---|---:|---:|---:|---:|---:|---:|
-| `v14_hflung` FP32 (`tflite-micro`) | 175.500 B | 32,6% (`1.088 KB`) | 1.067.964 B (`1,02 MB`) | 3.865 ms | 16.781 ms | 1,00× |
-| `v14` PTQ INT8 + `ESP-NN` *(cũ)* | 82.640 B | 30,3% (`1.012 KB`) | 275.644 B (`269 KB`) | 784 ms | 7.543 ms | 4,93× |
-| **`v15_qf` QAT INT8 + `ESP-NN` *(mới)*** | **78.312 B** | **30,2%** (`1.008 KB`) | **217.196 B** (`212 KB`) | **303 ms** *(0,30 s)* | **6.098 ms** *(6,1 s)* | **12,76×** |
+| `v14_hflung` FP32 (`tflite-micro`) | 175.500 B | 32,6% (`1.088 KB`) | 1.067.964 B (`1.068 KB`) | 3.865 ms | 16.781 ms | 1,00× |
+| `v14` PTQ INT8 + `ESP-NN` *(cũ)* | 82.640 B | 30,3% (`1.012 KB`) | 275.644 B (`276 KB`) | 784 ms | 7.543 ms | 4,93× |
+| **`v15_qf` QAT INT8 + `ESP-NN` *(mới)*** | **78.312 B** | **30,2%** (`1.008 KB`) | **217.196 B** (`217 KB`) | **303 ms** *(0,30 s)* | **6.098 ms** *(6,1 s)* | **12,76×** |
 
 Log thu trực tiếp từ `/dev/ttyACM0`:
 ```text

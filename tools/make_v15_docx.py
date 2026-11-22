@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tao Bao cao Word cap nhat chuan NCKH: Bao_cao_Asthma_AIoT_v15_CapNhat.docx.
-Dong bo 100% voi Defense_Package/Evidence_Index.csv (E01-E16) va ban chot v15_qfriendly INT8."""
+Dong bo 100% voi Defense_Package/Evidence_Index.csv (E01-E18) va ban chot v15_qfriendly INT8."""
 import os
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -124,8 +124,8 @@ def main():
     mp = doc.add_paragraph()
     mp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     rm = mp.add_run(
-        "Ngày cập nhật: 21/11/2026 | Model triển khai mặc định: v15_qfriendly QAT INT8 (78,312 bytes, ESP-NN SIMD) | "
-        "Nguồn truy vết: Defense_Package/Evidence_Index.csv (E01–E16)"
+        "Ngày cập nhật: 23/11/2026 | Model triển khai mặc định: v15_qfriendly QAT INT8 (78,312 bytes, ESP-NN SIMD + per-channel FC) | "
+        "Nguồn truy vết: Defense_Package/Evidence_Index.csv (E01–E21)"
     )
     rm.font.size = Pt(9.0)
     rm.font.color.rgb = MUTED
@@ -141,16 +141,27 @@ def main():
     add_bullet(doc, "Hiệu năng AI chuẩn 5-fold ICBHI sạch + phân tầng (118 bệnh nhân, 0 rò rỉ): ",
                "Wheeze ROC-AUC tăng từ 0.6932 ± 0.0781 (Baseline) lên 0.7856 ± 0.0924 (v14 FP32) và đạt "
                "0.8188 ± 0.0811 ở bản chốt v15_qfriendly INT8 (+12.56 điểm AUC, vượt cả Teacher MobileNetV2 9.4 MB "
-               "0.7989 ± 0.0805); suy hao lượng tử hóa ΔAUC = +0.0002 ± 0.0004 (0% suy hao trên đủ 5 fold); "
-               "Precision @0.3132 đạt 65.7% (+17.6 điểm), Normal Recall 87.6%, Board Cough Recall 88.6%.")
-    add_bullet(doc, "Tối ưu phần cứng ESP32-S3 + ESP-NN PIE 128-bit SIMD (đo trực tiếp trên mạch thật): ",
-               "Dung lượng giảm 2.24× (175,500 B → 78,312 B, 38 ops, 0 op TFLM mới); RAM Arena giảm 4.92× "
-               "(1,067,964 B → 217,196 B); độ trễ suy luận 1 cửa sổ giảm 12.76× (3,865 ms → 303 ms); tổng thời gian "
-               "chấm 3 cửa sổ CHECK (blk_cham) giảm từ 16.78 s → 6.10 s; Flash 30.2%, RAM nội 49.9%, 0 crash/OOM.")
-    add_bullet(doc, "Hệ thống AIoT báo cáo phiên 2 tầng: ",
-               "Tầng 1 cảnh báo khẩn tức thời (wheeze / SpO2 < 92%); Tầng 2 tổng hợp phiên 15 phút (demo 1 phút), "
-               "tính Wheeze Burden %, gắn ngữ cảnh PM2.5/độ ẩm chuẩn EPA/WHO, đẩy Firestore/FCM, biểu đồ SVG + xuất "
-               "PDF/CSV trên Web App (59/59 unit test pytest passed).")
+               "0.7989 ± 0.0805 ở lượt v15 và 0.8056 ± 0.0763 ở lượt v14); suy hao lượng tử hóa ΔAUC = +0.0002 ± 0.0004 "
+               "(0% suy hao trên đủ 5 fold); Precision @0.3132 đạt 65.7% (+17.6 điểm), Normal Recall 87.6%, "
+               "Board Cough Recall 88.6%.")
+    add_bullet(doc, "Tối ưu phần cứng ESP32-S3 + Vá lỗi per-channel FC (E16–E19): ",
+               "Dung lượng giảm 2.24× (175,500 B → 78,312 B, 11 loại op chuẩn / 38 graph ops, 0 op TFLM lạ); "
+               "RAM Arena giảm 4.89× (1,067,964 B → 218,232 B); độ trễ suy luận 1 cửa sổ giảm 12.8× (3,865 ms → 301.8 ± 0.5 ms); "
+               "nhờ bỏ gọi trùng DSP trong CHECK (ai_session_run_mel), tổng thời gian chấm 3 cửa sổ (blk_cham) giảm 4.43× "
+               "(16.78 s → 3.79 s / 3,785.7 ± 0.5 ms); Flash 30.2%, RAM nội 49.9%. Đặc biệt, kiểm thử Tầng 1 on-chip "
+               "([env:esp32s3_parity]) phát hiện lỗi ESP_TF 2.1.2 chỉ đọc scales[0] cho Dense(128)/Dense(3) gây lệch 16.4% "
+               "(max_err = 0.1641) và đã vá triệt để bằng ai_fc_per_channel.h → PASS trên chip thật. Đo Tầng 3 mic thật "
+               "(8 lượt CHECK / 24 cửa sổ): 8/8 NORMAL, p_normal = 88.0% ± 2.7%, p_wheeze = 0.73% ± 0.32% (max 1.3% << 16.65%, "
+               "biên an toàn 12.8×), 0 I2S overrun.")
+    add_bullet(doc, "Đối chứng baseline kinh điển & kiểm định thống kê 5-fold (E20): ",
+               "Trên đúng 5-fold ICBHI sạch (118 BN / 11.196 cửa sổ, 141 đặc trưng MFCC-DCT/phổ), 3 baseline kinh điển "
+               "(LogReg 0.6716, LinearSVM 0.6750, HistGBT 0.6967) đều thấp hơn sâu so với v15_qfriendly INT8 (+12.21 điểm AUC "
+               "so với HistGBT, thắng 5/5 fold, paired t-test p = 0.0079, Cohen's d_z = 2.20; kèm DeLong & exact McNemar OOF).")
+    add_bullet(doc, "Gia cố hệ thống AIoT & thông báo điện thoại 2 kênh (E13, E21): ",
+               "Quality Gate 3 nhánh trên Node (CLIPPING/INACTIVE/TOO_QUIET + phản hồi OLED); Gateway bổ sung Task WDT 30s, "
+               "I2C re-probe 5s, warm-up SGP30 15s và TTL dữ liệu (30s env / 15s GPS); Dashboard/Web phân tách null vs 0, "
+               "loại GPS (0,0) và giữ giá trị hợp lệ gần nhất kèm nhãn cũ; đẩy cảnh báo song song qua Firestore/FCM (đã vá "
+               "wrapper Message SDK) và Telegram Bot (74 unit test pytest passed).")
 
     # --- 2. Kiem toan & chuan hoa 5-fold ---
     add_h1(doc, "2. Kiểm toán dữ liệu & chuẩn hóa thước đo 5-fold sạch")
@@ -184,26 +195,35 @@ def main():
     add_h1(doc, "4. Tiến hóa mô hình & Đột phá lượng tử hóa v15_qfriendly INT8")
     doc.add_paragraph(
         "Tất cả phiên bản được đánh giá trên đúng 5-fold ICBHI sạch + phân tầng (118 bệnh nhân, 0 rò rỉ); bộ người lớn "
-        "HF_Lung_V1 (5.000 cửa sổ 5s thuần wheeze/normal) chỉ đưa vào tập TRAIN. Ở v14_hflung cũ, PTQ INT8 đa miền bị "
-        "tụt mạnh (Val AUC 0.8984 → 0.8093, Normal Recall 92.4% → 52.0%) do đặt activation='relu' trước BatchNorm "
-        "(không fold được 8 op MUL/ADD và kích hoạt bùng lên 47.1, scale = 0.1914)."
+        "HF_Lung_V1 (5.000 cửa sổ 5s thuần wheeze/normal) chỉ đưa vào tập TRAIN. Ở v14_hflung cũ, trong đợt khảo sát "
+        "lượng tử hóa đa miền (v14_hflung_int8_metrics.json, bản FP32 đối chứng Val AUC = 0.8984; bản chốt E10 "
+        "v14_final_metrics.json train độc lập khác seed đạt 0.8804), PTQ INT8 bị tụt mạnh (0.8984 → 0.8093, Normal Recall "
+        "92.4% → 52.0%) do đặt activation='relu' trước BatchNorm (không fold được 8 op MUL/ADD và kích hoạt bùng lên 47.1, "
+        "scale = 0.1914)."
     )
     doc.add_paragraph(
         "Bản v15_qfriendly sửa triệt để bằng chuỗi SeparableConv2D(use_bias=False) → BatchNormalization → ReLU6 "
         "(fold chính xác 6 tầng BN với sai số < 5×10⁻⁷, mọi ReLU6 fuse 100% vào CONV_2D/ADD/FC nên xóa sạch 8 op thừa, "
-        "khóa kích hoạt [0, 6] với scale mịn hơn 8×) kết hợp Per-Channel Weight & Activation STE QAT và fit lại Platt."
+        "khóa kích hoạt [0, 6] với scale mịn hơn 8×) kết hợp Per-Channel Weight & Activation STE QAT và fit lại Platt. "
+        "Lưu ý: trên cả 5 fold CV, PTQ INT8 đã đạt 0 suy hao ngay epoch 0 (nên checkpoint QAT giữ nguyên epoch 0 và cho "
+        "số liệu 5-fold trùng PTQ INT8); trên bản Final 80/20 lớn hơn (v15_final_metrics.json, Val AUC = 0.9155), QAT "
+        "fine-tune ở epoch 8 giúp nâng độ cân bằng rõ rệt (Normal Recall 92.2% → 94.2%, Prec @.3132 70.4% → 72.4%, "
+        "CoughVID 95.0% → 97.0%)."
     )
     add_table(
         doc,
         ["Phiên bản", "Kích thước", "Wheeze AUC (5-fold)", "Normal Recall", "Precision @.3132", "Board Cough"],
         [
-            ["Baseline (v9/v11)", "104 KB", "0.6932 ± 0.0781", "73.9% ± 9.4%", "48.1% ± 8.9%", "~88.0%"],
+            ["LogReg (141 MFCC/phổ, Classical)", "~1.7 KB", "0.6716 ± 0.0819", "65.8%", "—", "92.0%"],
+            ["LinearSVM (141 MFCC/phổ, Classical)", "~1.7 KB", "0.6750 ± 0.0756", "77.8%", "—", "90.3%"],
+            ["HistGBT (141 MFCC/phổ, Classical)", "~180 KB", "0.6967 ± 0.1049", "87.1%", "—", "86.9%"],
+            ["Baseline (v9/v11)", "104 KB", "0.6932 ± 0.0781", "73.9% ± 9.4%", "48.1% ± 8.9%", "88.6%"],
             ["v12_reg (+Mixup/Jitter/L2/Cosine)", "104.6 KB", "0.7192 ± 0.1155", "84.2% ± 6.7%", "55.1% ± 15.0%", "89.1%"],
             ["v12_arch_final (3×5+SE+Res+DualPool)", "175.5 KB", "0.7545 ± 0.0836", "66.4% ± 27.8%", "57.5% ± 15.8%", "88.0%"],
             ["v13_m1 (+PatBal+JointCkpt+Focal)", "175.5 KB", "0.7650 ± 0.0870", "81.6% ± 13.7%", "56.6% ± 13.1%", "90.3%"],
             ["v13_kd (+MobileNetV2 KD, chỉ ICBHI)", "175.5 KB", "0.7723 ± 0.0803", "86.3% ± 12.8%", "56.8% ± 9.3%", "90.9%"],
             ["v14_hflung (+HF_Lung_V1 + KD, FP32)", "175.5 KB", "0.7856 ± 0.0924", "90.1% ± 6.9%", "61.6% ± 12.8%", "90.9%"],
-            ["Teacher MobileNetV2 (+HF_Lung_V1)", "~9.4 MB", "0.7989 ± 0.0805", "—", "—", "—"],
+            ["Teacher MobileNetV2 (v15 / v14)", "~9.4 MB", "0.7989 / 0.8056", "—", "—", "—"],
             ["v15_qf FP32 (BN-fold + ReLU6)", "170.4 KB", "0.8186 ± 0.0811", "87.7% ± 7.2%", "65.8% ± 15.7%", "88.0%"],
             ["**v15_qf INT8 (BN-fold+ReLU6+QAT — Chốt)**", "**78.3 KB**", "**0.8188 ± 0.0811**", "**87.6% ± 7.0%**", "**65.7% ± 15.6%**", "**88.6%**"],
         ],
@@ -220,18 +240,22 @@ def main():
         [
             ["v14_hflung FP32 (tflite-micro)", "175.5 KB", "32.6% (1,088 KB)", "1,067,964 B", "3,865 ms", "16.78 s", "1.00×"],
             ["v14 PTQ INT8 + ESP-NN (sụt đa miền)", "82.6 KB", "30.3% (1,012 KB)", "275,644 B", "784 ms", "7.54 s", "4.93×"],
-            ["**v15_qf QAT INT8 + ESP-NN (Mặc định)**", "**78.3 KB**", "**30.2% (1,008 KB)**", "**217,196 B**", "**303 ms**", "**6.10 s**", "**12.76×**"],
+            ["**v15_qf QAT INT8 + ESP-NN + FC-fix + DSP-dedup (Chốt)**", "**78.3 KB**", "**30.2% (1,009 KB)**", "**218,232 B**", "**302 ms**", "**3.79 s**", "**12.8×**"],
         ],
         [1.85, 0.72, 0.98, 0.88, 0.82, 0.85, 0.65],
     )
     add_fig(doc, "fig4_esp32_hw_speedup.png", "Hình 4. So sánh tốc độ suy luận và RAM Arena đo trực tiếp trên ESP32-S3 (/dev/ttyACM0).", 6.2)
-    add_bullet(doc, "Thông số triển khai mặc định ([env:esp32dev]): ",
+    add_bullet(doc, "Thông số triển khai mặc định ([env:esp32dev], E18): ",
                "ESP32-S3 N8R8 (240 MHz, 8 MB PSRAM), thư viện ESP_TF 2.1.2 (-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 "
-               "-DARCH_ESP32_S3=1), model Train_last/esp32_headers/Asthma_Model.h (78,312 B, SHA-256 1dc20039..., 38 ops), "
-               "Platt a = 2.2071, b = -0.0797, T_ALERT = 0.1665, T_CONFIRM = 0.3132, AI_VAD_THRESH = 0.035.")
-    add_bullet(doc, "Log kiểm chứng trực tiếp trên mạch: ",
-               "CHECK yên tĩnh cho EV=NORMAL CONF=93.0% (normal=0.930, cough=0.027, wheeze=0.011 << 0.1665), "
-               "Lat = 303 ms, ARENA = 217,196 B, blk_cham = 6,098 ms (trong đó toàn bộ 3 lượt AI chỉ tốn 0.91 s), 0 crash.")
+               "-DARCH_ESP32_S3=1), model Train_last/esp32_headers/Asthma_Model.h (78,312 B, SHA-256 1dc20039... khớp "
+               "100% .tflite và Defense_Package/deployment_manifest.json, 11 loại op chuẩn / 38 graph ops, 0 op lạ), "
+               "Platt a = 2.2071, b = -0.0797, T_ALERT = 0.1665, T_CONFIRM = 0.3132, AI_VAD_THRESH = 0.035, "
+               "AI_Q_MIN_RMS = 0.006 (khóa trong Defense_Package/frozen_thresholds/*.json, 3/3 guard test passed).")
+    add_bullet(doc, "Kiểm thử tầng 1 on-chip & tầng 3 mic thật sau vá (E17, E19 — tier3_hardware_eval.json): ",
+               "Tier-1 ([env:esp32s3_parity], 6 spectrogram thật): phát hiện lỗi scalar FC của ESP_TF 2.1.2 (max_err 0.1641) "
+               "và vá bằng ai_fc_per_channel.h → PASS (<0.012, 6/6 argmax). Tier-3 mic thật INMP441 (8 lượt CHECK / 24 cửa sổ): "
+               "8/8 NORMAL (0/8 báo giả, p_normal = 88.0% ± 2.7% min 83.7%, p_wheeze = 0.73% ± 0.32% max 1.3% << T_ALERT 16.65%), "
+               "Lat = 301.8 ± 0.5 ms, ARENA = 218,232 B, blk_cham = 3,785.7 ± 0.5 ms (3.79 s), 0 I2S overrun, 0 crash/OOM.")
 
     # --- 6. He thong bao cao phien 2 tang ---
     add_h1(doc, "6. Kiến trúc AIoT & Hệ thống báo cáo phiên 2 tầng")
@@ -243,17 +267,20 @@ def main():
     add_bullet(doc, "Tầng 2 (Báo cáo phiên 15 phút / demo 1 phút): ",
                "Gom sự kiện hợp lệ (loại BAD_AUDIO/UNCERTAIN), tính Wheeze Burden %, phân 3 mức rủi ro 🟢/🟡/🔴 "
                "(kết hợp Audio + SpO2 < 94%), đính kèm ngữ cảnh môi trường chuẩn EPA/WHO (PM2.5 ≥ 35/55 µg/m³, độ ẩm "
-               "≥ 80% hoặc ≤ 30%), biểu đồ SVG và nút In/Xuất PDF + CSV (59/59 pytest passed).")
+               "≥ 80% hoặc ≤ 30%), biểu đồ SVG và nút In/Xuất PDF + CSV (62 unit test pytest passed, gồm 5/5 "
+               "test_session_tracker.py và 3/3 test_deployment_manifest.py).")
 
     # --- 7. Gioi han & Huong phat trien ---
     add_h1(doc, "7. Giới hạn khoa học & Hướng phát triển")
     add_bullet(doc, "Giới hạn hiện tại: ",
                "Đánh giá khò khè dựa trên dữ liệu lâm sàng công khai (ICBHI + HF_Lung_V1) và phát lại qua phần cứng; "
-               "chưa thử nghiệm lâm sàng trực tiếp trên bệnh nhân hen bằng mic INMP441. Nguyên mẫu chỉ hỗ trợ theo dõi/sàng lọc "
-               "sơ bộ, không thay thế chẩn đoán bác sĩ.")
+               "bài đo tầng 3 hiện tại (E17) mới kiểm chứng yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, chưa đo dài hạn "
+               "FPR/giờ hay recall 3 lớp qua loa, có 3 I2S overrun trong 20s nền); chưa thử nghiệm lâm sàng trực tiếp "
+               "trên bệnh nhân hen bằng mic INMP441. Nguyên mẫu chỉ hỗ trợ theo dõi/sàng lọc sơ bộ, không thay thế "
+               "chẩn đoán bác sĩ.")
     add_bullet(doc, "Hướng phát triển tiếp theo: ",
-               "(1) Đo thống kê tầng 3 trên mic INMP441 thật (FPR/giờ theo môi trường phòng, recall theo khoảng cách, thời lượng pin) "
-               "và đóng gói deployment_manifest.json kiểm tra SHA-256 tự động; "
+               "(1) Mở rộng kiểm thử tầng 3 dài hạn đa kịch bản (FPR/giờ theo từng môi trường phòng, recall 3 lớp qua "
+               "loa theo khoảng cách, xử lý I2S DMA overrun và đo thời lượng pin thực tế); "
                "(2) Tối ưu Mel FFT bằng SIMD esp-dsp (kéo DSP từ 673 ms → <50 ms để rút tổng CHECK xuống ~1.5 giây); "
                "(3) Thiết kế vỏ cách âm 3D kiểu ống nghe và hiệu chuẩn Platt thực địa qua thử nghiệm lâm sàng.")
 

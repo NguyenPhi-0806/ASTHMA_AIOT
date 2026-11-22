@@ -18,10 +18,10 @@
 - **Minh chứng:** `tools/train_kfold_patient.py` (từ chối chạy nếu thiếu cờ `is_noisy`), `colab_kfold_clean_result/KFOLD_CLEAN_REPORT.md`.
 - **Giới hạn:** Nếu sau này thu replay `replay_clips/` đưa vào train, bắt buộc giữ đúng mã bệnh nhân gốc (`pat103` → `p103`) để kế thừa đúng split.
 
-### Q03. Tại sao trước đây có bản v10 ghi AUC 0.832, k-fold cũ ghi 0.628, còn bản cuối lại báo 0.786?
-- **Kết luận:** Nhóm chủ động kiểm toán lại và phát hiện 2 sai lệch đo lường cũ, sau đó chuẩn hóa lại toàn bộ trên cùng 1 thước đo 5-fold sạch + phân tầng.
-- **Số liệu:** K-fold cũ (`0.628`) bị lỗi tái sử dụng `features.npz` chứa cửa sổ trộn nhiễu 2× lọt vào test và lệch tỷ lệ wheeze `5%–48%`; khi sửa sạch, cùng cấu hình baseline tăng lên `0.6932 ± 0.0781`. Từ mốc nền đó, các cải tiến kiến trúc + KD + HF_Lung_V1 nâng đều lên `0.7856 ± 0.0924`.
-- **Minh chứng:** `colab_kfold_clean_result/KFOLD_CLEAN_REPORT.md`, `colab_v14_result/V14_REPORT.md`.
+### Q03. Tại sao trước đây có bản v10 ghi AUC 0.832, k-fold cũ ghi 0.628, còn bản chốt v15 đạt 0.8188?
+- **Kết luận:** Nhóm chủ động kiểm toán lại và phát hiện 2 sai lệch đo lường cũ, sau đó chuẩn hóa toàn bộ lộ trình (`Baseline → v12 → v13 → v14 → v15_qfriendly INT8`) trên cùng 1 thước đo 5-fold sạch + phân tầng.
+- **Số liệu:** K-fold cũ (`0.628`) bị lỗi tái sử dụng `features.npz` chứa cửa sổ trộn nhiễu 2× lọt vào test và lệch tỷ lệ wheeze `5%–48%`; khi sửa sạch, cùng cấu hình baseline đạt `0.6932 ± 0.0781`. Từ mốc nền đó, các cải tiến kiến trúc + KD + HF_Lung_V1 đưa `v14_hflung` FP32 lên `0.7856 ± 0.0924`, và chuẩn hóa `SeparableConv2D → BN → ReLU6` + QAT INT8 nâng bản chốt `v15_qfriendly` lên **`0.8188 ± 0.0811`** (`+12.56` điểm AUC).
+- **Minh chứng:** `colab_kfold_clean_result/KFOLD_CLEAN_REPORT.md`, `colab_v14_result/V14_REPORT.md`, `colab_v15_result/V15_REPORT.md`.
 - **Giới hạn:** Mọi so sánh đáng tin phải dựa trên `mean ± std` qua 5 fold, không so 1 split đơn lẻ.
 
 ### Q04. Tại sao bỏ SPRSound (nhi khoa 8 kHz) mà lại thêm HF_Lung_V1 (người lớn)?
@@ -30,19 +30,21 @@
 - **Minh chứng:** `colab_ab_result/AB_REPORT.md`, `colab_v14_result/V14_REPORT.md`.
 - **Giới hạn:** HF_Lung_V1 chỉ lọc 5.000 cửa sổ thuần wheeze/normal sạch, bỏ crackle/rhonchi/stridor.
 
-### Q05. Tại sao trên tập `val_icbhi` của bản final AUC là `0.8804` nhưng nhóm chỉ báo cáo `0.7856`?
-- **Kết luận:** Giữ tính trung thực khoa học: `0.8804` đo trên tập `val` dùng để chọn `best_epoch` và fit Platt nên luôn lạc quan; `0.7856 ± 0.0924` là trung bình out-of-fold trên cả 118 bệnh nhân chưa từng thấy.
-- **Số liệu:** 5 fold test của `v14_hflung`: `0.8822, 0.8489, 0.7596, 0.6439, 0.7932` → `0.7856 ± 0.0924`.
-- **Minh chứng:** `colab_v14_result/v14_cv_summary.json`, `colab_v14_result/v14_final_metrics.json`.
-- **Giới hạn:** Phương sai giữa nhóm bệnh nhân vẫn còn `±0.092` (fold 3 khó nhất `0.644`).
+### Q05. Tại sao trên tập `val_icbhi` của bản final AUC là `0.9155` (`v15`) / `0.8804` (`v14`) nhưng nhóm chỉ báo cáo `0.8188` (`v15`) / `0.7856` (`v14`)?
+- **Kết luận:** Giữ tính trung thực khoa học: số đo trên `val_icbhi` dùng để chọn `best_epoch` và fit Platt nên luôn lạc quan hơn; số báo cáo chính thức là trung bình out-of-fold trên cả 118 bệnh nhân chưa từng thấy.
+- **Số liệu:**
+  - Bản chốt `v15_qfriendly` INT8: 5 fold test đạt `0.8831, 0.8313, 0.8269, 0.6806, 0.8720` → **`0.8188 ± 0.0811`** (trên cả 5 fold, `PTQ INT8 == QAT INT8` vì BN-fold + ReLU6 đã đạt 0 suy hao ngay `ep 0`; ở bản Final 80/20 `val_icbhi = 0.9155`, QAT `ep 8` cải thiện thêm `Normal recall 92.2% → 94.2%`, `Prec @.3132 70.4% → 72.4%`).
+  - Bản `v14_hflung` FP32 trước đó: 5 fold test đạt `0.8822, 0.8489, 0.7596, 0.6439, 0.7932` → `0.7856 ± 0.0924` (bản final `E10` `val = 0.8804`, còn bản train lại trong đợt khảo sát lượng tử hóa `v14_hflung_int8_metrics.json` `val = 0.8984` do khác seed).
+- **Minh chứng:** `colab_v15_result/v15_cv_summary.json`, `colab_v15_result/v15_final_metrics.json`, `colab_v14_result/v14_cv_summary.json`.
+- **Giới hạn:** Phương sai giữa nhóm bệnh nhân vẫn còn `±0.081` ở `v15` (fold 3 khó nhất `0.681`, cải thiện từ `0.644` ở `v14`).
 
 ---
 
 ## Nhóm B — Kiến trúc AI, TinyML & Huấn luyện
 
-### Q06. Tại sao model chỉ 78.3 KB INT8 (`v15_qfriendly`) lại đạt `0.8188`, vượt cả Teacher MobileNetV2 ~9.4 MB (`0.7989`)?
+### Q06. Tại sao model chỉ 78.3 KB INT8 (`v15_qfriendly`) lại đạt `0.8188`, vượt cả Teacher MobileNetV2 ~9.4 MB (`0.7989` / `0.8056`)?
 - **Kết luận:** Nhờ thiết kế kiến trúc riêng cho hình thái phổ khò khè kết hợp Knowledge Distillation, mở rộng dữ liệu người lớn HF_Lung_V1 và chuẩn hóa khối `SeparableConv2D → BN → ReLU6` thân thiện lượng tử hóa.
-- **Số liệu:** Tiến hóa trên cùng 5-fold sạch: Baseline DS-CNN (`0.6932`) → `+Mixup/L2/Cosine` (`0.7192`) → `+Kernel 3×5 + SE + Res + Dual Avg+Max Pool` (`0.7545`) → `+Patient-balance + Joint ckpt + Focal` (`0.7650`) → `+MobileNetV2 KD` (`0.7723`) → `+HF_Lung_V1 v14 FP32` (`0.7856`) → **`v15_qfriendly` BN-fold + ReLU6 INT8 (`0.8188 ± 0.0811`, `ΔAUC = +0.0002` vs FP32)**.
+- **Số liệu:** Tiến hóa trên cùng 5-fold sạch: Baseline DS-CNN (`0.6932`) → `+Mixup/L2/Cosine` (`0.7192`) → `+Kernel 3×5 + SE + Res + Dual Avg+Max Pool` (`0.7545`) → `+Patient-balance + Joint ckpt + Focal` (`0.7650`) → `+MobileNetV2 KD` (`0.7723`) → `+HF_Lung_V1 v14 FP32` (`0.7856`, Teacher lượt v14 `0.8056 ± 0.0763`) → **`v15_qfriendly` BN-fold + ReLU6 INT8 (`0.8188 ± 0.0811`, `ΔAUC = +0.0002 ± 0.0004` vs FP32, vượt Teacher lượt v15 `0.7989 ± 0.0805` lẫn lượt v14 `0.8056`)**.
 - **Minh chứng:** `tools/train_v12_final.py`, `tools/train_v13_m1_kd.py`, `tools/train_v14_hflung.py`, `tools/train_v15_qfriendly_int8.py`.
 - **Giới hạn:** Phương sai giữa nhóm bệnh nhân vẫn còn `±0.081` (fold 3 khó nhất `0.681`, đã tăng từ `0.644` ở `v14`).
 
@@ -54,9 +56,9 @@
 
 ### Q08. Vì sao chọn mô hình 2 đầu ra (3 lớp Softmax + Sigmoid Wheeze có Platt Calibration)?
 - **Kết luận:** Tách rõ bài toán phân biệt 3 loại âm thanh (`Normal / Cough / Wheeze`) với bài toán phát hiện khò khè có xác suất hiệu chuẩn đáng tin cậy.
-- **Số liệu:** Sau khi thêm Joint Checkpoint (`0.7·AUC + 0.3·bal_acc`) và KD, `head_mismatch` giảm hơn một nửa (từ `358 → 168`) và trên board test `head_mismatch = 0`.
-- **Minh chứng:** `ASTHMA_AIOT/firmware/main/ai_tflm.cpp`, `colab_v14_result/v14_final_metrics.json`.
-- **Giới hạn:** Hệ số Platt (`a=2.1993, b=-0.4706`) fit trên ống nghe ICBHI; khi triển khai dài hạn với vỏ mic INMP441 cần hiệu chuẩn lại trên mẫu thực địa.
+- **Số liệu:** Sau khi thêm Joint Checkpoint (`0.7·AUC + 0.3·bal_acc`) và KD, `head_mismatch` trung bình 5-fold giảm hơn một nửa (từ `358` → `168` ở `v14` → `131` ở `v15`); trên 69 mẫu board test, `head_mismatch = 1/69` ở `v15_qf QAT INT8` (`0/69` ở `v14`).
+- **Minh chứng:** `ASTHMA_AIOT/firmware/main/ai_tflm.cpp`, `colab_v15_result/v15_final_metrics.json`, `Defense_Package/frozen_thresholds/classification_threshold.json`.
+- **Giới hạn:** Hệ số Platt bản chốt `v15` (`a=2.2071, b=-0.0797`) fit trên `val_icbhi` (2.241 mẫu ống nghe); khi triển khai dài hạn với vỏ mic INMP441 cần hiệu chuẩn lại trên mẫu thực địa.
 
 ### Q09. Tại sao không dùng `BOARD_REPEAT = 8` hay tăng mạnh trộn nhiễu để cứu `board_normal_recall`?
 - **Kết luận:** Cả 2 giả thuyết đều đã được chạy A/B có kiểm soát và bị bác bỏ bằng số liệu.
@@ -75,8 +77,8 @@
   - `v14` PTQ INT8 (chưa bật `ESP-NN`): `Lat = 4.373 ms` (chậm hơn 13% vì kernel C++ tham chiếu không dùng SIMD), `ARENA = 276.700 B`.
   - `v14` PTQ INT8 + `ESP-NN` S3 SIMD (`ESP_TF 2.1.2`): `Lat = 784 ms` (`4,93×`), `blk_cham = 7,54 s`, `ARENA = 275.644 B` (`3,87×`), nhưng bị sụt đa miền (`Val AUC 0,8984 → 0,8093`, `Normal recall 52%`) do `ReLU` đặt trước `BN` (không fold được 8 op `MUL/ADD`, kích hoạt vọt lên `47,1`).
   - **`v15_qfriendly` INT8 (BN-folded + ReLU6 + Per-Channel/Activation QAT + `ESP-NN` S3 SIMD):** Khắc phục triệt để lỗi sụt đa miền — **5-fold ICBHI sạch đạt `AUC = 0,8188 ± 0,0811` (`ΔAUC = +0,0002 ± 0,0004` so với FP32, vượt `v14_hflung` +3,32 điểm và vượt cả Teacher MobileNetV2 9,4 MB `0,7989`)**, `Prec@.3132 = 65,7%`, **78.312 B** (`-55,4%`), **`Lat = 303 ms` (nhanh 12,76× so với FP32!)**, **`ARENA = 217.196 B` (giảm 4,92×!)**, **`blk_cham = 6,10 s`**, `EV=NORMAL 93,0%`, 0 crash.
-- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_v15_result/V15_REPORT.md`, `colab_v15_result/v15_cv_summary.json`, `Defense_Package/Hardware_Log_v14.txt`.
-- **Giới hạn:** Cần đo thêm thống kê thực địa tầng 3 (FPR/giờ theo môi trường phòng, recall qua loa theo khoảng cách và thời lượng pin) cho bản `v15_qfriendly` INT8 trước khi chốt thay hẳn nhánh mặc định.
+- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_v15_result/V15_REPORT.md`, `colab_v15_result/v15_cv_summary.json`, `Defense_Package/Hardware_Log_v14.txt`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/deployment_manifest.json`.
+- **Giới hạn:** Đã chốt `v15_qfriendly` QAT INT8 làm bản mặc định (SHA-256 `1dc20039...`) và đã kiểm thử tầng 3 yên tĩnh ngắn (`8/8 NORMAL`, `24` cửa sổ, `E17`); cần mở rộng đo dài hạn theo nhiều môi trường phòng (FPR/giờ, recall 3 lớp qua loa theo khoảng cách, xử lý `3` I2S overrun trong bài đo nền và thời lượng pin).
 
 ---
 
@@ -84,9 +86,9 @@
 
 ### Q11. Làm sao đảm bảo khối SE và Dual Pooling chạy được trên TFLite Micro mà không lỗi op?
 - **Kết luận:** Đã thiết kế lại SE bằng `GAP(keepdims=True) + Conv2D(1×1)` và Dual Pool bằng `MaxPool2D + GAP`, kiểm tra tự động tắt delegate XNNPACK ngay sau khi convert.
-- **Số liệu:** Model chỉ dùng đúng **9 op chuẩn** (`ADD, CONV_2D, DEPTHWISE_CONV_2D, FULLY_CONNECTED, LOGISTIC, MAX_POOL_2D, MEAN, MUL, SOFTMAX`), `unsupported_tflm_ops = []`, `AllocateTensors()` thành công ngay lần nạp đầu.
-- **Minh chứng:** `tools/train_v12_final.py` (`inspect_tflite_ops`), `Defense_Package/Hardware_Log_v14.txt`.
-- **Giới hạn:** Cần giữ đúng phiên bản `tflite-micro` / guard `#if __has_include` cho `schema_generated.h`.
+- **Số liệu:** Bản chốt `v15_qfriendly` QAT INT8 dùng đúng **11 loại op chuẩn** (`38` graph ops: `ADD, CONV_2D, DEPTHWISE_CONV_2D, DEQUANTIZE, FULLY_CONNECTED, LOGISTIC, MAX_POOL_2D, MEAN, MUL, QUANTIZE, SOFTMAX`; bản FP32 trước đây là 9 loại op), `unsupported_tflm_ops = []`, `AllocateTensors()` thành công ngay lần nạp đầu.
+- **Minh chứng:** `tools/train_v15_qfriendly_int8.py`, `Defense_Package/deployment_manifest.json`, `tests/test_deployment_manifest.py`.
+- **Giới hạn:** Cần giữ đúng thư viện `ESP_TF@^2.1.2` và cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1` để giữ tốc độ SIMD `303 ms`.
 
 ### Q12. Tại sao chọn dải lọc 100–2000 Hz? Có thử cấu hình DSP khác không?
 - **Kết luận:** Dải 100–2000 Hz bao phủ hầu hết năng lượng tiếng khò khè (100–1600 Hz) và loại bỏ nhiễu 50 Hz điện lưới + nhiễu cao tần >2 kHz.
@@ -94,11 +96,11 @@
 - **Minh chứng:** `dsp_utils.py`, `ASTHMA_AIOT/firmware/main/ai_dsp.h`, `colab_c4_result/C4_REPORT.md`, `Defense_Package/Hardware_Log_v14.txt`.
 - **Giới hạn:** Chưa tối ưu FFT bằng thư viện SIMD `esp-dsp` (tối ưu này có thể kéo `mel` từ 673 ms xuống <50 ms).
 
-### Q13. Phòng yên tĩnh tại sao mạch vẫn đo được `RMS ~ 0.01–0.023`? Có bị tự kích hoạt `MONITOR` không?
-- **Kết luận:** Mic MEMS INMP441 rất nhạy với tiếng quạt/điều hòa/nhiễu USB; nhóm đã đo thực tế và nâng ngưỡng kích hoạt `AI_VAD_THRESH` lên `0.035`.
-- **Số liệu:** Nền phòng đo thật `0.009–0.026` < `AI_VAD_THRESH = 0.035`; chạy `CHECK` ra `normal = 75.9%`, `wheeze = 1.8%` (thấp hơn `T_ALERT = 16.65%` gần 10 lần).
-- **Minh chứng:** `Train_last/esp32_headers/ai_config.h`, `Defense_Package/Hardware_Log_v14.txt`.
-- **Giới hạn:** Ở môi trường rất ồn (quán đông, ngoài đường), nên dùng chế độ `CHECK` chủ động thay vì `MONITOR` tự động.
+### Q13. Phòng yên tĩnh tại sao mạch vẫn đo được `RMS ~ 0.009–0.025`? Có bị tự kích hoạt `MONITOR` không?
+- **Kết luận:** Mic MEMS INMP441 rất nhạy với tiếng quạt/điều hòa/nhiễu USB; nhóm đã đo thực tế và chốt ngưỡng kích hoạt `AI_VAD_THRESH = 0.035` (`AI_Q_MIN_RMS = 0.006`).
+- **Số liệu:** Trong bài kiểm thử tầng 3 (`E17`, bản `v15_qfriendly` QAT INT8 trên `/dev/ttyACM0`): nền phòng 20s (`n=3` mẫu `[MIC]`) đo `RMS 0.009–0.025 < 0.035` (`0/3` lần vượt VAD, ghi nhận `3` I2S overrun); chạy `8` lượt `CHECK` liên tiếp (`24` cửa sổ 5s yên tĩnh) đều ra `NORMAL` (`8/8`, `p_normal = 86.6% ± 5.0%`, `p_wheeze = 1.5% ± 1.0%`, max `3.3% << T_ALERT 16.65%`).
+- **Minh chứng:** `Train_last/esp32_headers/ai_config.h`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/frozen_thresholds/vad_trigger.json`.
+- **Giới hạn:** Bài đo tầng 3 mới là yên tĩnh ngắn (`8` lượt); ở môi trường rất ồn (quán đông, ngoài đường), nên dùng chế độ `CHECK` chủ động thay vì `MONITOR` tự động.
 
 ### Q14. Khi mất WiFi/Internet thì mạch có ngừng hoạt động không?
 - **Kết luận:** Không — thiết kế Edge-First: toàn bộ DSP + TinyML chạy cục bộ trên ESP32-S3, kết quả hiện ngay trên OLED và sự kiện được đệm trong hàng đợi 32 bản tin để gửi bù.
@@ -113,7 +115,7 @@
 ### Q15. Nếu 1 cửa sổ 5 giây bị AI nhận nhầm thì hệ thống có spam báo động giả không?
 - **Kết luận:** Hệ thống có 3 lớp lọc chống báo giả và thiết kế cảnh báo 2 tầng.
 - **Số liệu:** (1) Debounce `2/3` + cooldown `30s` trên ESP32; (2) Tầng 1 chỉ push khẩn khi `wheeze` xác nhận hoặc `SpO2 < 92%`; (3) Tầng 2 tổng hợp **Wheeze Burden % theo phiên 15 phút** (nguy cơ cao khi `n_wheeze >= 3`, `burden >= 15%`, hoặc khò khè kèm `SpO2 < 94%`).
-- **Minh chứng:** `dashboard/session_tracker.py`, `tests/test_session_tracker.py` (`38/38 passed`).
+- **Minh chứng:** `dashboard/session_tracker.py`, `tests/test_session_tracker.py` (`5/5 passed`; toàn bộ `tests/`: `62 passed, 12 skipped` do không cài TF cục bộ).
 - **Giới hạn:** Ngưỡng phiên (`15%`, `SpO2 < 94%`) là ngưỡng tham khảo kỹ thuật, cần bác sĩ tinh chỉnh theo từng bệnh nhân nếu ứng dụng lâm sàng.
 
 ### Q16. Tại sao không train AI cho cảm biến môi trường (PM2.5, nhiệt độ, độ ẩm)?
@@ -130,6 +132,6 @@
 
 ### Q18. Muốn thương mại hóa / dùng hằng ngày ngoài đời thật cần nâng cấp gì tiếp theo?
 - **Kết luận:** Ưu tiên 3 hướng kỹ thuật–lâm sàng thay vì chỉ ép thêm vài % trên tập ICBHI.
-- **Số liệu / Hạng mục:** (1) Vỏ in 3D có chụp âm học cách âm phòng & thu thêm lớp tiếng ngáy/tiếng nói qua INMP441; (2) Thử nghiệm lâm sàng có hội đồng y đức để hiệu chuẩn ngưỡng trên bệnh nhân hen thật; (3) Tối ưu tốc độ bằng `esp-dsp` (giảm Mel từ 673 ms xuống <50 ms) và đánh giá lượng tử hóa INT8 cho bản đeo dùng pin.
+- **Số liệu / Hạng mục:** (1) Vỏ in 3D có chụp âm học cách âm phòng & thu thêm lớp tiếng ngáy/tiếng nói qua INMP441; (2) Mở rộng kiểm thử tầng 3 dài hạn (FPR/giờ đa phòng, recall 3 lớp qua loa theo khoảng cách, đo pin) và thử nghiệm lâm sàng có hội đồng y đức để hiệu chuẩn Platt thực địa; (3) Tối ưu tốc độ DSP Mel bằng SIMD `esp-dsp` (giảm từ `673 ms → <50 ms`, kết hợp với AI INT8 `303 ms` đã triển khai để kéo tổng 1 cửa sổ xuống ~`0.4 s`).
 - **Minh chứng:** Đã triển khai sẵn khung đánh giá 5-fold sạch, pipeline replay và bộ báo cáo PDF/CSV cho bác sĩ trên `web/`.
 - **Giới hạn:** Sản phẩm hiện ở mức nguyên mẫu nghiên cứu TRL 4–5, chưa đạt chứng nhận thiết bị y tế.

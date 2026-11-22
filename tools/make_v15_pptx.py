@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tao bo 12 Slide PowerPoint bao ve NCKH chuyen nghiep (16:9):
-Slide_Bao_Ve_Asthma_AIoT_v15.pptx — dong bo 100% Evidence_Index.csv (E01-E16) va v15_qfriendly INT8."""
+Slide_Bao_Ve_Asthma_AIoT_v15.pptx — dong bo 100% Evidence_Index.csv (E01-E18) va v15_qfriendly INT8."""
 import os
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -225,7 +225,7 @@ def main():
     tf2 = tb2.text_frame
     p3 = tf2.paragraphs[0]
     r3 = p3.add_run()
-    r3.text = "Bảo vệ NCKH 2026  •  Bản chốt: v15_qfriendly INT8 (78.3 KB | 5-fold AUC 0.8188 | 303 ms ESP32-S3)"
+    r3.text = "Bảo vệ NCKH 2026  •  Bản chốt: v15_qfriendly INT8 (78.3 KB | 5-fold AUC 0.8188 | 302 ms | CHECK 3.79 s)"
     r3.font.name = "DejaVu Sans"
     r3.font.size = Pt(13.8)
     r3.font.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
@@ -253,7 +253,7 @@ def main():
     boxes = [
         ("1. Patient Node\nESP32-S3 N8R8", "INMP441 16 kHz\nMAX30102 (HR/SpO2)\nDSP 100–2000 Hz\nv15_qf QAT INT8\n(78.3 KB, 303 ms)\nArena 217 KB + OLED", NAVY),
         ("2. Gateway\nESP32 / FreeRTOS", "Nhận ESP-NOW\nGiải mã AES-128-GCM\nChống replay (NVS seq)\nCảm biến môi trường\n(PM2.5, Temp, Hum)\nForward MQTT", TEAL),
-        ("3. Backend Bridge\nPython Service", "dashboard/store.py\nDedup 1000 khóa\nSessionTracker 15p\n(demo 1p) + Rule EPA\nFirestore + FCM Push\n(59/59 pytest OK)", ACCENT),
+        ("3. Backend Bridge\nPython Service", "dashboard/store.py\nDedup 1000 khóa\nSessionTracker 15p\n(demo 1p) + Rule EPA\nFirestore + FCM Push\n(62 pytest passed)", ACCENT),
         ("4. Web App & Qt6\nNgười dùng / Bác sĩ", "Cảnh báo khẩn Tầng 1\nThẻ phiên 🟢/🟡/🔴\nWheeze Burden %\nBiểu đồ xu hướng SVG\nIn / Xuất PDF & CSV\nAllowlist bảo mật", AMBER),
     ]
     for i, (t, b, col) in enumerate(boxes):
@@ -304,13 +304,13 @@ def main():
     add_card(s, 0.55, 1.35, 6.0, 5.4, "Chẩn đoán lỗi INT8 cũ & Thiết kế v15_qfriendly", [
         "• Lỗi ở v14 cũ: đặt activation='relu' TRƯỚC BatchNorm -> không fold được 8 op MUL/ADD và kích hoạt bùng lên 47.1 (scale = 0.1914) trên dữ liệu đa miền ICBHI + HF_Lung_V1.",
         "• Giải pháp v15_qf: SeparableConv2D(use_bias=False) → BN → ReLU6 (kernel 3×5 + SE Conv1×1 + Res + Dual Avg/Max Pool).",
-        "• Analytical BN Folding chính xác (sai số < 5e-7) + ReLU6 fuse 100% -> chỉ còn 38 ops (0 op TFLM lạ), scale mịn hơn 8× (0.0235).",
-        "• Per-Channel Weight + Activation STE QAT (chọn checkpoint bằng chính tf.lite.Interpreter INT8 thật) + fit lại Platt (a=2.207, b=-0.080).",
+        "• Analytical BN Folding chính xác (sai số < 5e-7) + ReLU6 fuse 100% -> 11 loại op chuẩn / 38 graph ops (0 op lạ), scale mịn hơn 8× (0.0235).",
+        "• Per-Channel Weight + Activation STE QAT (chọn bằng tf.lite.Interpreter INT8 thật): 5-fold PTQ đạt 0 suy hao ngay ep 0; Final 80/20 QAT ep 8 nâng Normal R 92.2%→94.2%, Prec 70.4%→72.4%.",
     ], accent=EMERALD, body_size=11.8)
     add_card(s, 6.85, 1.35, 5.9, 5.4, "Dữ liệu HF_Lung_V1 & Knowledge Distillation", [
         "• Mở rộng train bằng 5.000 cửa sổ người lớn sạch từ HF_Lung_V1 (CC BY 4.0, 279 BN; chỉ đưa vào TRAIN, 0% rò rỉ).",
         "• Teacher MobileNetV2 (~9.4 MB, 3 kênh [mel, Δt, Δf]) chưng cất tri thức sang Student 78.3 KB.",
-        "• Kết quả 5-fold ICBHI sạch (118 BN): v15_qf INT8 đạt 0.8188 ± 0.0811 — tăng +3.32 điểm so với v14 FP32 (0.7856) và vượt cả Teacher MobileNetV2 (0.7989)!",
+        "• Kết quả 5-fold ICBHI sạch (118 BN): v15_qf INT8 đạt 0.8188 ± 0.0811 — tăng +3.32 điểm so với v14 FP32 (0.7856) và vượt cả Teacher MobileNetV2 (v15: 0.7989 / v14: 0.8056)!",
         "• Suy hao lượng tử hóa trên đủ 5 fold: ΔAUC = +0.0002 ± 0.0004 (0% suy hao).",
     ], accent=ACCENT, body_size=11.8)
 
@@ -327,24 +327,24 @@ def main():
     add_kpi(s, 10.5, 1.45, 2.35, 1.55, "+0.0002", "ΔAUC INT8", "0% suy hao 5-fold", ACCENT)
     add_kpi(s, 8.0, 3.2, 2.35, 1.55, "65.7%", "Precision @.31", "+17.6 điểm", NAVY)
     add_kpi(s, 10.5, 3.2, 2.35, 1.55, "78.3 KB", "QAT INT8", "Giảm 2.24×", AMBER)
-    add_card(s, 8.0, 4.95, 4.85, 1.8, "Bản Final 80/20 (Platt 2.207/-0.080)", [
-        "• Val ICBHI (2.241): AUC 0.9155, Normal R 94.2%, Prec 72.4%.",
-        "• CoughVID: 97.0% | Board Cough: 85.7% | 0 op lạ.",
-    ], accent=TEAL, title_size=12, body_size=11)
+    add_card(s, 8.0, 4.95, 4.85, 1.8, "Đối chứng Baseline kinh điển & Thống kê (E20)", [
+        "• 3 baseline MFCC/phổ (141 chiều, 5-fold ICBHI): LogReg 0.6716 | SVM 0.6750 | HistGBT 0.6967.",
+        "• v15_qf vượt HistGBT +12.21 điểm AUC (5/5 fold, t-test p=0.0079, Cohen d_z=2.20).",
+    ], accent=TEAL, title_size=12, body_size=10.6)
 
     # --- SLIDE 9: Kiem chung phan cung ESP32-S3 ---
     s = prs.slides.add_slide(blank)
-    add_header(s, "8. Đo thực tế trên phần cứng ESP32-S3 (ESP-NN PIE SIMD)", "Nhanh gấp 12.76× (303 ms) và giảm 4.92× RAM Arena (217 KB) trên mạch thật", 9)
+    add_header(s, "8. Đo thực tế trên ESP32-S3 + Vá lỗi per-channel FC & DSP dedup", "Suy luận 302 ms (12.8×), CHECK rút 16.78 s → 3.79 s (4.43×), Tier-1 Parity PASS", 9)
     s.shapes.add_picture(os.path.join(FIGS, "fig4_esp32_hw_speedup.png"), Inches(0.45), Inches(1.30), width=Inches(8.2))
-    add_kpi(s, 8.85, 1.35, 1.95, 1.45, "303 ms", "Lat AI", "Nhanh 12.76×", EMERALD)
-    add_kpi(s, 10.95, 1.35, 1.95, 1.45, "217 KB", "Arena", "Giảm 4.92×", ACCENT)
-    add_kpi(s, 8.85, 2.95, 1.95, 1.45, "6.10 s", "blk_cham", "3 cửa sổ CHECK", NAVY)
-    add_kpi(s, 10.95, 2.95, 1.95, 1.45, "30.2%", "Flash", "1,008 KB (-80 KB)", AMBER)
-    add_card(s, 0.45, 5.10, 12.45, 1.90, "Log thật từ ESP32-S3 (/dev/ttyACM0, [env:esp32dev], ESP_TF 2.1.2, 21/11/2026)", [
-        "ASTHMA AIoT - Patient Node v3.1 (model 78312 bytes, Platt 2.2071/-0.0797, T 0.1665/0.3132)",
-        "[AI] EV=NORMAL CONF=93.0% BT Pwr=1.060 Lat=303ms ARENA=217196 Q=0 D=0   |   [TIM] blk_cham=6098ms ev=NORMAL",
-        "[GATEWHY] p: normal=0.930  cough=0.027  wheeze=0.011  (<< T_ALERT 0.1665) — 0 báo động giả, 0 crash/OOM",
-    ], accent=NAVY, title_size=12, body_size=10.8)
+    add_kpi(s, 8.85, 1.35, 1.95, 1.45, "302 ms", "Lat AI", "Nhanh 12.8×", EMERALD)
+    add_kpi(s, 10.95, 1.35, 1.95, 1.45, "218 KB", "Arena", "Giảm 4.89×", ACCENT)
+    add_kpi(s, 8.85, 2.95, 1.95, 1.45, "3.79 s", "blk_cham", "3 cửa sổ (-4.43×)", NAVY)
+    add_kpi(s, 10.95, 2.95, 1.95, 1.45, "PASS", "Tier-1 Parity", "Vá FC per-ch", AMBER)
+    add_card(s, 0.45, 5.10, 12.45, 1.90, "Kiểm chứng phần cứng ESP32-S3 (/dev/ttyACM0, ESP_TF 2.1.2 + ai_fc_per_channel.h + gate 3 nhánh) — E17/E18/E19", [
+        "• Tier-1 Parity ([env:esp32s3_parity]): bắt lỗi ESP_TF 2.1.2 dùng scalar scales[0] cho Dense(128)/Dense(3) (lệch 16.4%) → vá ai_fc_per_channel.h → PASS (<0.012, 6/6 argmax).",
+        "• Tier-3 mic thật (8 CHECK / 24 cửa sổ): 8/8 NORMAL, p_normal 88.0% ± 2.7% (min 83.7%), p_wheeze 0.73% ± 0.32% (max 1.3% << 16.65%, biên 12.8×), 0 I2S overrun.",
+        "• Khóa triển khai E18: SHA-256 1dc20039... khớp 100% Asthma_Model.h == .tflite == deployment_manifest.json + Quality Gate 3 nhánh (CLIPPING/INACTIVE/TOO_QUIET).",
+    ], accent=NAVY, title_size=11.5, body_size=10.3)
 
     # --- SLIDE 10: Bao cao phien 2 tang & Web App ---
     s = prs.slides.add_slide(blank)
@@ -362,8 +362,9 @@ def main():
         "• Thẻ Báo cáo phiên mới nhất + lịch sử 10 phiên trên Firestore (/sessions).",
         "• Biểu đồ cột SVG xu hướng Wheeze Burden % (có đường mốc đỏ 15%).",
         "• Nút 'In / Xuất PDF báo cáo' (CSS @media print gọn sạch mang đi khám bác sĩ) và 'Tải CSV phiên'.",
-        "• Bảo mật: Đăng nhập Firebase Auth + Firestore allowlist + AES-128-GCM trên ESP-NOW.",
-        "• Kiểm thử tự động: 59/59 unit test pytest PASSED (store, service, firebase_sink, session_tracker, docs).",
+        "• Đẩy cảnh báo điện thoại 2 kênh song song: Firebase FCM (đã vá Message SDK) + Telegram Bot tức thời (<1s) gồm cảnh báo mất kết nối Gateway.",
+        "• Gia cố Gateway: WDT 30s, I2C re-probe 5s, warm-up SGP30 15s, TTL dữ liệu; UI tách null vs 0 & giữ sinh hiệu/GPS hợp lệ gần nhất.",
+        "• Kiểm thử tự động: 74 unit test pytest PASSED (store, service, firebase/telegram sink, session_tracker, manifest/parity/baseline guards).",
     ], accent=ACCENT, body_size=12.5)
 
     # --- SLIDE 11: Kich ban Demo ---
@@ -383,16 +384,16 @@ def main():
     add_header(s, "11. Giới hạn khoa học & Hướng phát triển", "Trung thực phạm vi nghiên cứu và lộ trình hướng tới ứng dụng thực tế", 12)
     add_card(s, 0.55, 1.45, 5.9, 5.2, "Giới hạn hiện tại (ghi nhận minh bạch)", [
         "• Đánh giá khò khè dựa trên tập bệnh viện công khai (ICBHI + HF_Lung_V1) và phát lại qua phần cứng; chưa thử nghiệm lâm sàng trực tiếp trên bệnh nhân hen bằng INMP441.",
-        "• Mic để trần trong phòng đông/ban đêm có thể bị ảnh hưởng bởi tiếng nói chuyện hoặc tiếng ngáy.",
+        "• Kiểm thử tầng 3 hiện tại (E17) mới là yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, 3 I2S overrun trong 20s nền), chưa có thống kê dài hạn FPR/giờ & recall 3 lớp qua loa.",
         "• Phần DSP Mel trên CPU tốn 673 ms/cửa sổ (nay chiếm phần lớn thời gian CHECK vì AI INT8 chỉ còn 303 ms).",
         "• Định vị đúng: Nguyên mẫu hỗ trợ theo dõi/sàng lọc sơ bộ, KHÔNG thay thế chẩn đoán y khoa.",
-    ], accent=AMBER, body_size=12.3)
+    ], accent=AMBER, body_size=12.0)
     add_card(s, 6.85, 1.45, 5.9, 5.2, "Hướng phát triển tiếp theo", [
-        "1. Đánh giá thực địa tầng 3: Đo thống kê FPR/giờ theo phòng, recall qua loa theo khoảng cách, thời lượng pin & đóng gói deployment_manifest.json (SHA-256).",
+        "1. Mở rộng tầng 3 dài hạn: Đo thống kê FPR/giờ đa phòng, recall 3 lớp qua loa theo khoảng cách, xử lý I2S DMA overrun và đo thời lượng pin thực tế.",
         "2. Tối ưu DSP: Dùng SIMD esp-dsp kéo Mel từ 673 ms → <50 ms, đưa toàn bộ 1 cửa sổ (DSP + AI INT8) xuống ~0.4 giây.",
         "3. Cơ khí âm học: Vỏ in 3D + chụp ống nghe lọc tiếng phòng & bổ sung lớp tiếng ngáy/tiếng nói.",
         "4. Lâm sàng & Cá nhân hóa: Hợp tác bệnh viện hiệu chuẩn Platt thực địa và học trọng số môi trường riêng từng người bệnh.",
-    ], accent=TEAL, body_size=12.3)
+    ], accent=TEAL, body_size=12.0)
 
     prs.save(OUT)
     print(f"Saved PowerPoint deck: {OUT} ({os.path.getsize(OUT)/1024:.1f} KB)")
