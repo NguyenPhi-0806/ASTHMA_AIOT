@@ -10,7 +10,7 @@ ApplicationWindow {
     title: "Asthma AIoT Dashboard"
     // Local props, Python day qua win.setProperty (khong dung context property:
     // tranh race null luc binding ban dau tren PySide6).
-    property var session: ({label: "-", conf: 0, hr: -1, temp: -1, sub: "", ts: ""})
+    property var session: ({label: "-", conf: 0, hr: null, hr_stale: false, spo2: null, spo2_stale: false, temp: null, temp_stale: false, pm25: null, pm25_stale: false, gps: "", gps_stale: false, sub: "", ts: ""})
     property var events: []
     property var alerts: []
     property var status: ({broker: "OFFLINE", events: 0, drops: 0, mask: 0})
@@ -36,8 +36,31 @@ ApplicationWindow {
                     Label { text: "Do tin cay: " + session.conf + "%" }
                     Label { text: "Luc: " + session.ts; visible: session.ts !== "" }
                     Label { text: session.sub; color: "darkorange"; visible: session.sub !== "" }
-                    Label { text: session.hr >= 0 ? "Nhip tim: " + session.hr + " bpm" : "Nhip tim: --" }
-                    Label { text: session.temp < 0 ? "Nhiet do: -- (khong cam bien)" : "Nhiet do: " + session.temp + " C" }
+                    Label {
+                        text: (session.hr !== null && session.hr !== undefined)
+                              ? ("Nhip tim: " + session.hr + " bpm" + (session.hr_stale ? " (cu)" : ""))
+                              : "Nhip tim: --"
+                        color: session.hr_stale ? "gray" : "black"
+                    }
+                    Label {
+                        text: (session.spo2 !== null && session.spo2 !== undefined)
+                              ? ("SpO2: " + session.spo2 + "%" + (session.spo2_stale ? " (cu)" : ""))
+                              : "SpO2: --"
+                        color: session.spo2_stale ? "gray" : "black"
+                    }
+                    Label {
+                        text: (session.temp !== null && session.temp !== undefined)
+                              ? ("Nhiet do: " + session.temp + " C" + (session.temp_stale ? " (cu)" : ""))
+                              : "Nhiet do: -- (khong cam bien)"
+                        color: session.temp_stale ? "gray" : "black"
+                    }
+                    Label {
+                        text: session.gps !== ""
+                              ? ("GPS: " + session.gps + (session.gps_stale ? " (cu)" : ""))
+                              : "GPS: --"
+                        color: session.gps_stale ? "gray" : "black"
+                        visible: session.gps !== ""
+                    }
                 }
             }
 

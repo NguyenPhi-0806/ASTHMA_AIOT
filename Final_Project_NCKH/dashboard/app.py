@@ -35,9 +35,26 @@ except ImportError:
     _QT_AVAILABLE = False
 
 
-def _view_session(events):
+def _pick_sticky(event_dict, field, last_valid):
+    """Lay gia tri tu event moi nhat; neu thieu (None), giu gia tri hop le gan nhat (sticky)."""
+    val = event_dict.get(field)
+    if val is not None:
+        return val, False
+    if last_valid and field in last_valid:
+        entry = last_valid[field]
+        # Carried over tu goi truoc: gan co stale neu qua han hoac khong nam trong event hien tai
+        return entry["value"], True
+    return None, False
+
+
+def _view_session(events, last_valid=None):
     if not events:
-        return {"label": "-", "conf": 0, "hr": -1, "temp": -1, "sub": "", "ts": ""}
+        return {"label": "-", "conf": 0, "hr": None, "hr_stale": False,
+                "spo2": None, "spo2_stale": False,
+                "temp": None, "temp_stale": False,
+                "pm25": None, "pm25_stale": False,
+                "gps": "", "gps_stale": False,
+                "sub": "", "ts": ""}
     e = events[0]
     label = e.get("label", "-")
     conf = e.get("conf", 0)
@@ -51,9 +68,25 @@ def _view_session(events):
         sub = "Do tin cay thap"
     else:
         sub = ""
+    hr, hr_stale = _pick_sticky(e, "hr", last_valid)
+    spo2_raw, spo2_stale = _pick_sticky(e, "spo2", last_valid)
+    spo2 = round(spo2_raw / 100.0, 1) if spo2_raw is not None else None
+    temp, temp_stale = _pick_sticky(e, "temp_c", last_valid)
+    pm25, pm25_stale = _pick_sticky(e, "pm25", last_valid)
+    gps_str, gps_stale = "", False
+    if e.get("lat") is not None and e.get("lon") is not None:
+        gps_str = f"{e['lat']:.5f}, {e['lon']:.5f}"
+    elif last_valid and "gps" in last_valid:
+        gv = last_valid["gps"]["value"]
+        gps_str = f"{gv['lat']:.5f}, {gv['lon']:.5f}"
+        gps_stale = True
     return {"label": label, "conf": conf,
-            "hr": e.get("hr", -1), "temp": e.get("temp_c", -1), "sub": sub,
-            "ts": _view_ts(e)}
+            "hr": hr, "hr_stale": hr_stale,
+            "spo2": spo2, "spo2_stale": spo2_stale,
+            "temp": temp, "temp_stale": temp_stale,
+            "pm25": pm25, "pm25_stale": pm25_stale,
+            "gps": gps_str, "gps_stale": gps_stale,
+            "sub": sub, "ts": _view_ts(e)}
 
 
 def _view_ts(e):
@@ -79,7 +112,9 @@ def _view_ts(e):
 def push_to_window(win, store, broker_state="offline"):
     """Day store -> QML root props. QML tu refresh (property var co notify mac dinh)."""
     events, alerts, status = store.snapshot()  # snapshot duoi lock (paho thread ghi song song)
-    win.setProperty("session", _view_session(events))
+    now_ts = events[0].get("gw_ts_ms") if events else None
+    last_valid = store.last_valid_snapshot(now_ts_ms=now_ts)
+    win.setProperty("session", _view_session(events, last_valid=last_valid))
     win.setProperty("events", [dict(e) for e in events[:50]])  # QML chi ve 50 moi nhat, full giu disk/log
     win.setProperty("alerts", [dict(a) for a in alerts])
     win.setProperty("status", {"broker": broker_state.upper(),

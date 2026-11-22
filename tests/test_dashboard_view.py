@@ -17,3 +17,23 @@ def test_sub_khong_de_len_nhan_khac():
     assert _view_session([_e(1, "NON_ASTHMA", conf=10)])["sub"] == "Do tin cay thap"
     assert _view_session([_e(1, "NON_ASTHMA", conf=90)])["sub"] == ""
     assert _view_session([])["sub"] == ""
+
+
+def test_view_session_sticky_and_zero_temp():
+    """Nhiet do 0.0 / am khong bi coi la thieu; truong thieu lay tu last_valid va gan stale."""
+    v0 = _view_session([{"event": 0, "label": "NON_ASTHMA", "conf": 90, "seq": 1, "temp_c": 0.0}])
+    assert v0["temp"] == 0.0 and v0["temp_stale"] is False
+    assert v0["hr"] is None
+
+    lv = {
+        "hr": {"value": 72, "stale": False},
+        "spo2": {"value": 9700, "stale": False},
+        "temp_c": {"value": -2.5, "stale": True},
+        "gps": {"value": {"lat": 21.0285, "lon": 105.8542, "utc": "10:00:00"}, "stale": True},
+    }
+    vs = _view_session([{"event": 4, "label": "ASTHMA_LIKE", "conf": 80, "seq": 2}], last_valid=lv)
+    assert vs["hr"] == 72 and vs["hr_stale"] is True
+    assert vs["spo2"] == 97.0 and vs["spo2_stale"] is True
+    assert vs["temp"] == -2.5 and vs["temp_stale"] is True
+    assert "21.02850" in vs["gps"] and vs["gps_stale"] is True
+

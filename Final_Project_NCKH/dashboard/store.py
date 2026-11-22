@@ -2,7 +2,9 @@
 Thread-safe: paho callback thread writes, Qt timer thread reads (Lock)."""
 import collections
 import json
+import math
 import threading
+import time
 
 EVENT_LABELS = {0: "NON_ASTHMA", 1: "NON_ASTHMA", 2: "ASTHMA_LIKE",
                 3: "ASTHMA_LIKE", 4: "ASTHMA_LIKE",
@@ -28,6 +30,7 @@ MAX_SEEN_KEYS = 1000  # dedup (node_id,seq) gan nhat
 ENV_RANGES = {"temp_c": (-40.0, 85.0), "hum_rh": (0.0, 100.0),
               "press_hpa": (300.0, 1100.0), "pm25": (0.0, 1000.0)}
 ENV_PASSTHROUGH = ("gw_id", "valid_mask", "gw_ts_ms", "gw_epoch")
+STALE_TELEMETRY_MS = 300000  # 5 phut: qua nguong gan nhan stale nhung van giu gia tri hop le cuoi
 
 
 def _is_int(v):
@@ -35,7 +38,18 @@ def _is_int(v):
 
 
 def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _is_valid_gps(lat, lon):
+    """Toa do hop le: trong [-90..90]/[-180..180] va khong phai null-island (0, 0)."""
+    if not (_is_num(lat) and _is_num(lon)):
+        return False
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return False
+    if abs(lat) < 1e-6 and abs(lon) < 1e-6:
+        return False
+    return True
 
 
 def parse_record(raw):
@@ -99,14 +113,25 @@ def parse_record(raw):
             if not 0 < spo2 <= 10000:
                 return None
             r["spo2"] = spo2
-        for k in ("temp_c", "hum_rh", "press_hpa", "tvoc_ppb",
-                  "eco2_ppm", "lat", "lon"):
+        for k in ("temp_c", "hum_rh", "press_hpa", "pm25", "tvoc_ppb", "eco2_ppm"):
             src = node.get(k, d.get(k, None))
             if src is None:
                 continue
             if not _is_num(src):
                 return None
+            if k in ENV_RANGES:
+                lo, hi = ENV_RANGES[k]
+                if not lo <= src <= hi:
+                    continue
             r[k] = src
+        lat = node.get("lat", d.get("lat", None))
+        lon = node.get("lon", d.get("lon", None))
+        if lat is not None or lon is not None:
+            if not (_is_num(lat) and _is_num(lon)):
+                return None
+            if _is_valid_gps(lat, lon):
+                r["lat"] = float(lat)
+                r["lon"] = float(lon)
         if "utc" in node or "utc" in d:
             u = node.get("utc", d.get("utc"))
             if not isinstance(u, str) or len(u) > 32:
@@ -125,6 +150,7 @@ class Store:
         self.status = {}
         self.drops = 0
         self.env = None  # ban tin moi truong moi nhat (khong luu lich su)
+        self._last_valid = {}  # field -> {"value": ..., "ts_ms": ..., "wall_ms": ..., "seq": ...}
         self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
         self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
         self._spo2_last_alert = {}  # node_id -> gw_ts_ms bao spo2 cuoi (cooldown 5 phut)
@@ -155,6 +181,45 @@ class Store:
         with self._lock:
             self.drops += 1
 
+    def _update_last_valid_locked(self, data, seq=None):
+        """Giu gia tri hop le gan nhat cho tung truong (khong ghi de thanh null/0 khi goi sau thieu)."""
+        now_wall = int(time.time() * 1000)
+        ts = data.get("gw_ts_ms")
+        ts_val = int(ts) if _is_num(ts) else None
+        for k in ("hr", "spo2", "temp_c", "hum_rh", "press_hpa", "pm25", "tvoc_ppb", "eco2_ppm"):
+            v = data.get(k)
+            if v is not None:
+                self._last_valid[k] = {"value": v, "ts_ms": ts_val, "wall_ms": now_wall, "seq": seq}
+        lat, lon = data.get("lat"), data.get("lon")
+        if _is_valid_gps(lat, lon):
+            self._last_valid["gps"] = {
+                "value": {"lat": float(lat), "lon": float(lon), "utc": data.get("utc", "")},
+                "ts_ms": ts_val, "wall_ms": now_wall, "seq": seq,
+            }
+
+    def last_valid_snapshot(self, now_ts_ms=None, now_wall_ms=None, stale_ms=STALE_TELEMETRY_MS):
+        """Copy thread-safe cac gia tri hop le gan nhat kem co stale va tuoi du lieu."""
+        wall = int(time.time() * 1000) if now_wall_ms is None else int(now_wall_ms)
+        out = {}
+        with self._lock:
+            for k, entry in self._last_valid.items():
+                age_ms = None
+                if (now_ts_ms is not None and entry["ts_ms"] is not None
+                        and now_ts_ms >= entry["ts_ms"]):
+                    age_ms = int(now_ts_ms - entry["ts_ms"])
+                elif entry["wall_ms"] is not None:
+                    age_ms = max(0, wall - int(entry["wall_ms"]))
+                stale = (age_ms is not None and age_ms > stale_ms)
+                val = dict(entry["value"]) if isinstance(entry["value"], dict) else entry["value"]
+                out[k] = {
+                    "value": val,
+                    "ts_ms": entry["ts_ms"],
+                    "seq": entry["seq"],
+                    "age_s": None if age_ms is None else round(age_ms / 1000.0, 1),
+                    "stale": stale,
+                }
+        return out
+
     def add(self, record):
         if not isinstance(record, dict):
             return self._drop()
@@ -168,6 +233,7 @@ class Store:
                 self.drops += 1
                 return False
             self.events.appendleft(record)
+            self._update_last_valid_locked(record, seq=record.get("seq"))
             if len(self._seen) >= MAX_SEEN_KEYS:
                 self._seen.clear()
                 self._last_alert_ts.clear()
@@ -295,6 +361,7 @@ class Store:
             return self._drop()
         with self._lock:
             self.env = clean
+            self._update_last_valid_locked(clean, seq=None)
         self._emit(self._on_env, clean)
         return True
 

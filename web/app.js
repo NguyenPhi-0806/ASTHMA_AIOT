@@ -14,9 +14,61 @@ const db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 const KIND_LABEL = { wheeze: "Kho khe", cough: "Ho", spo2: "SpO2 thap" };
 const ENV_STALE_MS = 10 * 60 * 1000;  // env gui 2 phut/lan -> qua 10 phut la mat ket noi
+const FIELD_STALE_MS = 5 * 60 * 1000; // qua 5 phut gan nhan (cu) nhung giu gia tri hop le cuoi
 let unsubs = [];
 let latestEnv = null;
+let stickyEnv = {};     // field -> { value, tsMs } (giu gia tri hop le cuoi qua ban tin mask=0)
+let stickyVitals = {};  // hr/spo2/gps -> { value, tsMs }
 let latestSessions = [];
+
+function isValidNumber(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+function isValidGps(lat, lon) {
+  if (!isValidNumber(lat) || !isValidNumber(lon)) return false;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+  return !(Math.abs(lat) < 1e-6 && Math.abs(lon) < 1e-6);
+}
+
+function tsToMs(ts) {
+  return ts && typeof ts.toDate === "function" ? ts.toDate().getTime() : 0;
+}
+
+function fmtSticky(entry, fmtFn) {
+  if (!entry || entry.value == null) return "-";
+  const ageMs = entry.tsMs ? Math.max(0, Date.now() - entry.tsMs) : 0;
+  const stale = entry.tsMs > 0 && ageMs > FIELD_STALE_MS;
+  const suffix = stale ? ` (cu ${Math.round(ageMs / 60000)}p)` : (entry.carried ? " (cu)" : "");
+  return `${fmtFn(entry.value)}${suffix}`;
+}
+
+function updateStickyVitals(docs) {
+  // Duyet tu cu -> moi de gia tri hop le gan nhat thang
+  for (let i = docs.length - 1; i >= 0; i--) {
+    const e = docs[i];
+    const t = tsToMs(e.server_ts);
+    if (isValidNumber(e.hr) && e.hr > 0 && e.hr <= 300) {
+      stickyVitals.hr = { value: e.hr, tsMs: t };
+    }
+    if (isValidNumber(e.spo2) && e.spo2 > 0 && e.spo2 <= 10000) {
+      stickyVitals.spo2 = { value: e.spo2, tsMs: t };
+    }
+    if (isValidGps(e.lat, e.lon)) {
+      stickyVitals.gps = { value: { lat: e.lat, lon: e.lon }, tsMs: t };
+    }
+  }
+}
+
+function updateStickyEnv(e) {
+  if (!e) return;
+  const t = tsToMs(e.server_ts);
+  for (const k of ["temp_c", "hum_rh", "press_hpa", "pm25"]) {
+    if (isValidNumber(e[k])) {
+      stickyEnv[k] = { value: e[k], tsMs: t };
+    }
+  }
+}
 
 function say(text) {
   $("msg").textContent = text || "";
@@ -52,14 +104,27 @@ function render(host, records, toRows) {
   records.forEach((r) => host.append(...toRows(r)));
 }
 
-function eventRows(e) {
-  return [
-    row("Nhan", `${e.label || "-"} (${e.conf ?? "-"}%)`),
-    row("HR", e.hr ?? "-"),
-    row("SpO2", e.spo2 ? (e.spo2 / 100).toFixed(0) + "%" : "-"),
-    row("Nhiet do", e.temp_c != null ? `${e.temp_c}°C` : "-"),
-    row("Thoi gian", fmtTs(e.server_ts)),
+function eventRows(e, useSticky = false) {
+  const hrEntry = isValidNumber(e.hr) && e.hr > 0
+    ? { value: e.hr, tsMs: tsToMs(e.server_ts), carried: false }
+    : (useSticky && stickyVitals.hr ? { ...stickyVitals.hr, carried: true } : null);
+  const spo2Entry = isValidNumber(e.spo2) && e.spo2 > 0
+    ? { value: e.spo2, tsMs: tsToMs(e.server_ts), carried: false }
+    : (useSticky && stickyVitals.spo2 ? { ...stickyVitals.spo2, carried: true } : null);
+  const gpsEntry = isValidGps(e.lat, e.lon)
+    ? { value: { lat: e.lat, lon: e.lon }, tsMs: tsToMs(e.server_ts), carried: false }
+    : (useSticky && stickyVitals.gps ? { ...stickyVitals.gps, carried: true } : null);
+  const rows = [
+    row("Nhan", `${e.label || "-"} (${e.conf != null ? e.conf : "-"}%)`),
+    row("HR", fmtSticky(hrEntry, (v) => `${v} bpm`)),
+    row("SpO2", fmtSticky(spo2Entry, (v) => `${(v / 100).toFixed(0)}%`)),
+    row("Nhiet do", isValidNumber(e.temp_c) ? `${e.temp_c}°C` : "-"),
   ];
+  if (gpsEntry) {
+    rows.push(row("GPS", fmtSticky(gpsEntry, (g) => `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`)));
+  }
+  rows.push(row("Thoi gian", fmtTs(e.server_ts)));
+  return rows;
 }
 
 function alertRows(a) {
@@ -190,11 +255,14 @@ function exportSessionsCsv() {
 }
 
 function envRows(e) {
+  const pick = (k) => isValidNumber(e[k])
+    ? { value: e[k], tsMs: tsToMs(e.server_ts), carried: false }
+    : (stickyEnv[k] ? { ...stickyEnv[k], carried: true } : null);
   return [
-    row("Nhiet do", e.temp_c != null ? `${e.temp_c}°C` : "-"),
-    row("Do am", e.hum_rh != null ? `${e.hum_rh}%` : "-"),
-    row("Ap suat", e.press_hpa != null ? `${e.press_hpa} hPa` : "-"),
-    row("PM2.5", e.pm25 != null ? `${e.pm25} µg/m³` : "-"),
+    row("Nhiet do", fmtSticky(pick("temp_c"), (v) => `${v}°C`)),
+    row("Do am", fmtSticky(pick("hum_rh"), (v) => `${v}%`)),
+    row("Ap suat", fmtSticky(pick("press_hpa"), (v) => `${v} hPa`)),
+    row("PM2.5", fmtSticky(pick("pm25"), (v) => `${v} µg/m³`)),
     row("Cap nhat", fmtTs(e.server_ts)),
   ];
 }
@@ -234,8 +302,9 @@ function start(user) {
       query(collection(db, "devices", nodeId, "events"), orderBy("server_ts", "desc"), limit(20)),
       (qs) => {
         const docs = qs.docs.map((d) => d.data());
-        render($("events"), docs, eventRows);
-        render($("current"), docs.slice(0, 1), eventRows);
+        updateStickyVitals(docs);
+        render($("events"), docs, (e) => eventRows(e, false));
+        render($("current"), docs.slice(0, 1), (e) => eventRows(e, true));
       },
       (err) => say(err.message),
     );
@@ -259,10 +328,13 @@ function start(user) {
 
   // Ban tin moi truong moi nhat + banner mat ket noi (env = nhip tim 2 phut).
   latestEnv = null;
+  stickyEnv = {};
+  stickyVitals = {};
   unsubs.push(onSnapshot(
     query(collection(db, "env"), orderBy("server_ts", "desc"), limit(1)),
     (qs) => {
       latestEnv = qs.empty ? null : qs.docs[0].data();
+      updateStickyEnv(latestEnv);
       renderEnv();
       updateBanner();
     },

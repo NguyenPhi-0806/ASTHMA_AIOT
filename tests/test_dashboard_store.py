@@ -285,3 +285,42 @@ def test_snapshot_khong_doi_khi_co_env():
     s.set_env({"temp_c": 25.0})
     ev, al, st = s.snapshot()
     assert ev == [] and al == [] and isinstance(st, dict)
+
+
+def test_null_vs_zero_and_gps_null_island_rejected():
+    """0.0°C / -5.0°C va pm25=0 la hop le; GPS (0,0) bi loai bo."""
+    r = parse_record(
+        b'{"seq":10,"node":{"event":0,"conf":90},"valid_mask":25,"gw_ts_ms":1000,'
+        b'"temp_c":0.0,"pm25":0,"lat":0.0,"lon":0.0}'
+    )
+    assert r["temp_c"] == 0.0 and r["pm25"] == 0
+    assert "lat" not in r and "lon" not in r
+
+    r_neg = parse_record(
+        b'{"seq":11,"node":{"event":0,"conf":90},"valid_mask":9,"gw_ts_ms":2000,'
+        b'"temp_c":-5.5,"lat":21.0285,"lon":105.8542}'
+    )
+    assert r_neg["temp_c"] == -5.5
+    assert abs(r_neg["lat"] - 21.0285) < 1e-6 and abs(r_neg["lon"] - 105.8542) < 1e-6
+
+
+def test_sticky_last_valid_and_staleness():
+    """Giu gia tri hop le gan nhat qua goi mask=0 va gan co stale khi qua TTL."""
+    s = Store()
+    s.add(parse_record(
+        b'{"seq":1,"node":{"event":0,"conf":88,"hr":76,"spo2":9800},"valid_mask":15,'
+        b'"gw_ts_ms":1000,"temp_c":24.5,"lat":21.0285,"lon":105.8542}'
+    ))
+    # Goi sau thieu sensor + heartbeat env rong
+    s.add(parse_record(b'{"seq":2,"node":{"event":4,"conf":85},"valid_mask":0,"gw_ts_ms":5000}'))
+    s.set_env({"valid_mask": 0, "gw_ts_ms": 6000})
+
+    fresh = s.last_valid_snapshot(now_ts_ms=5000, stale_ms=300000)
+    assert fresh["hr"]["value"] == 76 and fresh["hr"]["stale"] is False
+    assert fresh["spo2"]["value"] == 9800 and fresh["temp_c"]["value"] == 24.5
+    assert abs(fresh["gps"]["value"]["lat"] - 21.0285) < 1e-6
+
+    stale = s.last_valid_snapshot(now_ts_ms=400000, stale_ms=300000)
+    assert stale["hr"]["value"] == 76 and stale["hr"]["stale"] is True
+    assert stale["gps"]["stale"] is True
+
