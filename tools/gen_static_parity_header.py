@@ -35,8 +35,14 @@ CLASS_NAMES = {0: "Normal", 1: "Cough", 2: "Wheeze"}
 
 def load_interpreter(model_path):
     try:
-        from ai_edge_litert.interpreter import Interpreter
-        return Interpreter(model_path=model_path), "ai_edge_litert"
+        from ai_edge_litert.interpreter import Interpreter, OpResolverType
+        return (
+            Interpreter(
+                model_path=model_path,
+                experimental_op_resolver_type=OpResolverType.BUILTIN_REF,
+            ),
+            "ai_edge_litert(BUILTIN_REF)",
+        )
     except ImportError:
         pass
     try:
