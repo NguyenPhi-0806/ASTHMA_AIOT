@@ -37,3 +37,27 @@ def test_view_session_sticky_and_zero_temp():
     assert vs["temp"] == -2.5 and vs["temp_stale"] is True
     assert "21.02850" in vs["gps"] and vs["gps_stale"] is True
 
+
+def test_sensor_chips_env_view_and_demo_steps():
+    from dashboard.app import _decode_sensor_chips, _view_env, _view_session_report, inject_demo_step
+    from dashboard.store import Store
+
+    chips = _decode_sensor_chips(0x15)  # bit0 dht + bit2 sgp + bit4 pm25
+    by_k = {c["key"]: c["active"] for c in chips}
+    assert by_k == {"dht": True, "bmp": False, "sgp": True, "gps": False, "pm25": True}
+
+    s = Store()
+    for i in range(6):
+        inject_demo_step(s, i)
+    assert len(s.events) == 6
+    assert len(s.alerts) >= 2
+    lv = s.last_valid_snapshot(now_ts_ms=115000)
+    ev = _view_env(s.env_snapshot(), last_valid=lv)
+    # Buoc cuoi mask=0 nhung sticky giu PM2.5=62 (muc high) va gan co stale
+    assert ev["pm25"] == 62 and ev["pm25_stale"] is True and ev["pm25_level"] == "high"
+    rep = _view_session_report(list(s.events), ev)
+    assert rep["risk"] in ("moderate", "high")
+    assert rep["wheeze_burden_pct"] > 0.0
+    assert "PM2.5" in rep["env_note"]
+
+

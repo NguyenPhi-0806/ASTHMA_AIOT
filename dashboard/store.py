@@ -23,8 +23,10 @@ SPO2_LOW = 9200  # SpO2 x100: 9200 = 92.00% (nguong goi y, chua phai chi dinh y 
 SPO2_COOLDOWN_MS = 300000  # 5 phut / node
 MAX_EVENTS = 500
 MAX_ALERTS = 100
+MAX_TREND = 30  # 30 diem gan nhat cho Sparkline realtime tren Qt6
 MAX_RAW_BYTES = 4096  # CompleteRecord ~300B; hon la rac/tan cong
 MAX_SEEN_KEYS = 1000  # dedup (node_id,seq) gan nhat
+TREND_FIELDS = ("wheeze_conf", "hr", "spo2", "temp_c", "hum_rh", "pm25")
 
 # Ban tin moi truong (topic asthma/env): range hop ly, field sai kieu bi bo rieng.
 ENV_RANGES = {"temp_c": (-40.0, 85.0), "hum_rh": (0.0, 100.0),
@@ -151,6 +153,7 @@ class Store:
         self.drops = 0
         self.env = None  # ban tin moi truong moi nhat (khong luu lich su)
         self._last_valid = {}  # field -> {"value": ..., "ts_ms": ..., "wall_ms": ..., "seq": ...}
+        self._trends = {k: collections.deque(maxlen=MAX_TREND) for k in TREND_FIELDS}
         self._seen = set()  # (node_id, seq) da nhan: chong double-alert khi GW reboot/retry
         self._last_alert_ts = {}  # node_id -> gw_ts_ms bao cuoi (cooldown)
         self._spo2_last_alert = {}  # node_id -> gw_ts_ms bao spo2 cuoi (cooldown 5 phut)
@@ -196,6 +199,28 @@ class Store:
                 "value": {"lat": float(lat), "lon": float(lon), "utc": data.get("utc", "")},
                 "ts_ms": ts_val, "wall_ms": now_wall, "seq": seq,
             }
+        # Cap nhat chuoi trend 30 diem cho Sparkline Qt6 (cu -> moi).
+        for k in ("hr", "temp_c", "hum_rh", "pm25"):
+            v = data.get(k)
+            if v is not None:
+                self._trends[k].append(float(v))
+        if data.get("spo2") is not None:
+            self._trends["spo2"].append(round(float(data["spo2"]) / 100.0, 1))
+        ev = data.get("event")
+        if _is_int(ev):
+            # bieu dien muc nghi kho khe (event 3/4 lay conf; event khac = 0)
+            wz_val = float(data.get("conf", 0)) if ev in (3, 4) else 0.0
+            self._trends["wheeze_conf"].append(wz_val)
+
+    def trends_snapshot(self):
+        """Copy thread-safe cac chuoi 30 diem cho Canvas Sparkline."""
+        with self._lock:
+            return {k: list(v) for k, v in self._trends.items()}
+
+    def env_snapshot(self):
+        """Copy thread-safe ban tin moi truong gan nhat (hoac {})."""
+        with self._lock:
+            return dict(self.env) if isinstance(self.env, dict) else {}
 
     def last_valid_snapshot(self, now_ts_ms=None, now_wall_ms=None, stale_ms=STALE_TELEMETRY_MS):
         """Copy thread-safe cac gia tri hop le gan nhat kem co stale va tuoi du lieu."""

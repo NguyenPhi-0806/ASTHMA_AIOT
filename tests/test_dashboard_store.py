@@ -324,3 +324,20 @@ def test_sticky_last_valid_and_staleness():
     assert stale["hr"]["value"] == 76 and stale["hr"]["stale"] is True
     assert stale["gps"]["stale"] is True
 
+
+def test_trends_snapshot_bounded_and_ordered():
+    """Chuoi trend giu toi da 30 diem theo thu tu cu -> moi cho Sparkline."""
+    s = Store()
+    for i in range(40):
+        s.add(parse_record(
+            ('{"seq":%d,"node":{"event":%d,"conf":%d,"hr":%d,"spo2":9700},'
+             '"valid_mask":17,"gw_ts_ms":%d,"temp_c":%.1f,"pm25":%d}'
+             % (i + 1, 4 if i % 2 else 1, 50 + (i % 40), 70 + i, (i + 1) * 1000, 25.0 + i * 0.1, 10 + i)).encode()
+        ))
+    tr = s.trends_snapshot()
+    assert len(tr["hr"]) == 30 and tr["hr"][0] == 80.0 and tr["hr"][-1] == 109.0
+    assert len(tr["pm25"]) == 30 and tr["pm25"][-1] == 49.0
+    assert len(tr["wheeze_conf"]) == 30 and tr["wheeze_conf"][-1] > 0.0
+    assert tr["spo2"][-1] == 97.0
+
+
