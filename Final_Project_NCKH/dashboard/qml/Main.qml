@@ -6,11 +6,11 @@ import "components"
 ApplicationWindow {
     id: root
     visible: true
-    width: 1140
+    width: 1160
     height: 700
-    minimumWidth: 920
+    minimumWidth: 940
     minimumHeight: 600
-    title: "Asthma AIoT — Realtime Monitor"
+    title: "Asthma AIoT — Giám sát thời gian thực"
     color: theme.page
 
     Theme {
@@ -18,9 +18,9 @@ ApplicationWindow {
         dark: true
     }
 
-    // Root properties duoc Python day qua win.setProperty (tranh null-binding race tren PySide6).
+    // Root properties được Python đẩy qua win.setProperty (tránh null-binding race trên PySide6).
     property var session: ({
-        label: "-", conf: 0,
+        event: -1, label: "-", conf: 0,
         hr: null, hr_stale: false,
         spo2: null, spo2_stale: false,
         temp: null, temp_stale: false,
@@ -44,7 +44,7 @@ ApplicationWindow {
     })
     property var sensorChips: []
     property var sessionReport: ({
-        risk: "insufficient", risk_label: "Chua du du lieu",
+        risk: "insufficient", risk_label: "Chưa đủ dữ liệu",
         wheeze_burden_pct: 0.0, audio_quality_pct: 0.0,
         n_total: 0, n_valid: 0, n_normal: 0, n_cough: 0,
         n_suspected: 0, n_wheeze: 0, n_uncertain: 0, n_bad_audio: 0,
@@ -60,10 +60,10 @@ ApplicationWindow {
     property int pageIndex: 0
 
     readonly property var navItems: [
-        { title: "Tong quan",        subtitle: "Giam sat thoi gian thuc & rui ro phien" },
-        { title: "Su kien & Canh bao", subtitle: "Lich su suy luan am thanh & canh bao tuc thoi" },
-        { title: "Moi truong & Phien", subtitle: "Cam bien moi truong EPA & tong hop 2 tang" },
-        { title: "Gateway & Mang",   subtitle: "Trang thai ket noi, bo dem goi & valid_mask" }
+        { title: "Tổng quan",          subtitle: "Giám sát thời gian thực & đánh giá rủi ro phiên" },
+        { title: "Sự kiện & Cảnh báo", subtitle: "Lịch sử suy luận âm thanh & cảnh báo tức thời" },
+        { title: "Môi trường & Phiên", subtitle: "Cảm biến môi trường EPA & tổng hợp 2 tầng" },
+        { title: "Gateway & Mạng",     subtitle: "Trạng thái kết nối, bộ đếm gói & valid_mask" }
     ]
 
     function fmtNum(v, digits) {
@@ -71,11 +71,21 @@ ApplicationWindow {
         return digits > 0 ? Number(v).toFixed(digits) : String(Math.round(Number(v)));
     }
 
-    function labelAccent(lbl) {
-        if (lbl === "WHEEZE_ALERT") return theme.red;
-        if (lbl === "SUSPECTED_WHEEZE" || lbl === "ASTHMA_LIKE") return theme.amber;
-        if (lbl === "NORMAL" || lbl === "BREATH") return theme.green;
+    function labelAccent(lbl, evCode) {
+        if (evCode === 4 || lbl === "WHEEZE_ALERT") return theme.red;
+        if (evCode === 2 || evCode === 3 || lbl === "SUSPECTED_WHEEZE" || lbl === "ASTHMA_LIKE") return theme.amber;
+        if (evCode === 0 || evCode === 1 || lbl === "NON_ASTHMA" || lbl === "NORMAL" || lbl === "BREATH") return theme.green;
         return theme.text2;
+    }
+
+    function labelDisplay(lbl, evCode) {
+        if (evCode === 4) return "KHÒ KHÈ (Cảnh báo)";
+        if (evCode === 3) return "NGHI NGỜ KHÒ KHÈ";
+        if (evCode === 2) return "HO (ASTHMA_LIKE)";
+        if (evCode === 0 || evCode === 1 || lbl === "NON_ASTHMA") return "BÌNH THƯỜNG";
+        if (lbl === "UNCERTAIN") return "KHÔNG CHẮC CHẮN";
+        if (lbl === "BAD_AUDIO") return "ÂM THANH KÉM";
+        return lbl || "-";
     }
 
     function riskAccent(r) {
@@ -100,10 +110,10 @@ ApplicationWindow {
     }
 
     function pm25Text(lvl) {
-        if (lvl === "high") return "EPA: Rat cao (>=55)";
-        if (lvl === "moderate") return "EPA: Trung binh (35-54)";
-        if (lvl === "good") return "EPA: Tot (<35)";
-        return "Chua co cam bien";
+        if (lvl === "high") return "EPA: Rất cao (≥55 µg/m³)";
+        if (lvl === "moderate") return "EPA: Trung bình (35–54)";
+        if (lvl === "good") return "EPA: Tốt (<35 µg/m³)";
+        return "Chưa có cảm biến";
     }
 
     function fmtUptime(ms) {
@@ -112,8 +122,8 @@ ApplicationWindow {
         var h = Math.floor(s / 3600);
         var m = Math.floor((s % 3600) / 60);
         var sec = s % 60;
-        if (h > 0) return h + "h " + m + "m " + sec + "s";
-        if (m > 0) return m + "m " + sec + "s";
+        if (h > 0) return h + "g " + m + "p " + sec + "s";
+        if (m > 0) return m + "p " + sec + "s";
         return sec + "s";
     }
 
@@ -129,7 +139,7 @@ ApplicationWindow {
 
         // ======================== SIDEBAR ========================
         Rectangle {
-            Layout.preferredWidth: 224
+            Layout.preferredWidth: 232
             Layout.fillHeight: true
             color: theme.sidebar
             border.width: 0
@@ -147,7 +157,6 @@ ApplicationWindow {
                 anchors.margins: 14
                 spacing: 10
 
-                // Brand header
                 ColumnLayout {
                     spacing: 2
                     Text {
@@ -157,7 +166,7 @@ ApplicationWindow {
                         font.bold: true
                     }
                     Text {
-                        text: "Qt6 / QML Edge Console"
+                        text: "Bảng giám sát Qt6 / QML"
                         color: theme.text2
                         font.pixelSize: 11
                     }
@@ -254,7 +263,7 @@ ApplicationWindow {
 
                 // Simulator controls
                 Text {
-                    text: "Bo gia lap (khong can broker)"
+                    text: "Bộ giả lập (không cần broker)"
                     color: theme.text2
                     font.pixelSize: 11
                 }
@@ -272,7 +281,7 @@ ApplicationWindow {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "Gia lap +1"
+                            text: "Giả lập +1"
                             color: "#ffffff"
                             font.pixelSize: 12
                             font.bold: true
@@ -297,7 +306,7 @@ ApplicationWindow {
 
                         Text {
                             anchors.centerIn: parent
-                            text: (root.demoCtrl && root.demoCtrl.autoRunning) ? "Dung Auto" : "Auto Demo"
+                            text: (root.demoCtrl && root.demoCtrl.autoRunning) ? "Dừng Auto" : "Tự động"
                             color: (root.demoCtrl && root.demoCtrl.autoRunning) ? "#0f172a" : theme.text
                             font.pixelSize: 12
                             font.bold: true
@@ -326,13 +335,13 @@ ApplicationWindow {
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
                         Text {
-                            text: theme.dark ? "Che do: Toi (Dark)" : "Che do: Sang (Light)"
+                            text: theme.dark ? "Giao diện: Tối" : "Giao diện: Sáng"
                             color: theme.text
                             font.pixelSize: 12
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: "Doi"
+                            text: "Đổi"
                             color: theme.blue
                             font.pixelSize: 12
                             font.bold: true
@@ -403,7 +412,7 @@ ApplicationWindow {
                         Text {
                             id: discLbl
                             anchors.centerIn: parent
-                            text: "Goi y theo doi — KHONG phai chan doan y khoa"
+                            text: "Gợi ý theo dõi — KHÔNG phải chẩn đoán y khoa"
                             color: theme.text2
                             font.pixelSize: 11
                         }
@@ -421,7 +430,7 @@ ApplicationWindow {
                         Text {
                             id: alertPillLbl
                             anchors.centerIn: parent
-                            text: "Canh bao: " + root.alerts.length
+                            text: "Cảnh báo: " + root.alerts.length
                             color: root.alerts.length > 0 ? theme.red : theme.text2
                             font.pixelSize: 11
                             font.bold: true
@@ -437,7 +446,7 @@ ApplicationWindow {
                 Layout.margins: 16
                 currentIndex: root.pageIndex
 
-                // ==================== PAGE 0: TONG QUAN ====================
+                // ==================== PAGE 0: TỔNG QUAN ====================
                 ColumnLayout {
                     spacing: 12
 
@@ -449,34 +458,34 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Wheeze / Event Conf"
+                            title: "Độ tin cậy suy luận"
                             valueText: String(root.session.conf || 0)
                             unit: "%"
-                            accent: root.labelAccent(root.session.label)
+                            accent: root.labelAccent(root.session.label, root.session.event)
                             points: root.trends.wheeze_conf || []
-                            note: root.session.label || "-"
+                            note: root.labelDisplay(root.session.label, root.session.event)
                         }
 
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Nhip tim (HR)"
+                            title: "Nhịp tim (HR)"
                             valueText: root.fmtNum(root.session.hr, 0)
                             unit: "bpm"
                             stale: Boolean(root.session.hr_stale)
                             accent: theme.red
                             points: root.trends.hr || []
                             note: root.session.spo2 !== null && root.session.spo2 !== undefined
-                                  ? ("SpO2: " + root.fmtNum(root.session.spo2, 1) + "%" + (root.session.spo2_stale ? " (cu)" : ""))
+                                  ? ("SpO2: " + root.fmtNum(root.session.spo2, 1) + "%" + (root.session.spo2_stale ? " (cũ)" : ""))
                                   : "SpO2: --"
                         }
 
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Bui min PM2.5"
+                            title: "Bụi mịn PM2.5"
                             valueText: root.fmtNum(root.envData.pm25, 0)
-                            unit: "ug/m3"
+                            unit: "µg/m³"
                             stale: Boolean(root.envData.pm25_stale)
                             accent: root.pm25Accent(root.envData.pm25_level)
                             points: root.trends.pm25 || []
@@ -486,13 +495,13 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Nhiet do / Do am"
+                            title: "Nhiệt độ / Độ ẩm"
                             valueText: root.fmtNum(root.envData.temp_c, 1)
-                            unit: "C"
+                            unit: "°C"
                             stale: Boolean(root.envData.temp_c_stale)
                             accent: theme.cyan
                             points: root.trends.temp_c || []
-                            note: "Do am: " + root.fmtNum(root.envData.hum_rh, 0) + "%" + (root.envData.hum_rh_stale ? " (cu)" : "")
+                            note: "Độ ẩm: " + root.fmtNum(root.envData.hum_rh, 0) + "%" + (root.envData.hum_rh_stale ? " (cũ)" : "")
                         }
                     }
 
@@ -519,7 +528,7 @@ ApplicationWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text {
-                                        text: "Phien do gan nhat"
+                                        text: "Phiên đo gần nhất"
                                         color: theme.text2
                                         font.pixelSize: 12
                                         font.bold: true
@@ -535,9 +544,9 @@ ApplicationWindow {
                                 RowLayout {
                                     spacing: 10
                                     Text {
-                                        text: root.session.label || "-"
-                                        color: root.labelAccent(root.session.label)
-                                        font.pixelSize: 26
+                                        text: root.labelDisplay(root.session.label, root.session.event)
+                                        color: root.labelAccent(root.session.label, root.session.event)
+                                        font.pixelSize: 24
                                         font.bold: true
                                     }
                                     Rectangle {
@@ -565,7 +574,7 @@ ApplicationWindow {
                                     spacing: 4
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { text: "Do tin cay AI"; color: theme.text2; font.pixelSize: 12 }
+                                        Text { text: "Độ tin cậy AI"; color: theme.text2; font.pixelSize: 12 }
                                         Item { Layout.fillWidth: true }
                                         Text { text: (root.session.conf || 0) + "%"; color: theme.text; font.pixelSize: 12; font.bold: true }
                                     }
@@ -578,7 +587,7 @@ ApplicationWindow {
                                             width: parent.width * Math.max(0, Math.min(100, Number(root.session.conf || 0))) / 100.0
                                             height: parent.height
                                             radius: 4
-                                            color: root.labelAccent(root.session.label)
+                                            color: root.labelAccent(root.session.label, root.session.event)
                                         }
                                     }
                                 }
@@ -595,27 +604,27 @@ ApplicationWindow {
                                     Text { text: "SpO2"; color: theme.text2; font.pixelSize: 12 }
                                     Text {
                                         text: (root.session.spo2 !== null && root.session.spo2 !== undefined)
-                                              ? (root.fmtNum(root.session.spo2, 1) + "%" + (root.session.spo2_stale ? " (cu)" : ""))
+                                              ? (root.fmtNum(root.session.spo2, 1) + "%" + (root.session.spo2_stale ? " (cũ)" : ""))
                                               : "--"
                                         color: root.session.spo2_stale ? theme.amber : theme.text
                                         font.pixelSize: 13
                                         font.bold: true
                                     }
 
-                                    Text { text: "GPS toa do"; color: theme.text2; font.pixelSize: 12 }
+                                    Text { text: "Tọa độ GPS"; color: theme.text2; font.pixelSize: 12 }
                                     Text {
                                         text: root.session.gps !== ""
-                                              ? (root.session.gps + (root.session.gps_stale ? " (cu)" : ""))
-                                              : "-- (khong fix)"
+                                              ? (root.session.gps + (root.session.gps_stale ? " (cũ)" : ""))
+                                              : "-- (chưa bắt tín hiệu)"
                                         color: root.session.gps_stale ? theme.amber : theme.text
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
 
-                                    Text { text: "Tong su kien"; color: theme.text2; font.pixelSize: 12 }
+                                    Text { text: "Tổng sự kiện"; color: theme.text2; font.pixelSize: 12 }
                                     Text {
-                                        text: String(root.status.events || 0) + "  (drops: " + String(root.status.drops || 0) + ")"
+                                        text: String(root.status.events || 0) + "  (mất gói: " + String(root.status.drops || 0) + ")"
                                         color: theme.text
                                         font.pixelSize: 12
                                     }
@@ -642,7 +651,7 @@ ApplicationWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text {
-                                        text: "Bao cao phien 2 tang (30 mau gan nhat)"
+                                        text: "Báo cáo phiên 2 tầng (30 mẫu gần nhất)"
                                         color: theme.text2
                                         font.pixelSize: 12
                                         font.bold: true
@@ -658,7 +667,7 @@ ApplicationWindow {
                                         Text {
                                             id: riskLbl
                                             anchors.centerIn: parent
-                                            text: root.sessionReport.risk_label || "Chua du du lieu"
+                                            text: root.sessionReport.risk_label || "Chưa đủ dữ liệu"
                                             color: root.riskAccent(root.sessionReport.risk)
                                             font.pixelSize: 11
                                             font.bold: true
@@ -672,7 +681,7 @@ ApplicationWindow {
 
                                     ColumnLayout {
                                         spacing: 2
-                                        Text { text: "Wheeze Burden"; color: theme.text2; font.pixelSize: 11 }
+                                        Text { text: "Tỉ lệ khò khè"; color: theme.text2; font.pixelSize: 11 }
                                         Text {
                                             text: root.fmtNum(root.sessionReport.wheeze_burden_pct, 1) + "%"
                                             color: root.riskAccent(root.sessionReport.risk)
@@ -683,7 +692,7 @@ ApplicationWindow {
 
                                     ColumnLayout {
                                         spacing: 2
-                                        Text { text: "Audio Quality"; color: theme.text2; font.pixelSize: 11 }
+                                        Text { text: "Chất lượng âm thanh"; color: theme.text2; font.pixelSize: 11 }
                                         Text {
                                             text: root.fmtNum(root.sessionReport.audio_quality_pct, 1) + "%"
                                             color: theme.text
@@ -694,7 +703,7 @@ ApplicationWindow {
 
                                     ColumnLayout {
                                         spacing: 2
-                                        Text { text: "Mau hop le"; color: theme.text2; font.pixelSize: 11 }
+                                        Text { text: "Mẫu hợp lệ"; color: theme.text2; font.pixelSize: 11 }
                                         Text {
                                             text: String(root.sessionReport.n_valid || 0) + "/" + String(root.sessionReport.n_total || 0)
                                             color: theme.text
@@ -715,16 +724,16 @@ ApplicationWindow {
                                         anchors.fill: parent
                                         anchors.leftMargin: 10
                                         anchors.rightMargin: 10
-                                        Text { text: "Wheeze: " + (root.sessionReport.n_wheeze || 0); color: theme.red; font.pixelSize: 12; font.bold: true }
-                                        Text { text: "Nghi ngo: " + (root.sessionReport.n_suspected || 0); color: theme.amber; font.pixelSize: 12; font.bold: true }
+                                        Text { text: "Khò khè: " + (root.sessionReport.n_wheeze || 0); color: theme.red; font.pixelSize: 12; font.bold: true }
+                                        Text { text: "Nghi ngờ: " + (root.sessionReport.n_suspected || 0); color: theme.amber; font.pixelSize: 12; font.bold: true }
                                         Text { text: "Ho: " + (root.sessionReport.n_cough || 0); color: theme.cyan; font.pixelSize: 12; font.bold: true }
-                                        Text { text: "Binh thuong: " + (root.sessionReport.n_normal || 0); color: theme.green; font.pixelSize: 12; font.bold: true }
+                                        Text { text: "Bình thường: " + (root.sessionReport.n_normal || 0); color: theme.green; font.pixelSize: 12; font.bold: true }
                                     }
                                 }
 
                                 Text {
                                     visible: (root.sessionReport.env_note || "") !== ""
-                                    text: "Moi truong: " + (root.sessionReport.env_note || "")
+                                    text: "Môi trường: " + (root.sessionReport.env_note || "")
                                     color: theme.amber
                                     font.pixelSize: 12
                                     wrapMode: Text.WordWrap
@@ -762,7 +771,7 @@ ApplicationWindow {
 
                             ColumnLayout {
                                 spacing: 1
-                                Text { text: "Cam bien Gateway"; color: theme.text; font.pixelSize: 12; font.bold: true }
+                                Text { text: "Cảm biến Gateway"; color: theme.text; font.pixelSize: 12; font.bold: true }
                                 Text { text: "mask " + root.fmtMaskHex(root.status.mask); color: theme.text2; font.pixelSize: 11 }
                             }
 
@@ -783,7 +792,7 @@ ApplicationWindow {
                     }
                 }
 
-                // ==================== PAGE 1: SU KIEN & CANH BAO ====================
+                // ==================== PAGE 1: SỰ KIỆN & CẢNH BÁO ====================
                 RowLayout {
                     spacing: 12
 
@@ -803,9 +812,9 @@ ApplicationWindow {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Su kien gan nhat (toi da 50)"; color: theme.text; font.pixelSize: 14; font.bold: true }
+                                Text { text: "Sự kiện gần nhất (tối đa 50)"; color: theme.text; font.pixelSize: 14; font.bold: true }
                                 Item { Layout.fillWidth: true }
-                                Text { text: root.events.length + " muc"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: root.events.length + " mục"; color: theme.text2; font.pixelSize: 12 }
                             }
 
                             ListView {
@@ -840,14 +849,14 @@ ApplicationWindow {
                                             radius: 5
                                             color: theme.surface
                                             border.width: 1
-                                            border.color: root.labelAccent(modelData.label)
+                                            border.color: root.labelAccent(modelData.label, modelData.event)
                                             implicitWidth: evLbl.implicitWidth + 12
                                             implicitHeight: 22
                                             Text {
                                                 id: evLbl
                                                 anchors.centerIn: parent
-                                                text: modelData.label || "-"
-                                                color: root.labelAccent(modelData.label)
+                                                text: root.labelDisplay(modelData.label, modelData.event)
+                                                color: root.labelAccent(modelData.label, modelData.event)
                                                 font.pixelSize: 11
                                                 font.bold: true
                                             }
@@ -893,9 +902,9 @@ ApplicationWindow {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Canh bao tuc thoi (Tang 1)"; color: theme.text; font.pixelSize: 14; font.bold: true }
+                                Text { text: "Cảnh báo tức thời (Tầng 1)"; color: theme.text; font.pixelSize: 14; font.bold: true }
                                 Item { Layout.fillWidth: true }
-                                Text { text: root.alerts.length + " canh bao"; color: theme.red; font.pixelSize: 12; font.bold: true }
+                                Text { text: root.alerts.length + " cảnh báo"; color: theme.red; font.pixelSize: 12; font.bold: true }
                             }
 
                             ListView {
@@ -922,11 +931,11 @@ ApplicationWindow {
                                         Rectangle {
                                             radius: 4
                                             color: modelData.level === "high" ? theme.red : theme.amber
-                                            implicitWidth: 52
+                                            implicitWidth: 68
                                             implicitHeight: 22
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: String(modelData.level || "").toUpperCase()
+                                                text: modelData.level === "high" ? "CAO" : "THEO DÕI"
                                                 color: "#ffffff"
                                                 font.pixelSize: 10
                                                 font.bold: true
@@ -937,13 +946,13 @@ ApplicationWindow {
                                             spacing: 1
                                             Layout.fillWidth: true
                                             Text {
-                                                text: "#" + modelData.seq + "  " + (modelData.label || "") + " (" + (modelData.conf || 0) + "%)"
+                                                text: "#" + modelData.seq + "  " + root.labelDisplay(modelData.label, modelData.event) + " (" + (modelData.conf || 0) + "%)"
                                                 color: theme.text
                                                 font.pixelSize: 12
                                                 font.bold: true
                                             }
                                             Text {
-                                                text: "kind: " + (modelData.kind || "audio")
+                                                text: "Loại: " + (modelData.kind === "spo2" ? "SpO2 thấp" : "Âm thanh hô hấp")
                                                       + (modelData.spo2 !== null && modelData.spo2 !== undefined
                                                          ? (" | SpO2 " + (modelData.spo2 / 100.0).toFixed(1) + "%") : "")
                                                 color: theme.text2
@@ -957,7 +966,7 @@ ApplicationWindow {
                     }
                 }
 
-                // ==================== PAGE 2: MOI TRUONG & PHIEN ====================
+                // ==================== PAGE 2: MÔI TRƯỜNG & PHIÊN ====================
                 ColumnLayout {
                     spacing: 12
 
@@ -970,9 +979,9 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Nhiet do (DHT/BMP)"
+                            title: "Nhiệt độ (DHT/BMP)"
                             valueText: root.fmtNum(root.envData.temp_c, 1)
-                            unit: "C"
+                            unit: "°C"
                             stale: Boolean(root.envData.temp_c_stale)
                             accent: theme.cyan
                             points: root.trends.temp_c || []
@@ -981,7 +990,7 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Do am khong khi"
+                            title: "Độ ẩm không khí"
                             valueText: root.fmtNum(root.envData.hum_rh, 1)
                             unit: "%"
                             stale: Boolean(root.envData.hum_rh_stale)
@@ -992,9 +1001,9 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Bui min PM2.5"
+                            title: "Bụi mịn PM2.5"
                             valueText: root.fmtNum(root.envData.pm25, 0)
-                            unit: "ug/m3"
+                            unit: "µg/m³"
                             stale: Boolean(root.envData.pm25_stale)
                             accent: root.pm25Accent(root.envData.pm25_level)
                             points: root.trends.pm25 || []
@@ -1004,7 +1013,7 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Ap suat khi quyen"
+                            title: "Áp suất khí quyển"
                             valueText: root.fmtNum(root.envData.press_hpa, 1)
                             unit: "hPa"
                             stale: Boolean(root.envData.press_hpa_stale)
@@ -1052,14 +1061,14 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: "Chi tiet Tong hop Phien 2 Tang (SessionTracker)"
+                                    text: "Chi tiết Tổng hợp Phiên 2 Tầng (SessionTracker)"
                                     color: theme.text
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text {
-                                    text: "Muc rui ro: " + (root.sessionReport.risk_label || "-")
+                                    text: "Mức rủi ro: " + (root.sessionReport.risk_label || "-")
                                     color: root.riskAccent(root.sessionReport.risk)
                                     font.pixelSize: 13
                                     font.bold: true
@@ -1072,19 +1081,19 @@ ApplicationWindow {
                                 columnSpacing: 16
                                 rowSpacing: 8
 
-                                Text { text: "Wheeze Burden:"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: "Tỉ lệ khò khè:"; color: theme.text2; font.pixelSize: 12 }
                                 Text { text: root.fmtNum(root.sessionReport.wheeze_burden_pct, 1) + "%"; color: root.riskAccent(root.sessionReport.risk); font.pixelSize: 13; font.bold: true }
-                                Text { text: "Audio Quality:"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: "Chất lượng âm thanh:"; color: theme.text2; font.pixelSize: 12 }
                                 Text { text: root.fmtNum(root.sessionReport.audio_quality_pct, 1) + "%"; color: theme.text; font.pixelSize: 13; font.bold: true }
 
-                                Text { text: "HR TB / Max:"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: "Nhịp tim TB / Max:"; color: theme.text2; font.pixelSize: 12 }
                                 Text { text: root.fmtNum(root.sessionReport.hr_avg, 1) + " / " + root.fmtNum(root.sessionReport.hr_max, 0) + " bpm"; color: theme.text; font.pixelSize: 12 }
                                 Text { text: "SpO2 TB / Min:"; color: theme.text2; font.pixelSize: 12 }
                                 Text { text: root.fmtNum(root.sessionReport.spo2_avg, 1) + "% / " + root.fmtNum(root.sessionReport.spo2_min, 1) + "%"; color: theme.text; font.pixelSize: 12 }
 
-                                Text { text: "Uncertain / BadAudio:"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: "Không rõ / Âm kém:"; color: theme.text2; font.pixelSize: 12 }
                                 Text { text: String(root.sessionReport.n_uncertain || 0) + " / " + String(root.sessionReport.n_bad_audio || 0); color: theme.text; font.pixelSize: 12 }
-                                Text { text: "Normal / Cough / Susp / Wheeze:"; color: theme.text2; font.pixelSize: 12 }
+                                Text { text: "Thường / Ho / Nghi ngờ / Khò khè:"; color: theme.text2; font.pixelSize: 12 }
                                 Text {
                                     text: (root.sessionReport.n_normal || 0) + " / "
                                           + (root.sessionReport.n_cough || 0) + " / "
@@ -1098,7 +1107,7 @@ ApplicationWindow {
 
                             Text {
                                 visible: (root.sessionReport.env_note || "") !== ""
-                                text: "Ghi chu moi truong: " + (root.sessionReport.env_note || "")
+                                text: "Ghi chú môi trường: " + (root.sessionReport.env_note || "")
                                 color: theme.amber
                                 font.pixelSize: 12
                                 wrapMode: Text.WordWrap
@@ -1106,7 +1115,7 @@ ApplicationWindow {
                             }
 
                             Text {
-                                text: "Khuyen nghi: " + (root.sessionReport.advice || "--")
+                                text: "Khuyến nghị: " + (root.sessionReport.advice || "--")
                                 color: theme.text
                                 font.pixelSize: 12
                                 wrapMode: Text.WordWrap
@@ -1118,7 +1127,7 @@ ApplicationWindow {
                     }
                 }
 
-                // ==================== PAGE 3: GATEWAY & MANG ====================
+                // ==================== PAGE 3: GATEWAY & MẠNG ====================
                 ColumnLayout {
                     spacing: 12
 
@@ -1131,7 +1140,7 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Trang thai Broker"
+                            title: "Trạng thái Broker"
                             valueText: root.status.broker || "OFFLINE"
                             accent: (root.status.broker === "CONNECTED" || root.status.broker === "DEMO") ? theme.green : theme.amber
                             showSparkline: false
@@ -1141,31 +1150,31 @@ ApplicationWindow {
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Gateway Uptime"
+                            title: "Thời gian chạy Gateway"
                             valueText: root.fmtUptime(root.status.uptime_ms)
                             accent: theme.blue
                             showSparkline: false
-                            note: "I2C reprobes: " + (root.status.reprobes || 0)
+                            note: "Quét lại I2C: " + (root.status.reprobes || 0)
                         }
 
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Publish OK / Pending"
+                            title: "Gửi OK / Đang chờ"
                             valueText: String(root.status.pub_ok || 0) + " / " + String(root.status.pub_pending || 0)
                             accent: theme.cyan
                             showSparkline: false
-                            note: "Events in store: " + (root.status.events || 0)
+                            note: "Sự kiện trong kho: " + (root.status.events || 0)
                         }
 
                         MetricTile {
                             Layout.fillWidth: true
                             theme: theme
-                            title: "Drops / QDrop / AckFail"
+                            title: "Mất gói / Tràn hàng / Lỗi ACK"
                             valueText: String(root.status.drops || 0) + " / " + String(root.status.qdrop || 0) + " / " + String(root.status.ack_fail || 0)
                             accent: ((root.status.drops || 0) + (root.status.qdrop || 0) + (root.status.ack_fail || 0)) > 0 ? theme.red : theme.green
                             showSparkline: false
-                            note: "Kiem soat mat goi ESP-NOW/MQTT"
+                            note: "Giám sát độ tin cậy ESP-NOW/MQTT"
                         }
                     }
 
@@ -1183,7 +1192,7 @@ ApplicationWindow {
                             spacing: 12
 
                             Text {
-                                text: "Giai ma bitmask cam bien Gateway (valid_mask = " + root.fmtMaskHex(root.status.mask) + ")"
+                                text: "Giải mã bitmask cảm biến Gateway (valid_mask = " + root.fmtMaskHex(root.status.mask) + ")"
                                 color: theme.text
                                 font.pixelSize: 14
                                 font.bold: true
@@ -1203,13 +1212,15 @@ ApplicationWindow {
                             }
 
                             Text {
-                                text: "Bit 0x01: DHT/Temp+Hum | 0x02: BMP/Press | 0x04: SGP30 VOC/eCO2 | 0x08: GPS Fix | 0x10: PM2.5"
+                                text: "Bit 0x01: Nhiệt độ & Độ ẩm (DHT) | 0x02: Áp suất (BMP) | 0x04: VOC/eCO2 (SGP30) | 0x08: Tọa độ GPS | 0x10: Bụi mịn PM2.5"
                                 color: theme.text2
                                 font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
                             }
 
                             Text {
-                                text: "Che do chay: python3 dashboard/app.py (MQTT live) | python3 dashboard/app.py --demo (Gia lap tu dong)"
+                                text: "Lệnh chạy: python3 dashboard/app.py (MQTT thực)  |  python3 dashboard/app.py --demo (Giả lập tự động)"
                                 color: theme.text2
                                 font.pixelSize: 12
                             }

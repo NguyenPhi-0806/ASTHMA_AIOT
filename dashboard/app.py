@@ -42,8 +42,8 @@ DEMO_STEPS = [
 ]
 
 SENSOR_BITS = (
-    (0x01, "dht", "Temp / Hum"),
-    (0x02, "bmp", "Ap suat"),
+    (0x01, "dht", "Nhiệt độ / Độ ẩm"),
+    (0x02, "bmp", "Áp suất"),
     (0x04, "sgp", "VOC / eCO2"),
     (0x08, "gps", "GPS"),
     (0x10, "pm25", "PM2.5"),
@@ -87,7 +87,7 @@ def _view_session_report(events, env_view=None):
     try:
         from dashboard.session_tracker import _Bucket, summarize_bucket
     except ImportError:
-        return {"risk": "insufficient", "risk_label": "Chua du du lieu",
+        return {"risk": "insufficient", "risk_label": "Chưa đủ dữ liệu",
                 "wheeze_burden_pct": 0.0, "audio_quality_pct": 0.0,
                 "n_total": 0, "n_valid": 0, "n_wheeze": 0, "n_suspected": 0,
                 "n_cough": 0, "n_normal": 0, "env_note": "", "advice": ""}
@@ -229,23 +229,24 @@ def _pick_sticky(event_dict, field, last_valid):
 
 def _view_session(events, last_valid=None):
     if not events:
-        return {"label": "-", "conf": 0, "hr": None, "hr_stale": False,
+        return {"event": -1, "label": "-", "conf": 0, "hr": None, "hr_stale": False,
                 "spo2": None, "spo2_stale": False,
                 "temp": None, "temp_stale": False,
                 "pm25": None, "pm25_stale": False,
                 "gps": "", "gps_stale": False,
                 "sub": "", "ts": ""}
     e = events[0]
+    ev_code = e.get("event", -1)
     label = e.get("label", "-")
     conf = e.get("conf", 0)
     if label in ("UNCERTAIN", "BAD_AUDIO"):
-        sub = "Kiem tra mic / do lai"
-    elif e.get("event") == 2:
+        sub = "Kiểm tra mic / đo lại"
+    elif ev_code == 2:
         sub = "Ho"
-    elif e.get("event") in (3, 4):
-        sub = "Kho khe"
+    elif ev_code in (3, 4):
+        sub = "Khò khè"
     elif conf < 30:
-        sub = "Do tin cay thap"
+        sub = "Độ tin cậy thấp"
     else:
         sub = ""
     hr, hr_stale = _pick_sticky(e, "hr", last_valid)
@@ -260,7 +261,7 @@ def _view_session(events, last_valid=None):
         gv = last_valid["gps"]["value"]
         gps_str = f"{gv['lat']:.5f}, {gv['lon']:.5f}"
         gps_stale = True
-    return {"label": label, "conf": conf,
+    return {"event": ev_code, "label": label, "conf": conf,
             "hr": hr, "hr_stale": hr_stale,
             "spo2": spo2, "spo2_stale": spo2_stale,
             "temp": temp, "temp_stale": temp_stale,
@@ -279,11 +280,11 @@ def _view_ts(e):
         if isinstance(ep, (int, float)) and ep > 1700000000:
             import datetime
             dt = datetime.datetime.utcfromtimestamp(ep)
-            ok = " (NTP)" if e.get("time_ok") else " (chua sync)"
+            ok = " (NTP)" if e.get("time_ok") else " (chưa đồng bộ)"
             return dt.strftime("%H:%M:%S") + ok
         ms = e.get("gw_ts_ms")
         if isinstance(ms, (int, float)):
-            return "+%ds uptime GW (chua sync)" % int(ms // 1000)
+            return "+%ds uptime GW (chưa đồng bộ)" % int(ms // 1000)
     except (ValueError, TypeError, OverflowError):
         pass
     return ""

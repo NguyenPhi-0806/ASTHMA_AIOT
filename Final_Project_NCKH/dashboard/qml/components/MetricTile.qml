@@ -59,7 +59,7 @@ Rectangle {
                 Text {
                     id: staleLbl
                     anchors.centerIn: parent
-                    text: "cu"
+                    text: "cũ"
                     color: tile.theme ? tile.theme.amber : "#f59e0b"
                     font.pixelSize: 10
                     font.bold: true
