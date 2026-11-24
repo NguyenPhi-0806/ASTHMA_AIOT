@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tao Bao cao Word cap nhat chuan NCKH: Bao_cao_Asthma_AIoT_v15_CapNhat.docx.
-Dong bo 100% voi Defense_Package/Evidence_Index.csv (E01-E18) va ban chot v15_qfriendly INT8."""
+Dong bo 100% voi Defense_Package/Evidence_Index.csv (E01-E21) va ban chot v15_qfriendly INT8."""
 import os
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -124,7 +124,7 @@ def main():
     mp = doc.add_paragraph()
     mp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     rm = mp.add_run(
-        "Ngày cập nhật: 23/11/2026 | Model triển khai mặc định: v15_qfriendly QAT INT8 (78,312 bytes, ESP-NN SIMD + per-channel FC) | "
+        "Ngày cập nhật: 24/11/2026 | Model triển khai mặc định: v15_qfriendly QAT INT8 (78,312 bytes, ESP-NN SIMD + per-channel FC) | "
         "Nguồn truy vết: Defense_Package/Evidence_Index.csv (E01–E21)"
     )
     rm.font.size = Pt(9.0)
@@ -159,9 +159,10 @@ def main():
                "so với HistGBT, thắng 5/5 fold, paired t-test p = 0.0079, Cohen's d_z = 2.20; kèm DeLong & exact McNemar OOF).")
     add_bullet(doc, "Gia cố hệ thống AIoT & thông báo điện thoại 2 kênh (E13, E21): ",
                "Quality Gate 3 nhánh trên Node (CLIPPING/INACTIVE/TOO_QUIET + phản hồi OLED); Gateway bổ sung Task WDT 30s, "
-               "I2C re-probe 5s, warm-up SGP30 15s và TTL dữ liệu (30s env / 15s GPS); Dashboard/Web phân tách null vs 0, "
-               "loại GPS (0,0) và giữ giá trị hợp lệ gần nhất kèm nhãn cũ; đẩy cảnh báo song song qua Firestore/FCM (đã vá "
-               "wrapper Message SDK) và Telegram Bot (74 unit test pytest passed).")
+               "I2C re-probe 5s, warm-up SGP30 15s và TTL dữ liệu (30s env / 15s GPS); Dashboard Qt6/QML 4 trang Việt hóa "
+               "kèm SQLite WAL HistoryDB (xuất CSV/JSON offline), Web/Supabase viewer phân tách null vs 0, loại GPS (0,0) "
+               "và giữ giá trị hợp lệ gần nhất kèm nhãn cũ; đẩy cảnh báo song song qua Firestore/FCM (đã vá wrapper Message SDK) "
+               "và Telegram Bot (80 unit test pytest passed).")
 
     # --- 2. Kiem toan & chuan hoa 5-fold ---
     add_h1(doc, "2. Kiểm toán dữ liệu & chuẩn hóa thước đo 5-fold sạch")
@@ -261,23 +262,25 @@ def main():
     add_h1(doc, "6. Kiến trúc AIoT & Hệ thống báo cáo phiên 2 tầng")
     add_bullet(doc, "Luồng dữ liệu đầu cuối: ",
                "Patient Node (ESP32-S3 + v15_qf INT8) --AES-128-GCM / ESP-NOW--> Gateway (ESP32 + PM2.5/Temp/Hum) "
-               "--MQTT--> Backend Bridge (dashboard/service.py + session_tracker.py) --> Firestore + FCM --> Web App (web/).")
+               "--MQTT--> Backend Bridge (dashboard/service.py + session_tracker.py + SQLite WAL HistoryDB) "
+               "--> Qt6/QML 4 trang + Firestore/FCM + Telegram Bot + Web/Supabase viewer (web/).")
     add_bullet(doc, "Tầng 1 (Cảnh báo khẩn tức thời): ",
-               "Push FCM ngay khi có wheeze xác nhận (debounce 2/3, cooldown 30s) hoặc SpO2 < 92%.")
+               "Push FCM + Telegram Bot ngay khi có wheeze xác nhận (debounce 2/3, cooldown 30s) hoặc SpO2 < 92%.")
     add_bullet(doc, "Tầng 2 (Báo cáo phiên 15 phút / demo 1 phút): ",
                "Gom sự kiện hợp lệ (loại BAD_AUDIO/UNCERTAIN), tính Wheeze Burden %, phân 3 mức rủi ro 🟢/🟡/🔴 "
                "(kết hợp Audio + SpO2 < 94%), đính kèm ngữ cảnh môi trường chuẩn EPA/WHO (PM2.5 ≥ 35/55 µg/m³, độ ẩm "
-               "≥ 80% hoặc ≤ 30%), biểu đồ SVG và nút In/Xuất PDF + CSV (62 unit test pytest passed, gồm 5/5 "
-               "test_session_tracker.py và 3/3 test_deployment_manifest.py).")
+               "≥ 80% hoặc ≤ 30%), biểu đồ SVG và nút In/Xuất PDF + CSV/JSON (80 unit test pytest passed, gồm 5/5 "
+               "test_session_tracker.py, test_history_db.py, test_deployment_manifest.py, test_static_parity_header.py "
+               "và test_baseline_stat_report.py).")
 
     # --- 7. Gioi han & Huong phat trien ---
     add_h1(doc, "7. Giới hạn khoa học & Hướng phát triển")
     add_bullet(doc, "Giới hạn hiện tại: ",
                "Đánh giá khò khè dựa trên dữ liệu lâm sàng công khai (ICBHI + HF_Lung_V1) và phát lại qua phần cứng; "
-               "bài đo tầng 3 hiện tại (E17) mới kiểm chứng yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, chưa đo dài hạn "
-               "FPR/giờ hay recall 3 lớp qua loa, có 3 I2S overrun trong 20s nền); chưa thử nghiệm lâm sàng trực tiếp "
-               "trên bệnh nhân hen bằng mic INMP441. Nguyên mẫu chỉ hỗ trợ theo dõi/sàng lọc sơ bộ, không thay thế "
-               "chẩn đoán bác sĩ.")
+               "bài đo tầng 3 hiện tại (E17) mới kiểm chứng yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, 0 I2S overrun) và "
+               "stress nền phòng ngắn (room_noise 4 CHECK, chưa đo dài hạn FPR/giờ hay recall 3 lớp qua loa); chưa thử "
+               "nghiệm lâm sàng trực tiếp trên bệnh nhân hen bằng mic INMP441. Nguyên mẫu chỉ hỗ trợ theo dõi/sàng lọc "
+               "sơ bộ, không thay thế chẩn đoán bác sĩ.")
     add_bullet(doc, "Hướng phát triển tiếp theo: ",
                "(1) Mở rộng kiểm thử tầng 3 dài hạn đa kịch bản (FPR/giờ theo từng môi trường phòng, recall 3 lớp qua "
                "loa theo khoảng cách, xử lý I2S DMA overrun và đo thời lượng pin thực tế); "

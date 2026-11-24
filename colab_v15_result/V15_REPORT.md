@@ -63,20 +63,19 @@
 
 ## 5. Đo thực tế trực tiếp trên ESP32-S3 (`MAC 80:B5:4E:E8:0B:CC`, 240 MHz, `/dev/ttyACM0`)
 
-Biên dịch và nạp qua PlatformIO env `[env:esp32s3_v15_int8]` (`nickjgniklu/ESP_TF@^2.1.2`, cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1`, header `Train_last/esp32_headers/Asthma_Model_v15_qf_qat_int8.h`):
+Biên dịch và nạp qua PlatformIO env `[env:esp32dev]` (`nickjgniklu/ESP_TF@^2.1.2`, cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1`, vá per-channel FC `ai_fc_per_channel.h`, bỏ trùng DSP `ai_session_run_mel`, header `Train_last/esp32_headers/Asthma_Model.h`):
 
 | Cấu hình trên ESP32-S3 240 MHz | Model | Flash | RAM Arena (PSRAM) | Suy luận 1 cửa sổ (`Lat`) | Tổng chấm 3 cửa sổ (`blk_cham`) | Tăng tốc AI |
 |---|---:|---:|---:|---:|---:|---:|
 | `v14_hflung` FP32 (`tflite-micro`) | 175.500 B | 32,6% (`1.088 KB`) | 1.067.964 B (`1.068 KB`) | 3.865 ms | 16.781 ms | 1,00× |
 | `v14` PTQ INT8 + `ESP-NN` *(cũ)* | 82.640 B | 30,3% (`1.012 KB`) | 275.644 B (`276 KB`) | 784 ms | 7.543 ms | 4,93× |
-| **`v15_qf` QAT INT8 + `ESP-NN` *(mới)*** | **78.312 B** | **30,2%** (`1.008 KB`) | **217.196 B** (`217 KB`) | **303 ms** *(0,30 s)* | **6.098 ms** *(6,1 s)* | **12,76×** |
+| `v15_qf` QAT INT8 + `ESP-NN` *(trước vá FC / DSP dedup)* | 78.312 B | 30,2% (`1.008 KB`) | 217.196 B (`217 KB`) | 303 ms | 6.098 ms | 12,76× |
+| **`v15_qf` QAT INT8 + `ESP-NN` + FC-fix + DSP-dedup *(chốt)*** | **78.312 B** | **30,2%** (`1.009 KB`) | **218.232 B** (`218 KB`) | **301,8 ± 0,5 ms** *(0,30 s)* | **3.785,7 ± 0,5 ms** *(3,79 s)* | **12,81×** |
 
-Log thu trực tiếp từ `/dev/ttyACM0`:
+Tổng hợp 8 lượt CHECK liên tiếp (24 cửa sổ) từ `Defense_Package/tier3_hardware_eval.json`:
 ```text
-ASTHMA AIoT - Patient Node v3.1 (model 78312 bytes, Platt 2.2071/-0.0797, T 0.1665/0.3132)
-[AI] EV=NORMAL CONF=93.0% BT Pwr=1.060 Lat=303ms ARENA=217196 Q=0 D=0
-[TIM] blk_cham=6098ms ev=NORMAL
-[GATEWHY] p: normal=0.930 cough=0.027 wheeze=0.011  (last CHECK, Platt)
+[AI] EV=NORMAL (8/8), p_normal=88.0% +/- 2.7%, p_wheeze=0.73% +/- 0.32% (max 1.3% << 16.65%)
+[TIM] Lat=301.8 +/- 0.5 ms, blk_cham=3785.7 +/- 0.5 ms, ARENA=218232 B, I2S overruns=0
 ```
 
 ---

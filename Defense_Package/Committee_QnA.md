@@ -67,7 +67,7 @@
 - **Giới hạn:** ~29% thở thường trên board nhầm sang `cough` (nhưng **không** báo nhầm `wheeze`); cần bổ sung thêm mẫu nhiễu phòng/tiếng nói đa dạng hơn từ INMP441 ở giai đoạn sau.
 
 ### Q10. Nhóm đã lượng tử hóa INT8 thành công chưa? Kết quả so với Float32 và đo thực tế trên ESP32-S3 ra sao?
-- **Kết luận:** **Đã lượng tử hóa INT8 thành công và chốt làm bản triển khai mặc định (`v15_qfriendly` QAT INT8, 78,3 KB)** sau khi khắc phục triệt để lỗi sụt đa miền của bản `v14` cũ, đạt tốc độ nhanh gấp **12,76×** và giảm RAM arena **4,92×** mà **không suy hao AUC (`Δ = +0,0002`)**.
+- **Kết luận:** **Đã lượng tử hóa INT8 thành công và chốt làm bản triển khai mặc định (`v15_qfriendly` QAT INT8, 78,3 KB)** sau khi khắc phục triệt để lỗi sụt đa miền của bản `v14` cũ, đạt tốc độ nhanh gấp **12,81×** và giảm RAM arena **4,89×** mà **không suy hao AUC (`Δ = +0,0002`)**.
 - **Số liệu:** Trong khảo sát ban đầu trên kiến trúc `v14` cũ (đặt `ReLU` trước `BN`):
   - Trên miền đơn ICBHI (Fold 0): `FP32` `0,8735`, `PTQ INT16x8` `0,8744` (`+0,0009`), `PTQ INT8` `0,8701` (`-0,0034`), `QAT STE` cũ `0,8667`.
   - Khi mở rộng đa miền `ICBHI + 5.000 HF_Lung_V1`, `v14 PTQ INT8` tụt mạnh (`Val AUC 0,8984 → 0,8093`, `Normal recall 92,4% → 52,0%`) vì `ReLU → BN` không fold được 8 op `MUL/ADD` và kích hoạt vọt lên `47,1` (`scale = 0,1914`), trong khi `PTQ INT16x8` (`0,8986`) bị `ESP_TF 2.1.2` từ chối ở `FULLY_CONNECTED INT16×INT8`.
@@ -76,9 +76,9 @@
   - `v14_hflung` FP32 (`tflite-micro`): `Lat = 3.865 ms`, `blk_cham (3 cửa sổ) = 16,78 s`, `ARENA = 1.067.964 B`.
   - `v14` PTQ INT8 (chưa bật `ESP-NN`): `Lat = 4.373 ms` (chậm hơn 13% vì kernel C++ tham chiếu không dùng SIMD), `ARENA = 276.700 B`.
   - `v14` PTQ INT8 + `ESP-NN` S3 SIMD (`ESP_TF 2.1.2`): `Lat = 784 ms` (`4,93×`), `blk_cham = 7,54 s`, `ARENA = 275.644 B` (`3,87×`), nhưng bị sụt đa miền (`Val AUC 0,8984 → 0,8093`, `Normal recall 52%`) do `ReLU` đặt trước `BN` (không fold được 8 op `MUL/ADD`, kích hoạt vọt lên `47,1`).
-  - **`v15_qfriendly` INT8 (BN-folded + ReLU6 + Per-Channel/Activation QAT + `ESP-NN` S3 SIMD):** Khắc phục triệt để lỗi sụt đa miền — **5-fold ICBHI sạch đạt `AUC = 0,8188 ± 0,0811` (`ΔAUC = +0,0002 ± 0,0004` so với FP32, vượt `v14_hflung` +3,32 điểm và vượt cả Teacher MobileNetV2 9,4 MB `0,7989`)**, `Prec@.3132 = 65,7%`, **78.312 B** (`-55,4%`), **`Lat = 303 ms` (nhanh 12,76× so với FP32!)**, **`ARENA = 217.196 B` (giảm 4,92×!)**, **`blk_cham = 6,10 s`**, `EV=NORMAL 93,0%`, 0 crash.
-- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_v15_result/V15_REPORT.md`, `colab_v15_result/v15_cv_summary.json`, `Defense_Package/Hardware_Log_v14.txt`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/deployment_manifest.json`.
-- **Giới hạn:** Đã chốt `v15_qfriendly` QAT INT8 làm bản mặc định (SHA-256 `1dc20039...`) và đã kiểm thử tầng 3 yên tĩnh ngắn (`8/8 NORMAL`, `24` cửa sổ, `E17`); cần mở rộng đo dài hạn theo nhiều môi trường phòng (FPR/giờ, recall 3 lớp qua loa theo khoảng cách, xử lý `3` I2S overrun trong bài đo nền và thời lượng pin).
+  - **`v15_qfriendly` INT8 (BN-folded + ReLU6 + Per-Channel/Activation QAT + `ESP-NN` S3 SIMD + vá `ai_fc_per_channel.h` + bỏ trùng DSP `ai_session_run_mel`):** Khắc phục triệt để lỗi sụt đa miền — **5-fold ICBHI sạch đạt `AUC = 0,8188 ± 0,0811` (`ΔAUC = +0,0002 ± 0,0004` so với FP32, vượt `v14_hflung` +3,32 điểm và vượt cả Teacher MobileNetV2 9,4 MB `0,7989`)**, `Prec@.3132 = 65,7%`, **78.312 B** (`-55,4%`), **`Lat = 301,8 ± 0,5 ms` (nhanh 12,81× so với FP32!)**, **`ARENA = 218.232 B` (giảm 4,89×!)**, **`blk_cham = 3,79 s` (`3.785,7 ± 0,5 ms`, giảm 4,43× so với `16,78 s`)**, `8/8 NORMAL` (`p_normal = 88,0% ± 2,7%`, `p_wheeze = 0,73% ± 0,32%`), `0` I2S overrun, `0` crash.
+- **Minh chứng:** `colab_quant_result/QUANT_REPORT.md`, `colab_v15_result/V15_REPORT.md`, `colab_v15_result/v15_cv_summary.json`, `Defense_Package/Hardware_Log_v14.txt`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/tier3_noise_stress_eval.json`, `Defense_Package/deployment_manifest.json`.
+- **Giới hạn:** Đã chốt `v15_qfriendly` QAT INT8 làm bản mặc định (SHA-256 `1dc20039...`), kiểm thử tầng 3 yên tĩnh ngắn (`8/8 NORMAL`, `24` cửa sổ, `0` I2S overrun, `E17`) và stress nền phòng ngắn (`room_noise`, `4/4 NORMAL`); cần mở rộng đo dài hạn theo nhiều môi trường phòng (FPR/giờ, recall 3 lớp qua loa theo khoảng cách và thời lượng pin).
 
 ---
 
@@ -88,7 +88,7 @@
 - **Kết luận:** Đã thiết kế lại SE bằng `GAP(keepdims=True) + Conv2D(1×1)` và Dual Pool bằng `MaxPool2D + GAP`, kiểm tra tự động tắt delegate XNNPACK ngay sau khi convert.
 - **Số liệu:** Bản chốt `v15_qfriendly` QAT INT8 dùng đúng **11 loại op chuẩn** (`38` graph ops: `ADD, CONV_2D, DEPTHWISE_CONV_2D, DEQUANTIZE, FULLY_CONNECTED, LOGISTIC, MAX_POOL_2D, MEAN, MUL, QUANTIZE, SOFTMAX`; bản FP32 trước đây là 9 loại op), `unsupported_tflm_ops = []`, `AllocateTensors()` thành công ngay lần nạp đầu.
 - **Minh chứng:** `tools/train_v15_qfriendly_int8.py`, `Defense_Package/deployment_manifest.json`, `tests/test_deployment_manifest.py`.
-- **Giới hạn:** Cần giữ đúng thư viện `ESP_TF@^2.1.2` và cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1` để giữ tốc độ SIMD `303 ms`.
+- **Giới hạn:** Cần giữ đúng thư viện `ESP_TF@^2.1.2`, bản vá `ai_fc_per_channel.h` và cờ `-DESP_NN=1 -DCONFIG_NN_OPTIMIZED=1 -DARCH_ESP32_S3=1` để giữ tốc độ SIMD `302 ms` và độ khớp on-chip.
 
 ### Q12. Tại sao chọn dải lọc 100–2000 Hz? Có thử cấu hình DSP khác không?
 - **Kết luận:** Dải 100–2000 Hz bao phủ hầu hết năng lượng tiếng khò khè (100–1600 Hz) và loại bỏ nhiễu 50 Hz điện lưới + nhiễu cao tần >2 kHz.
@@ -98,8 +98,8 @@
 
 ### Q13. Phòng yên tĩnh tại sao mạch vẫn đo được `RMS ~ 0.009–0.025`? Có bị tự kích hoạt `MONITOR` không?
 - **Kết luận:** Mic MEMS INMP441 rất nhạy với tiếng quạt/điều hòa/nhiễu USB; nhóm đã đo thực tế và chốt ngưỡng kích hoạt `AI_VAD_THRESH = 0.035` (`AI_Q_MIN_RMS = 0.006`).
-- **Số liệu:** Trong bài kiểm thử tầng 3 (`E17`, bản `v15_qfriendly` QAT INT8 trên `/dev/ttyACM0`): nền phòng 20s (`n=3` mẫu `[MIC]`) đo `RMS 0.009–0.025 < 0.035` (`0/3` lần vượt VAD, ghi nhận `3` I2S overrun); chạy `8` lượt `CHECK` liên tiếp (`24` cửa sổ 5s yên tĩnh) đều ra `NORMAL` (`8/8`, `p_normal = 86.6% ± 5.0%`, `p_wheeze = 1.5% ± 1.0%`, max `3.3% << T_ALERT 16.65%`).
-- **Minh chứng:** `Train_last/esp32_headers/ai_config.h`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/frozen_thresholds/vad_trigger.json`.
+- **Số liệu:** Trong bài kiểm thử tầng 3 sau vá FC & bỏ trùng DSP (`E17`, bản `v15_qfriendly` QAT INT8 trên `/dev/ttyACM0`): chạy `8` lượt `CHECK` liên tiếp (`24` cửa sổ 5s yên tĩnh) đều ra `NORMAL` (`8/8`, `p_normal = 88.0% ± 2.7%`, min `83.7%`, `p_wheeze = 0.73% ± 0.32%`, max `1.3% << T_ALERT 16.65%`, biên an toàn `12.8×`, `0` I2S overrun); thêm phiên stress nền phòng `room_noise` (`4` lượt `CHECK` / `12` cửa sổ, `RMS 0.0128–0.0207`) đạt `4/4 NORMAL` (`p_wheeze = 1.45% ± 1.63%`, max `3.9%`).
+- **Minh chứng:** `Train_last/esp32_headers/ai_config.h`, `Defense_Package/tier3_hardware_eval.json`, `Defense_Package/tier3_noise_stress_eval.json`, `Defense_Package/frozen_thresholds/vad_trigger.json`.
 - **Giới hạn:** Bài đo tầng 3 mới là yên tĩnh ngắn (`8` lượt); ở môi trường rất ồn (quán đông, ngoài đường), nên dùng chế độ `CHECK` chủ động thay vì `MONITOR` tự động.
 
 ### Q14. Khi mất WiFi/Internet thì mạch có ngừng hoạt động không?
@@ -115,13 +115,13 @@
 ### Q15. Nếu 1 cửa sổ 5 giây bị AI nhận nhầm thì hệ thống có spam báo động giả không?
 - **Kết luận:** Hệ thống có 3 lớp lọc chống báo giả và thiết kế cảnh báo 2 tầng.
 - **Số liệu:** (1) Debounce `2/3` + cooldown `30s` trên ESP32; (2) Tầng 1 chỉ push khẩn khi `wheeze` xác nhận hoặc `SpO2 < 92%`; (3) Tầng 2 tổng hợp **Wheeze Burden % theo phiên 15 phút** (nguy cơ cao khi `n_wheeze >= 3`, `burden >= 15%`, hoặc khò khè kèm `SpO2 < 94%`).
-- **Minh chứng:** `dashboard/session_tracker.py`, `tests/test_session_tracker.py` (`5/5 passed`; toàn bộ `tests/`: `62 passed, 12 skipped` do không cài TF cục bộ).
+- **Minh chứng:** `dashboard/session_tracker.py`, `tests/test_session_tracker.py` (`5/5 passed`; toàn bộ `tests/`: `80 passed, 12 skipped` do không cài TF cục bộ).
 - **Giới hạn:** Ngưỡng phiên (`15%`, `SpO2 < 94%`) là ngưỡng tham khảo kỹ thuật, cần bác sĩ tinh chỉnh theo từng bệnh nhân nếu ứng dụng lâm sàng.
 
 ### Q16. Tại sao không train AI cho cảm biến môi trường (PM2.5, nhiệt độ, độ ẩm)?
 - **Kết luận:** Áp dụng kiến trúc lai (Hybrid: TinyML cho âm thanh + Rule-based chuẩn EPA/WHO cho môi trường) là hợp lý và minh bạch nhất khi chưa có nhật ký dài hạn của bệnh nhân thật.
-- **Số liệu:** Ngưỡng tích hợp sẵn trong `SessionTracker`: `PM2.5 >= 35 / 55 µg/m³`, độ ẩm `>= 80%` hoặc `<= 30%`, tự gắn cảnh báo tác nhân kích phát vào thẻ phiên & thông báo đẩy FCM.
-- **Minh chứng:** `dashboard/session_tracker.py`, `dashboard/firebase_sink.py`.
+- **Số liệu:** Ngưỡng tích hợp sẵn trong `SessionTracker`: `PM2.5 >= 35 / 55 µg/m³`, độ ẩm `>= 80%` hoặc `<= 30%`, tự gắn cảnh báo tác nhân kích phát vào thẻ phiên & thông báo đẩy FCM + Telegram Bot.
+- **Minh chứng:** `dashboard/session_tracker.py`, `dashboard/firebase_sink.py`, `dashboard/telegram_sink.py`.
 - **Giới hạn:** Chưa cá nhân hóa trọng số tác nhân theo từng bệnh nhân (thuộc hướng phát triển tương lai).
 
 ### Q17. Bảo mật dữ liệu sức khỏe trên đường truyền được xử lý thế nào?
@@ -132,6 +132,6 @@
 
 ### Q18. Muốn thương mại hóa / dùng hằng ngày ngoài đời thật cần nâng cấp gì tiếp theo?
 - **Kết luận:** Ưu tiên 3 hướng kỹ thuật–lâm sàng thay vì chỉ ép thêm vài % trên tập ICBHI.
-- **Số liệu / Hạng mục:** (1) Vỏ in 3D có chụp âm học cách âm phòng & thu thêm lớp tiếng ngáy/tiếng nói qua INMP441; (2) Mở rộng kiểm thử tầng 3 dài hạn (FPR/giờ đa phòng, recall 3 lớp qua loa theo khoảng cách, đo pin) và thử nghiệm lâm sàng có hội đồng y đức để hiệu chuẩn Platt thực địa; (3) Tối ưu tốc độ DSP Mel bằng SIMD `esp-dsp` (giảm từ `673 ms → <50 ms`, kết hợp với AI INT8 `303 ms` đã triển khai để kéo tổng 1 cửa sổ xuống ~`0.4 s`).
+- **Số liệu / Hạng mục:** (1) Vỏ in 3D có chụp âm học cách âm phòng & thu thêm lớp tiếng ngáy/tiếng nói qua INMP441; (2) Mở rộng kiểm thử tầng 3 dài hạn (FPR/giờ đa phòng, recall 3 lớp qua loa theo khoảng cách, đo pin) và thử nghiệm lâm sàng có hội đồng y đức để hiệu chuẩn Platt thực địa; (3) Tối ưu tốc độ DSP Mel bằng SIMD `esp-dsp` (giảm từ `673 ms → <50 ms`, kết hợp với AI INT8 `302 ms` đã triển khai để kéo tổng 1 cửa sổ xuống ~`0.4 s`).
 - **Minh chứng:** Đã triển khai sẵn khung đánh giá 5-fold sạch, pipeline replay và bộ báo cáo PDF/CSV cho bác sĩ trên `web/`.
 - **Giới hạn:** Sản phẩm hiện ở mức nguyên mẫu nghiên cứu TRL 4–5, chưa đạt chứng nhận thiết bị y tế.

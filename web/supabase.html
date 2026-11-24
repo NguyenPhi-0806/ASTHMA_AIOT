@@ -62,12 +62,19 @@
   .audio-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
   audio { height: 36px; flex: 1; min-width: 220px; }
   #status-bar { font-size: .85rem; margin-bottom: 10px; color: var(--muted); }
+  #alert-banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: #dc262620; border: 1px solid var(--danger); color: var(--danger);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-weight: 600;
+  }
+  .val-danger { color: var(--danger); }
 </style>
 </head>
 <body>
 <header>
   <h1>Asthma AIoT — Cloud Live</h1>
   <div class="actions">
+    <button id="btn-notify" class="sec" type="button">Bật thông báo</button>
     <button id="btn-refresh" class="sec" type="button">Làm mới</button>
     <button id="btn-csv" class="ghost" type="button">Tải CSV</button>
     <button id="btn-cfg" class="ghost" type="button">Cấu hình</button>
@@ -75,6 +82,10 @@
 </header>
 
 <div id="status-bar">Đang khởi tạo...</div>
+<div id="alert-banner" class="hidden">
+  <span id="alert-banner-text"></span>
+  <button id="btn-dismiss-alert" class="ghost" type="button">Đã xem</button>
+</div>
 
 <section id="cfg-panel" class="card hidden" style="margin-bottom:14px">
   <strong>Kết nối Supabase</strong>
@@ -95,6 +106,7 @@
     <div class="stat-box"><div class="muted">Khò khè / Nghi ngờ</div><div class="stat-val" id="s-wheeze">0</div></div>
     <div class="stat-box"><div class="muted">Clip âm thanh đã lưu</div><div class="stat-val" id="s-audio">0</div></div>
     <div class="stat-box"><div class="muted">Nhịp tim gần nhất</div><div class="stat-val" id="s-hr">—</div></div>
+    <div class="stat-box"><div class="muted">SpO2 gần nhất</div><div class="stat-val" id="s-spo2">—</div></div>
   </div>
 </section>
 
@@ -110,8 +122,78 @@
 <script>
 const LS_URL = "asthma_supa_url";
 const LS_KEY = "asthma_supa_key";
+const LS_NOTIFY = "asthma_supa_notify";
 let allRows = [];
 let curFilter = "all";
+let seenIds = null;
+let audioCtx = null;
+
+function isNotifyOn() {
+  return localStorage.getItem(LS_NOTIFY) === "1";
+}
+
+function updateNotifyBtn() {
+  const btn = document.getElementById("btn-notify");
+  const on = isNotifyOn();
+  btn.textContent = on ? "Thông báo: BẬT" : "Bật thông báo";
+  btn.classList.toggle("active", on);
+  btn.classList.toggle("sec", !on);
+}
+
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [880, 1175].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.22 + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + i * 0.22);
+      osc.stop(audioCtx.currentTime + i * 0.22 + 0.19);
+    });
+  } catch (_) {}
+}
+
+function normSpo2(v) {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n > 100 ? n / 100 : n;
+}
+
+function alertReason(r) {
+  const spo2 = normSpo2(r.spo2);
+  if (r.event_code === 4) return `KHÒ KHÈ (${r.conf}%)`;
+  if (r.event_code === 3) return `NGHI NGỜ KHÒ KHÈ (${r.conf}%)`;
+  if (spo2 != null && spo2 < 92) return `SpO2 THẤP (${spo2.toFixed(1)}%)`;
+  return null;
+}
+
+function triggerAlerts(newRows) {
+  const alerts = newRows.map(r => ({ row: r, reason: alertReason(r) })).filter(x => x.reason);
+  if (!alerts.length) return;
+  const top = alerts[0];
+  const spo2 = normSpo2(top.row.spo2);
+  const extra = [
+    top.row.hr != null ? `HR ${top.row.hr} bpm` : "",
+    spo2 != null ? `SpO2 ${spo2.toFixed(1)}%` : "",
+  ].filter(Boolean).join(" · ");
+  const msg = `Cảnh báo [${top.row.node_id} #${top.row.seq}]: ${top.reason}${extra ? " — " + extra : ""}`;
+  document.getElementById("alert-banner-text").textContent = msg;
+  document.getElementById("alert-banner").classList.remove("hidden");
+  if (!isNotifyOn()) return;
+  playBeep();
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("Asthma AIoT — Cảnh báo", { body: msg });
+  }
+}
 
 function getCfg() {
   const f = window.SUPABASE_CONFIG || {};
@@ -136,8 +218,18 @@ function render() {
   document.getElementById("s-latest").textContent = latest ? `${latest.event_label} (${latest.conf}%)` : "—";
   document.getElementById("s-wheeze").textContent = allRows.filter(r => r.event_code === 3 || r.event_code === 4).length;
   document.getElementById("s-audio").textContent = allRows.filter(r => r.audio_url).length;
-  const withHr = allRows.find(r => r.hr != null);
+  const withHr = allRows.find(r => r.hr != null && Number(r.hr) > 0);
   document.getElementById("s-hr").textContent = withHr ? `${withHr.hr} bpm` : "—";
+  const withSpo2 = allRows.find(r => normSpo2(r.spo2) != null);
+  const spo2El = document.getElementById("s-spo2");
+  if (withSpo2) {
+    const sv = normSpo2(withSpo2.spo2);
+    spo2El.textContent = `${sv.toFixed(1)}%`;
+    spo2El.classList.toggle("val-danger", sv < 92);
+  } else {
+    spo2El.textContent = "—";
+    spo2El.classList.remove("val-danger");
+  }
 
   const rows = allRows.filter(r => {
     if (curFilter === "wheeze") return r.event_code === 3 || r.event_code === 4;
@@ -160,6 +252,7 @@ function render() {
         <audio controls preload="none" src="${esc(r.audio_url)}"></audio>
         <a class="btn sec" href="${esc(r.audio_url)}" download="asthma_${esc(r.node_id)}_${esc(r.seq)}.wav" target="_blank">Tải .wav</a>
       </div>` : "";
+    const sv = normSpo2(r.spo2);
     return `
       <div class="ev-item">
         <div class="ev-top">
@@ -171,7 +264,8 @@ function render() {
         </div>
         <div class="ev-meta">
           <span>Node: ${esc(r.node_id)}</span>
-          ${r.hr != null ? `<span>HR: ${esc(r.hr)} bpm</span>` : ""}
+          ${r.hr != null && Number(r.hr) > 0 ? `<span>HR: ${esc(r.hr)} bpm</span>` : ""}
+          ${sv != null ? `<span class="${sv < 92 ? "val-danger" : ""}">SpO2: ${sv.toFixed(1)}%</span>` : ""}
           ${probs ? `<span>${probs}</span>` : ""}
         </div>
         ${audioHtml}
@@ -192,7 +286,16 @@ async function fetchEvents() {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    allRows = await res.json();
+    const rows = await res.json();
+    const rowKey = r => r.id != null ? String(r.id) : `${r.node_id}:${r.seq}`;
+    if (seenIds === null) {
+      seenIds = new Set(rows.map(rowKey));
+    } else {
+      const fresh = rows.filter(r => !seenIds.has(rowKey(r)));
+      fresh.forEach(r => seenIds.add(rowKey(r)));
+      if (fresh.length) triggerAlerts(fresh);
+    }
+    allRows = rows;
     bar.textContent = `Đã đồng bộ ${allRows.length} sự kiện lúc ${new Date().toLocaleTimeString("vi-VN", { hour12: false })} (tự cập nhật mỗi 5s).`;
     render();
   } catch (err) {
@@ -200,6 +303,22 @@ async function fetchEvents() {
   }
 }
 
+document.getElementById("btn-notify").onclick = async () => {
+  if (isNotifyOn()) {
+    localStorage.setItem(LS_NOTIFY, "0");
+    updateNotifyBtn();
+    return;
+  }
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch (_) {}
+  }
+  localStorage.setItem(LS_NOTIFY, "1");
+  updateNotifyBtn();
+  playBeep();
+};
+document.getElementById("btn-dismiss-alert").onclick = () => {
+  document.getElementById("alert-banner").classList.add("hidden");
+};
 document.getElementById("btn-refresh").onclick = fetchEvents;
 document.getElementById("btn-cfg").onclick = () => {
   const { url, key } = getCfg();
@@ -216,7 +335,7 @@ document.getElementById("btn-save-cfg").onclick = () => {
 };
 document.getElementById("btn-csv").onclick = () => {
   if (!allRows.length) return;
-  const cols = ["created_at","node_id","seq","event_label","conf","p_normal","p_cough","p_wheeze","hr","source_mode","audio_url"];
+  const cols = ["created_at","node_id","seq","event_label","conf","p_normal","p_cough","p_wheeze","hr","spo2","source_mode","audio_url"];
   const lines = [cols.join(",")].concat(allRows.map(r => cols.map(c => JSON.stringify(r[c] ?? "")).join(",")));
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -232,6 +351,7 @@ document.querySelectorAll("[data-filter]").forEach(btn => {
   };
 });
 
+updateNotifyBtn();
 fetchEvents();
 setInterval(fetchEvents, 5000);
 </script>

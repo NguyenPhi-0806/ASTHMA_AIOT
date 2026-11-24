@@ -18,7 +18,7 @@
 | v13_kd | Deep Learning | 175.5 KB | 0.7723 ± 0.0803 | — | — | 5-fold CV |
 | v14_hflung (FP32) | Deep Learning | 175.5 KB | 0.7856 ± 0.0924 | — | — | 5-fold CV |
 | Teacher MobileNetV2 (9.4 MB) | Deep Learning | 9.4 MB | 0.7989 ± 0.0805 | — | — | 5-fold CV |
-| v15_qfriendly FP32 | Deep Learning | 166.4 KB | 0.8186 ± 0.0811 | — | — | 5-fold CV |
+| v15_qfriendly FP32 | Deep Learning | 170.4 KB | 0.8186 ± 0.0811 | — | — | 5-fold CV |
 | **v15_qfriendly QAT INT8 (Deploy)** | Deep Learning | **78.3 KB** | **0.8188 ± 0.0811** | — | — | 5-fold CV |
 
 ## 2. Kiểm định cặp 5-fold (`v15_qfriendly QAT INT8` vs từng mô hình)

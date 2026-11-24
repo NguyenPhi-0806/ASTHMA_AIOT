@@ -45,6 +45,7 @@ replay_clips/
 # --- Secrets (khong bao gio commit) ---
 secrets.h
 **/secrets.h
+**/telegram.env
 *.key
 .env
 
@@ -125,3 +126,7 @@ retrain_*_colab.log
 *.db-shm
 **/dashboard/exports/
 **/dashboard/dashboard_store.json
+
+# --- Anh chup ma nguon UI & cache CLI tam thoi ---
+giaodien/
+supabase/.temp/

@@ -11,6 +11,9 @@ RestartSec=5
 WorkingDirectory=<repo>
 Environment=GW_MQTT_HOST=127.0.0.1
 Environment=GW_MQTT_PORT=1883
+Environment=TELEGRAM_BOT_TOKEN=REPLACE_ME
+Environment=TELEGRAM_CHAT_ID=REPLACE_ME
+Environment=TELEGRAM_NOTIFY_COUGH=0
 Environment=FIREBASE_PROJECT_ID=REPLACE_ME
 Environment=GOOGLE_APPLICATION_CREDENTIALS=/etc/asthma/sa.json
 Environment=FCM_ENABLED=1

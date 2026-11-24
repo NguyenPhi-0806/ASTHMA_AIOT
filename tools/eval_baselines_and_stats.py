@@ -529,7 +529,7 @@ def main():
         "v13_kd": "175.5 KB",
         "v14_hflung (FP32)": "175.5 KB",
         "Teacher MobileNetV2 (9.4 MB)": "9.4 MB",
-        "v15_qfriendly FP32": "166.4 KB",
+        "v15_qfriendly FP32": "170.4 KB",
         "v15_qfriendly QAT INT8 (Deploy)": "**78.3 KB**",
     }
     for name, aucs in dl_aucs.items():

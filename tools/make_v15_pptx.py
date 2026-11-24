@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tao bo 12 Slide PowerPoint bao ve NCKH chuyen nghiep (16:9):
-Slide_Bao_Ve_Asthma_AIoT_v15.pptx — dong bo 100% Evidence_Index.csv (E01-E18) va v15_qfriendly INT8."""
+Slide_Bao_Ve_Asthma_AIoT_v15.pptx — dong bo 100% Evidence_Index.csv (E01-E21) va v15_qfriendly INT8."""
 import os
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -229,7 +229,7 @@ def main():
     r3.font.name = "DejaVu Sans"
     r3.font.size = Pt(13.8)
     r3.font.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
-    add_note(s, "Nhấn mạnh hệ Edge-First chạy TinyML INT8 78.3 KB, suy luận 303 ms trên ESP32-S3, 5-fold AUC 0.8188 và báo cáo 2 tầng.")
+    add_note(s, "Nhấn mạnh hệ Edge-First chạy TinyML INT8 78.3 KB, suy luận 302 ms (CHECK 3.79 s) trên ESP32-S3, 5-fold AUC 0.8188 và báo cáo 2 tầng.")
 
     # --- SLIDE 2: Van de & Muc tieu ---
     s = prs.slides.add_slide(blank)
@@ -241,7 +241,7 @@ def main():
         "• Báo động theo từng cửa sổ 5 giây rời rạc dễ gây nhiễu nếu thiếu tổng hợp phiên và ngữ cảnh SpO2/môi trường.",
     ], accent=RED, body_size=13)
     add_card(s, 6.85, 1.35, 5.9, 5.4, "Giải pháp & Mục tiêu Asthma AIoT", [
-        "• Chạy TinyML INT8 (78.3 KB, 303 ms nhờ ESP-NN SIMD) trực tiếp trên ESP32-S3, chạy độc lập không cần Internet.",
+        "• Chạy TinyML INT8 (78.3 KB, 302 ms nhờ ESP-NN SIMD) trực tiếp trên ESP32-S3, chạy độc lập không cần Internet.",
         "• Đánh giá khoa học chặt: 5-fold tách hoàn toàn theo bệnh nhân (118 BN ICBHI, 0 rò rỉ) + 4 A/B test có kiểm soát.",
         "• Truyền tin mã hóa AES-128-GCM qua ESP-NOW tới Gateway môi trường (PM2.5, nhiệt độ, độ ẩm).",
         "• Cảnh báo 2 tầng: Tầng 1 khẩn tức thời + Tầng 2 Báo cáo phiên 15 phút (Wheeze Burden %, biểu đồ, xuất PDF).",
@@ -251,10 +251,10 @@ def main():
     s = prs.slides.add_slide(blank)
     add_header(s, "2. Kiến trúc hệ thống Edge-First AIoT", "4 phân hệ phối hợp khép kín từ cảm biến đến ứng dụng bác sĩ", 3)
     boxes = [
-        ("1. Patient Node\nESP32-S3 N8R8", "INMP441 16 kHz\nMAX30102 (HR/SpO2)\nDSP 100–2000 Hz\nv15_qf QAT INT8\n(78.3 KB, 303 ms)\nArena 217 KB + OLED", NAVY),
+        ("1. Patient Node\nESP32-S3 N8R8", "INMP441 16 kHz\nMAX30102 (HR/SpO2)\nDSP 100–2000 Hz\nv15_qf QAT INT8\n(78.3 KB, 302 ms)\nArena 218 KB + OLED", NAVY),
         ("2. Gateway\nESP32 / FreeRTOS", "Nhận ESP-NOW\nGiải mã AES-128-GCM\nChống replay (NVS seq)\nCảm biến môi trường\n(PM2.5, Temp, Hum)\nForward MQTT", TEAL),
-        ("3. Backend Bridge\nPython Service", "dashboard/store.py\nDedup 1000 khóa\nSessionTracker 15p\n(demo 1p) + Rule EPA\nFirestore + FCM Push\n(62 pytest passed)", ACCENT),
-        ("4. Web App & Qt6\nNgười dùng / Bác sĩ", "Cảnh báo khẩn Tầng 1\nThẻ phiên 🟢/🟡/🔴\nWheeze Burden %\nBiểu đồ xu hướng SVG\nIn / Xuất PDF & CSV\nAllowlist bảo mật", AMBER),
+        ("3. Backend Bridge\nPython Service", "SQLite WAL HistoryDB\nDedup 1000 khóa\nSessionTracker 15p\n(demo 1p) + Rule EPA\nFCM + Telegram Push\n(80 pytest passed)", ACCENT),
+        ("4. Qt6 & Web/Cloud\nNgười dùng / Bác sĩ", "Qt6 4 trang Việt hóa\nThẻ phiên 🟢/🟡/🔴\nWheeze Burden %\nBiểu đồ xu hướng SVG\nXuất PDF / CSV / JSON\nFirebase + Supabase", AMBER),
     ]
     for i, (t, b, col) in enumerate(boxes):
         x = 0.45 + i * 3.15
@@ -364,17 +364,17 @@ def main():
         "• Nút 'In / Xuất PDF báo cáo' (CSS @media print gọn sạch mang đi khám bác sĩ) và 'Tải CSV phiên'.",
         "• Đẩy cảnh báo điện thoại 2 kênh song song: Firebase FCM (đã vá Message SDK) + Telegram Bot tức thời (<1s) gồm cảnh báo mất kết nối Gateway.",
         "• Gia cố Gateway: WDT 30s, I2C re-probe 5s, warm-up SGP30 15s, TTL dữ liệu; UI tách null vs 0 & giữ sinh hiệu/GPS hợp lệ gần nhất.",
-        "• Kiểm thử tự động: 74 unit test pytest PASSED (store, service, firebase/telegram sink, session_tracker, manifest/parity/baseline guards).",
+        "• Kiểm thử tự động: 80 unit test pytest PASSED (store, history_db SQLite WAL, service, Qt6 view, firebase/telegram sink, session_tracker, manifest/parity/baseline guards).",
     ], accent=ACCENT, body_size=12.5)
 
     # --- SLIDE 11: Kich ban Demo ---
     s = prs.slides.add_slide(blank)
     add_header(s, "10. Kịch bản Demo trực tiếp (5 phút)", "Chế độ demo nhanh SESSION_WINDOW_SEC=60 trên phần cứng thật", 11)
     steps = [
-        ("Bước 1 (30s)", "Giới thiệu chuỗi phần cứng: Patient Node ESP32-S3 (v15_qf INT8 78.3 KB, 303 ms) → Gateway môi trường → Web App.", NAVY),
-        ("Bước 2 (2p)", "Test 3 trạng thái với nút CHECK (~6s chấm xong 3 cửa sổ): (a) Yên tĩnh + MAX30102 → NORMAL; (b) Ho thật → COUGH; (c) Phát clip replay_clips/ → WHEEZE + bật Cảnh báo Tầng 1.", TEAL),
+        ("Bước 1 (30s)", "Giới thiệu chuỗi phần cứng: Patient Node ESP32-S3 (v15_qf INT8 78.3 KB, 302 ms) → Gateway môi trường → Qt6 / Web App.", NAVY),
+        ("Bước 2 (2p)", "Test 3 trạng thái với nút CHECK (~3.8s chấm xong 3 cửa sổ): (a) Yên tĩnh + MAX30102 → NORMAL; (b) Ho thật → COUGH; (c) Phát clip replay_clips/ → WHEEZE + bật Cảnh báo Tầng 1.", TEAL),
         ("Bước 3 (1p)", "Hết 60 giây demo → Web App tự hiện Thẻ Báo cáo phiên + Biểu đồ SVG + PM2.5 → bấm Xuất PDF cho bác sĩ.", ACCENT),
-        ("Bước 4 (30s)", "Mở Defense_Package/Evidence_Index.csv truy vết tiến hóa 5-fold (0.693 → 0.819) & tăng tốc 12.76× trên ESP32-S3.", AMBER),
+        ("Bước 4 (30s)", "Mở Defense_Package/Evidence_Index.csv truy vết tiến hóa 5-fold (0.693 → 0.819) & tăng tốc 12.8× trên ESP32-S3.", AMBER),
     ]
     for i, (st, desc, col) in enumerate(steps):
         add_card(s, 0.6, 1.4 + i * 1.35, 12.1, 1.15, st, [desc], accent=col, title_size=13.5, body_size=12.5)
@@ -384,8 +384,8 @@ def main():
     add_header(s, "11. Giới hạn khoa học & Hướng phát triển", "Trung thực phạm vi nghiên cứu và lộ trình hướng tới ứng dụng thực tế", 12)
     add_card(s, 0.55, 1.45, 5.9, 5.2, "Giới hạn hiện tại (ghi nhận minh bạch)", [
         "• Đánh giá khò khè dựa trên tập bệnh viện công khai (ICBHI + HF_Lung_V1) và phát lại qua phần cứng; chưa thử nghiệm lâm sàng trực tiếp trên bệnh nhân hen bằng INMP441.",
-        "• Kiểm thử tầng 3 hiện tại (E17) mới là yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, 3 I2S overrun trong 20s nền), chưa có thống kê dài hạn FPR/giờ & recall 3 lớp qua loa.",
-        "• Phần DSP Mel trên CPU tốn 673 ms/cửa sổ (nay chiếm phần lớn thời gian CHECK vì AI INT8 chỉ còn 303 ms).",
+        "• Kiểm thử tầng 3 hiện tại (E17) mới là yên tĩnh ngắn (8 lượt CHECK / 24 cửa sổ, 0 I2S overrun) & nền phòng ngắn (room_noise 4 CHECK), chưa có thống kê dài hạn FPR/giờ & recall 3 lớp qua loa.",
+        "• Phần DSP Mel trên CPU tốn 673 ms/cửa sổ (nay chiếm phần lớn thời gian CHECK vì AI INT8 chỉ còn 302 ms).",
         "• Định vị đúng: Nguyên mẫu hỗ trợ theo dõi/sàng lọc sơ bộ, KHÔNG thay thế chẩn đoán y khoa.",
     ], accent=AMBER, body_size=12.0)
     add_card(s, 6.85, 1.45, 5.9, 5.2, "Hướng phát triển tiếp theo", [
