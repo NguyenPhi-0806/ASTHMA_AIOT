@@ -462,7 +462,16 @@ def main():
             on_alert=db.on_alert if db else None,
             on_env=db.on_env if db else None,
         )  # restart khong mat lich su + ghi SQLite WAL dai han
-        bridge = Bridge(store, broker, port)
+        bridge = Bridge(
+            store,
+            broker,
+            port,
+            username=os.environ.get("GW_MQTT_USER", "").strip() or None,
+            password=os.environ.get("GW_MQTT_PASS", "").strip() or None,
+            use_tls=os.environ.get("GW_MQTT_TLS", "0").strip().lower() in ("1", "true", "yes"),
+            ca_certs=os.environ.get("GW_MQTT_CA_CERT", "").strip() or None,
+            tls_insecure=os.environ.get("GW_MQTT_TLS_INSECURE", "0").strip().lower() in ("1", "true", "yes"),
+        )
         bridge.start()
 
     app = QApplication([])

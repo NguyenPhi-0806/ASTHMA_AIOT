@@ -974,6 +974,7 @@ ApplicationWindow {
                                                 id: evLbl
                                                 anchors.centerIn: parent
                                                 text: root.labelDisplay(modelData.label, modelData.event)
+                                                      + (modelData.bad_reason ? (" (" + modelData.bad_reason + ")") : "")
                                                 color: root.labelAccent(modelData.label, modelData.event)
                                                 font.pixelSize: 11
                                                 font.bold: true

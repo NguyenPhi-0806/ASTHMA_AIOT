@@ -115,6 +115,11 @@ def parse_record(raw):
             if not 0 < spo2 <= 10000:
                 return None
             r["spo2"] = spo2
+        bad_reason = node.get("bad_reason")
+        if bad_reason is not None:
+            if not isinstance(bad_reason, str) or len(bad_reason) > 24:
+                return None
+            r["bad_reason"] = bad_reason
         for k in ("temp_c", "hum_rh", "press_hpa", "pm25", "tvoc_ppb", "eco2_ppm"):
             src = node.get(k, d.get(k, None))
             if src is None:

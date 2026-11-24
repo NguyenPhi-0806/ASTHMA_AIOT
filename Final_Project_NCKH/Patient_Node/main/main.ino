@@ -1,19 +1,30 @@
 #include <Arduino.h>
 #include <Preferences.h>  // seq persistent: reboot khong trung seq cu (chong DUP gia)
 #include <WiFi.h>  // macAddress cho node_id
+#include <esp_sleep.h>
+#include <driver/gpio.h>
 
+#include "node_features.h"
 #include "ai_config.h"   // Platt + nguong: in ra log phai la so THAT dang chay
 #include "ai_tflm.h"
 #include "ai_gate_diag.h"  // chan doan gatewhy
 #include "app_state.h"
 #include "secure_link.h"
+#if NODE_ENABLE_BLYNK
 #include "cloud/blynk_manager.h"
+#endif
+#if NODE_ENABLE_SUPABASE
 #include "cloud/supabase_uploader.h"
+#endif
+#if NODE_NEED_WIFI_STA
 #include "network/wifi_manager.h"
+#endif
 #include "sensors/inmp441_sensor.h"
 #include "sensors/max30102_sensor.h"
 #include "sensors/oled_display.h"
+#if NODE_ENABLE_WAV_RECORDER
 #include "wav_recorder.h"
+#endif
 #include "config/secrets.h"
 
 #define BTN_CHECK 4
@@ -225,92 +236,140 @@ static void handle_event(ai_event_t e) {
   const float pw = g_app->session.last_prob[AI_CLASS_WHEEZE];
   const float pn = g_app->session.last_prob[AI_CLASS_NORMAL];
   const float pc = g_app->session.last_prob[AI_CLASS_COUGH];
-  float shown;
-  const char *cls;
-  if (e == AI_EV_WHEEZE || e == AI_EV_SUSPECTED_WHEEZE) {
-    shown = pw;
-    cls = "WZ";
-  } else if (e == AI_EV_COUGH) {
-    shown = pc;
-    cls = "GC";
-  } else if (e == AI_EV_NORMAL) {
-    shown = pn;
-    cls = "BT";
-  } else {                        // UNCERTAIN / BAD_AUDIO: khong co lop nao "dung"
-    shown = pw;                   // van cho biet p_wheeze de nguoi dung doi chieu
-    cls = "WZ";
-  }
-  if (shown < 0.0f) shown = 0.0f;
-  if (shown > 1.0f) shown = 1.0f;
+  const bool from_check = (g_prev_state == APP_CHECK_REC);
+  float shown = 0.0f;
+  const char *cls = "WZ";
+  ai_quality_t bad_q = AI_Q_OK;
+
   if (e == AI_EV_BAD_AUDIO) {
-    ai_quality_t q = g_app->session.last_quality;
+    bad_q = g_app->session.last_quality;
     const ai_quality_metrics_t &qm = g_app->session.last_qmetrics;
-    if (q == AI_Q_CLIPPING) {
+    if (bad_q == AI_Q_CLIPPING) {
       oled_showMessage("AM BI VO", "Dat mic xa hon");
-    } else if (q == AI_Q_INACTIVE) {
+    } else if (bad_q == AI_Q_INACTIVE) {
       oled_showMessage("KHONG CO AM", "Kiem tra mic");
-    } else if (q == AI_Q_TOO_QUIET) {
+    } else if (bad_q == AI_Q_TOO_QUIET) {
       oled_showMessage("AM QUA NHO", "Dat mic gan hon");
     } else {
       oled_showMessage("KET QUA", "BAD_AUDIO");
     }
     s_lastResultMs = millis();
     Serial.printf("[AI] EV=BAD_AUDIO REASON=%s rms_hot=%.4f rms_all=%.4f active=%.1f%% clip=%.2f%%\n",
-                  ai_quality_name(q), (double)qm.rms_hot, (double)qm.rms_total,
+                  ai_quality_name(bad_q), (double)qm.rms_hot, (double)qm.rms_total,
                   (double)(qm.active_ratio * 100.0f), (double)(qm.clip_ratio * 100.0f));
-    return;
+    shown = 0.0f;
+    cls = "BA";
+  } else {
+    if (e == AI_EV_WHEEZE || e == AI_EV_SUSPECTED_WHEEZE) {
+      shown = pw;
+      cls = "WZ";
+    } else if (e == AI_EV_COUGH) {
+      shown = pc;
+      cls = "GC";
+    } else if (e == AI_EV_NORMAL) {
+      shown = pn;
+      cls = "BT";
+    } else {  // UNCERTAIN
+      shown = pw;
+      cls = "UN";
+    }
+    if (shown < 0.0f) shown = 0.0f;
+    if (shown > 1.0f) shown = 1.0f;
+    char msg[32];
+    snprintf(msg, sizeof(msg), "%s %d%%", ev_name(e), (int)(shown * 100.0f + 0.5f));
+    oled_showMessage("KET QUA", msg);
+    s_lastResultMs = millis();
+    Serial.printf("[AI] EV=%s CONF=%.1f%% %s Pwr=%.3f Lat=%ums ARENA=%u Q=%d D=%d\n",
+                  ev_name(e), shown * 100.0f, cls, pw * 100.0f,
+                  (unsigned)ai_tflm_last_latency_ms(),
+                  (unsigned)ai_tflm_arena_used(),
+                  secure_queue_count(), secure_queue_dropped());
   }
-  char msg[32];
-  snprintf(msg, sizeof(msg), "%s %d%%", ev_name(e), (int)(shown * 100.0f + 0.5f));
-  oled_showMessage("KET QUA", msg);
-  s_lastResultMs = millis();  // giu man hinh ket qua (khoi vẽ đè IDLE ngay lap tuc)
-  // CONF = xac suat cua lop duoc bao (cls cho biet lop nao). WZ=wheeze, GC=ho, BT=binh thuong.
-  Serial.printf("[AI] EV=%s CONF=%.1f%% %s Pwr=%.3f Lat=%ums ARENA=%u Q=%d D=%d\n",
-                ev_name(e), shown * 100.0f, cls, pw * 100.0f,
-                (unsigned)ai_tflm_last_latency_ms(),
-                (unsigned)ai_tflm_arena_used(),
-                secure_queue_count(), secure_queue_dropped());
-  // Chi gui packet cho event co y nghia (bo UNCERTAIN/BAD_AUDIO/NONE).
-  if (e != AI_EV_NORMAL && e != AI_EV_COUGH &&
-      e != AI_EV_SUSPECTED_WHEEZE && e != AI_EV_WHEEZE)
-    return;
+
+  // Gui tat ca su kien hop le + BAD_AUDIO/UNCERTAIN de Gateway/Dashboard theo doi
+  // chat luong am thanh (audio_quality_pct). Rate-limit BAD_AUDIO/UNCERTAIN o MONITOR (10s).
+  static unsigned long s_lastDiagSendMs = 0;
+  if ((e == AI_EV_BAD_AUDIO || e == AI_EV_UNCERTAIN) && !from_check) {
+    unsigned long now_m = millis();
+    if (now_m - s_lastDiagSendMs < 10000UL) return;
+    s_lastDiagSendMs = now_m;
+  }
+
   Node_Payload_t p;
   memset(&p, 0, sizeof(p));
   p.event = (uint8_t)e;
-  p.conf = (uint8_t)(shown * 100.0f + 0.5f);  // cung dinh nghia voi CONF tren OLED/log
+  p.conf = (uint8_t)(shown * 100.0f + 0.5f);
+  p.spo2 = 0xFFFF;
   {
     uint8_t mac[6];
     WiFi.macAddress(mac);  // node_id cho Gateway dedup multi-node (nam vung ma hoa)
     memcpy(p.rfu, mac, 6);
   }
-  if (g_max_ok && max30102_hasFinger() && max30102_getAverageBPM() > 0) {
-    p.vitals_valid = 1;
-    p.hr = (uint8_t)max30102_getAverageBPM();
-    p.spo2 = 0xFFFF;  // driver hien tai chi co HR -> danh dau absent (Gateway bo qua)
+  if (e == AI_EV_BAD_AUDIO) {
+    p.rfu[6] = (uint8_t)bad_q;  // ma ly do loi am thanh (gw_record.h -> bad_reason)
+  }
+  int hr_val = -1;
+  float spo2_pct = -1.0f;
+  if (g_max_ok && max30102_hasFinger()) {
+    int bpm = max30102_getAverageBPM();
+    bool has_spo2 = max30102_hasSpO2();
+    if (bpm > 0 || has_spo2) {
+      p.vitals_valid = 1;
+      p.hr = (bpm > 0 && bpm <= 255) ? (uint8_t)bpm : 0;
+      p.spo2 = has_spo2 ? max30102_getSpO2x100() : 0xFFFF;
+      if (bpm > 0) hr_val = bpm;
+      if (has_spo2) spo2_pct = max30102_getSpO2();
+    }
   }
   Secure_Packet_t pkt;
-  uint32_t seq = g_seq + 1;  // chi commit khi encrypt ok (khong de gap seq vo nghia)
+  uint32_t seq = g_seq + 1;
   if (secure_encrypt(&p, seq, SECURE_MSG_EVENT, &pkt) == 0) {
     g_seq = seq;
-    s_seq_prefs.putUInt("seq", g_seq);  // event hiem -> ghi NVS truc tiep duoc
+    s_seq_prefs.putUInt("seq", g_seq);
     secure_queue_push(&pkt);
   }
-  // Cach 2: day thang len Supabase (JSON + clip WAV 5s chay o task nen PSRAM).
-  if (supabase_isEnabled()) {
+#if NODE_ENABLE_SUPABASE
+  // Kenh cloud tuy chon (opt-in): khong upload WAV cho BAD_AUDIO.
+  if (supabase_isEnabled() && e != AI_EV_BAD_AUDIO && e != AI_EV_UNCERTAIN) {
     char node_hex[13];
     snprintf(node_hex, sizeof(node_hex), "%02x%02x%02x%02x%02x%02x",
              p.rfu[0], p.rfu[1], p.rfu[2], p.rfu[3], p.rfu[4], p.rfu[5]);
-    bool from_check = (g_prev_state == APP_CHECK_REC);
     const int16_t *pcm5s = nullptr;
     if (from_check && g_app->diag_buf && g_app->diag_fill == AI_TOTAL_SAMPLES) {
       pcm5s = g_app->diag_buf;
     } else if (!from_check) {
       pcm5s = g_app->vad.cap;
     }
-    int hr_val = p.vitals_valid ? (int)p.hr : -1;
     supabase_enqueue(node_hex, g_seq, p.event, ev_name(e), p.conf,
-                     pn, pc, pw, hr_val, from_check, pcm5s, AI_TOTAL_SAMPLES);
+                     pn, pc, pw, hr_val, spo2_pct, from_check, pcm5s, AI_TOTAL_SAMPLES);
   }
+#else
+  (void)hr_val;
+  (void)spo2_pct;
+#endif
+}
+
+// Hardware Light Sleep that su (tiet kiem pin ban dem): tat mic, LED MAX30102, OLED;
+// thuc day tuc thi (<5ms) bang nut CHECK (GPIO4) hoac MONITOR (GPIO5), giu nguyen PSRAM/TFLM.
+static void enter_light_sleep(void) {
+  Serial.println("[PWR] Vao hardware Light Sleep (bam CHECK/MONITOR de thuc day)...");
+  oled_showMessage("SLEEP", "Nhan CHECK/MON");
+  delay(400);
+  inmp441_setActive(false);
+  if (g_max_ok) max30102_sleep(true);
+  oled_setPower(false);
+  Serial.flush();
+
+  gpio_wakeup_enable((gpio_num_t)BTN_CHECK, GPIO_INTR_LOW_LEVEL);
+  gpio_wakeup_enable((gpio_num_t)BTN_MONITOR, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  esp_light_sleep_start();
+
+  // Da thuc day
+  oled_setPower(true);
+  if (g_max_ok) max30102_sleep(false);
+  oled_showReady();
+  Serial.println("[PWR] Da thuc day tu Light Sleep.");
 }
 
 void setup() {
@@ -347,9 +406,19 @@ void setup() {
     while (true) delay(1000);
   }
 
+#if NODE_NEED_WIFI_STA
   bool wifiOk = wifi_init();
+#else
+  bool wifiOk = false;
+  Serial.printf("[NET] Edge-First mode: pure ESP-NOW ch=%d (WiFi STA/Blynk/Supabase OFF)\n",
+                (int)WIFI_CHANNEL);
+#endif
+#if NODE_ENABLE_BLYNK
   blynk_init();
+#endif
+#if NODE_ENABLE_SUPABASE
   supabase_init();
+#endif
 
   // AES key + ESP-NOW (khong chan boot neu Gateway chua co).
   static const uint8_t PSK[16] = SECURE_PSK_16;
@@ -404,9 +473,11 @@ void setup() {
   if (!g_ai_ok) {
     oled_showError("AI OFFLINE");
   }
+#if NODE_ENABLE_WAV_RECORDER
   wavRecorderSetServer("10.0.1.251", 5005);
   wavRecorderInit();
-  Serial.println("[CMD] check | monitor | stop (thay nut bam vat ly)");
+#endif
+  Serial.println("[CMD] check | monitor | stop | lightsleep (thay nut bam vat ly)");
   Serial.println("[CMD] gatewhy = vi sao lan CHECK gan nhat ra ket qua do (khong chan gi)");
   Serial.println("[CMD] quietserial = bat/tat log nen [MIC]/WiFi (de doc Serial de hon)");
 #if AI_DEBUG_PROBES
@@ -450,37 +521,34 @@ void loop() {
     if (cmd == "check") btn.check = true;
     else if (cmd == "monitor") btn.monitor = true;
     else if (cmd == "stop" || cmd == "sleep") btn.sleep = true;
+    else if (cmd == "lightsleep") {
+      app_ctx_reset(g_app);
+      enter_light_sleep();
+      return;
+    }
     else if (cmd.startsWith("vad ")) {
       // Chinh nguong VAD truc tiep de hieu chuan (vd "vad 0.02").
       float t = cmd.substring(4).toFloat();
       if (t > 0.001f && t < 0.5f) {
         g_app->vad.thresh = t;
-        Serial.printf("[VAD] thresh=%.3f\n", t);
+        Serial.printf("[VAD] thresh=%.3f eff=%.3f floor=%.3f\n",
+                      t, (double)ai_vad_eff_thresh(&g_app->vad),
+                      (double)g_app->vad.noise_floor);
       } else Serial.println("[VAD] cu phap: vad <0.001..0.5>");
     }
-    // gatewhy LUON bat (03/11/2026): day la cong cu chan doan cho nguoi dung, khong
-    // phai probe. Truoc do bi boc trong #if AI_DEBUG_PROBES nen ban mac dinh khong co
-    // -> go "gatewhy" bi rơi xuong wavRecorderHandleCommand va bao "Lenh khong hop le".
     else if (cmd == "gatewhy") ai_gatewhy_run();
     else if (cmd == "quietserial" || cmd == "quiet") {
       g_quietSerial = !g_quietSerial;
-      // Dong luon log muc BAN HANG cua WiFi/Arduino (dòng "[W][WiFiGeneric.cpp:1062]
-      // _eventCallback(): Reason: 201 - NO_AP_FOUND" khi khong thay AP). Chi doi
-      // muc log runtime, khong sua chuong trinh - bat lai la co du log nhu cu.
       esp_log_level_set("*", g_quietSerial ? ESP_LOG_NONE : ESP_LOG_WARN);
-      // Chan luon vong reconnect cua WiFi: WiFi.begin() tu sinh log WARN o muc IDF,
-      // esp_log_level_set khong tat duoc -> phai khong goi begin nua.
+#if NODE_NEED_WIFI_STA
       wifi_quiet_serial = g_quietSerial;
+#endif
       Serial.printf("[CMD] log nen %s (gatewhy/EV van in)\n", g_quietSerial ? "TAT" : "BAT");
-      if (g_quietSerial && WiFi.status() != WL_CONNECTED)
-        Serial.println("[CMD] WiFi khong ket noi duoc AP -> doi WIFI_SSID/WIFI_PASS moi het log nay");
     }
 #if AI_DEBUG_PROBES
     else if (cmd == "dbgprobe") ai_debug_probe_run();
 #endif
     else if (cmd == "dump") {
-      // Xuat dung 5s PCM VAD da dua vao AI (80000 mau int16) + xac suat cua
-      // lan suy luan tuong ung, de doi chieu voi pipeline Python tren may tinh.
       Serial.printf("[DUMP] prob N=%.4f C=%.4f W=%.4f len=%d\n",
                     g_app->session.last_prob[0], g_app->session.last_prob[1],
                     g_app->session.last_prob[2], AI_TOTAL_SAMPLES);
@@ -488,15 +556,28 @@ void loop() {
                    (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
       Serial.println("\n[DUMP] end");
     }
+#if NODE_ENABLE_WAV_RECORDER
     else wavRecorderHandleCommand(cmd);
+#endif
   }
   static unsigned long lastChSync = 0;   // dong bo kenh ESP-NOW theo STA
   static unsigned long lastActiveMs = 0;  // tu-STOP MONITOR sau 30ph khong event
 
-  // Mic LUON BAT (ca IDLE): gate theo ngon tay gay mic bat/tat lien tuc
-  // (song dut, mat mau) vi nguong IR khong co hysteresis. Pin sac thi khong
-  // can tiet kiem; ngon tay chi dung de hien vitals.
-  inmp441_setActive(true);
+  // Nhan nut SLEEP khi DA o trang thai IDLE -> vao hardware Light Sleep tiet kiem pin.
+  if (btn.sleep && !g_app->prev_btn.sleep && g_app->state == APP_IDLE) {
+    g_app->prev_btn.sleep = true;
+    enter_light_sleep();
+    return;
+  }
+
+  // Bat mic CHI khi dang CHECK / MONITOR (hoac dang ghi/stream o che do dev);
+  // ve IDLE -> tat mic de tiet kiem nang luong.
+  bool mic_needed = (g_app->state != APP_IDLE);
+#if NODE_ENABLE_WAV_RECORDER
+  if (inmp441_isRecording() || inmp441_isAutoCaptureEnabled() || inmp441_isStreaming())
+    mic_needed = true;
+#endif
+  inmp441_setActive(mic_needed);
 
   int n = 0;
   ai_event_t e = AI_EV_NONE;
@@ -519,9 +600,9 @@ void loop() {
     e = app_state_update(g_app, btn, s_blk, now);
     handle_event(e);
     unsigned long dt = micros() - t0;
-    // Do thoi gian 1 khoi 100ms bi chan (DSP+AI): biet audio mat bao lau.
+    // Do thoi gian xu ly DSP+AI (CHECK = 10.0s thu 3 cua so chong + blk_cham ms cham).
     if (dt > 200000UL) {
-      Serial.printf("[TIM] blk_cham=%lums ev=%s\n", dt / 1000UL, ev_name(e));
+      Serial.printf("[TIM] blk_cham=%lums (rec=10.0s) ev=%s\n", dt / 1000UL, ev_name(e));
       // Phan tich xong ma chua ra event: in tien do bo phieu de biet he thong
       // CO nghe va CO chay (2 lan dau luon im theo thiet ke vote3).
       if (e == AI_EV_NONE)
@@ -587,23 +668,27 @@ void loop() {
   static unsigned long lastMicLog = 0;
   if (!g_quietSerial && now - lastMicLog >= 10000UL) {
     lastMicLog = now;
-    Serial.printf("[MIC] RMS=%.3f PEAK=%ld OVR=%lu RATE=%lu BLK=%.3f Z=%d/128 (VAD>=%.3f)\n",
+    Serial.printf("[MIC] RMS=%.3f PEAK=%ld OVR=%lu RATE=%lu BLK=%.3f (VAD>=%.3f floor=%.3f) SpO2=%.1f%%\n",
                   inmp441_getRMS() / 32768.0f, (long)inmp441_getPeak(),
                   (unsigned long)inmp441_blockOverruns(),
-                  (unsigned long)inmp441_getMeasuredRate(), g_blkRmsMax, g_waveZero,
-                  (double)g_app->vad.thresh);
+                  (unsigned long)inmp441_getMeasuredRate(), g_blkRmsMax,
+                  (double)ai_vad_eff_thresh(&g_app->vad),
+                  (double)g_app->vad.noise_floor,
+                  (double)(g_max_ok && max30102_hasSpO2() ? max30102_getSpO2() : -1.0f));
     g_blkRmsMax = 0.0f;
   }
 
+#if NODE_NEED_WIFI_STA
   // ESP-NOW chung radio voi STA: reconnect doi kenh AP thi dong bo lai (60s/lan).
-  // AP nen co dinh 1 kenh (WIFI_CHANNEL) de link on dinh nhat.
-  if (now - lastChSync >= 60000UL) {  // resync ca khi OFFLINE (khoi phuc kenh 1)
+  if (now - lastChSync >= 60000UL) {
     lastChSync = now;
     secure_espnow_resync();
   }
+#else
+  (void)lastChSync;
+#endif
 
-  // Tu STOP sau 30 phut MONITOR khong event: tat mic, tiet kiem pin
-  // (nut SLEEP thuc chat la STOP logic, khong phai light-sleep).
+  // Tu STOP sau 30 phut MONITOR khong event: ve IDLE (tat mic)
   if (e != AI_EV_NONE) lastActiveMs = now;
   if (g_app->state == APP_MONITOR && now - lastActiveMs >= 1800000UL) {
     Serial.println("[APP] MONITOR 30ph khong event -> tu STOP (tat mic)");
@@ -611,29 +696,44 @@ void loop() {
     lastActiveMs = now;
   }
 
+#if NODE_NEED_WIFI_STA
   wifi_update();
+#endif
+#if NODE_ENABLE_BLYNK
   blynk_setHealth(g_max_ok ? max30102_getAverageBPM() : 0, g_max_ok && max30102_hasFinger(),
                   inmp441_getRMS(), inmp441_getMeasuredRate());
   blynk_update();
+#endif
 
   if (g_app->state == APP_IDLE && millis() - s_lastResultMs >= RESULT_HOLD_MS &&
       millis() - lastDisplayUpdate >= DISPLAY_INTERVAL) {
     lastDisplayUpdate = millis();
-    // Ve ca 0.5s (8192 mau, moi cot = peak 64 mau): dot noi nao cung kin
-    // ngang man hinh; chi im that moi xep (floor 300 nhu ban goc).
     int waveLen = inmp441_readRaw(waveBig, 8192);
     g_waveZero = 0;
     for (int zi = 0; zi < waveLen; zi += 64) {
       int32_t za = waveBig[zi] < 0 ? -(int32_t)waveBig[zi] : (int32_t)waveBig[zi];
       if (za < 50) g_waveZero++;
     }
-    oled_update(g_max_ok ? max30102_getBPM() : 0, g_max_ok ? max30102_getAverageBPM() : 0, g_max_ok ? max30102_getIR() : 0,
+    oled_update(g_max_ok ? max30102_getBPM() : 0,
+                g_max_ok ? max30102_getAverageBPM() : 0,
+                g_max_ok ? max30102_getIR() : 0,
                 g_max_ok && max30102_hasFinger(),
                 inmp441_getRMS(), inmp441_getPeak(), inmp441_getMeasuredRate(),
                 waveBig, waveLen,
+#if NODE_NEED_WIFI_STA
                 wifi_isConnected(),
+#else
+                false,
+#endif
+#if NODE_ENABLE_BLYNK
                 blynk_isConnected(), blynk_getWindowRemainingSec(),
-                blynk_isWindowValidSoFar());
+                blynk_isWindowValidSoFar(),
+#else
+                false, 0UL, false,
+#endif
+                g_max_ok ? max30102_getSpO2() : -1.0f);
   }
+#if NODE_ENABLE_WAV_RECORDER
   wavRecorderUpdate();
+#endif
 }

@@ -24,9 +24,11 @@
 #define SUPABASE_BUCKET "asthma-audio"
 #endif
 
-// 0 = chi JSON | 1 = WAV cho WHEEZE/SUSPECTED + moi lan CHECK (mac dinh) | 2 = WAV cho moi event
+// 0 = chi JSON (mac dinh: giu am thanh o bien, bao ve rieng tu)
+// 1 = WAV cho WHEEZE/SUSPECTED + CHECK (opt-in cho bac si nghe doi chung)
+// 2 = WAV cho moi su kien hop le
 #ifndef SUPABASE_AUDIO_MODE
-#define SUPABASE_AUDIO_MODE 1
+#define SUPABASE_AUDIO_MODE 0
 #endif
 
 static const uint32_t SUPA_SAMPLE_RATE = 16000;
@@ -44,6 +46,7 @@ struct SupabaseJob {
   float p_cough;
   float p_wheeze;
   int hr;
+  float spo2_pct;
   bool from_check;
   bool has_audio;
   size_t wav_bytes;
@@ -147,6 +150,12 @@ static bool upload_event_row(const SupabaseJob &job, const char *audio_url) {
   if (job.hr > 0) snprintf(hr_buf, sizeof(hr_buf), "%d", job.hr);
   else snprintf(hr_buf, sizeof(hr_buf), "null");
 
+  char spo2_buf[16];
+  if (job.spo2_pct >= 70.0f && job.spo2_pct <= 100.0f)
+    snprintf(spo2_buf, sizeof(spo2_buf), "%.1f", (double)job.spo2_pct);
+  else
+    snprintf(spo2_buf, sizeof(spo2_buf), "null");
+
   char audio_json[256];
   if (audio_url && audio_url[0] != '\0') {
     snprintf(audio_json, sizeof(audio_json), "\"%s\"", audio_url);
@@ -158,10 +167,10 @@ static bool upload_event_row(const SupabaseJob &job, const char *audio_url) {
   snprintf(body, sizeof(body),
            "{\"node_id\":\"%s\",\"seq\":%lu,\"event_code\":%u,\"event_label\":\"%s\","
            "\"conf\":%u,\"p_normal\":%.4f,\"p_cough\":%.4f,\"p_wheeze\":%.4f,"
-           "\"hr\":%s,\"spo2\":null,\"source_mode\":\"%s\",\"audio_url\":%s}",
+           "\"hr\":%s,\"spo2\":%s,\"source_mode\":\"%s\",\"audio_url\":%s}",
            job.node_id, (unsigned long)job.seq, (unsigned)job.event_code, job.event_label,
            (unsigned)job.conf, (double)job.p_normal, (double)job.p_cough, (double)job.p_wheeze,
-           hr_buf, job.from_check ? "CHECK" : "MONITOR", audio_json);
+           hr_buf, spo2_buf, job.from_check ? "CHECK" : "MONITOR", audio_json);
 
   int code = http.POST((uint8_t *)body, strlen(body));
   String resp = (code < 200 || code >= 300) ? http.getString() : "";
@@ -261,7 +270,7 @@ bool supabase_init(void) {
 bool supabase_enqueue(const char *node_id, uint32_t seq, uint8_t event_code,
                       const char *event_label, uint8_t conf,
                       float p_normal, float p_cough, float p_wheeze,
-                      int hr, bool from_check,
+                      int hr, float spo2_pct, bool from_check,
                       const int16_t *pcm, size_t n_samples) {
   if (!s_enabled || !s_mtx || !s_task) return false;
   if (xSemaphoreTake(s_mtx, pdMS_TO_TICKS(50)) != pdTRUE) return false;
@@ -276,6 +285,7 @@ bool supabase_enqueue(const char *node_id, uint32_t seq, uint8_t event_code,
   s_job.p_cough = p_cough;
   s_job.p_wheeze = p_wheeze;
   s_job.hr = hr;
+  s_job.spo2_pct = spo2_pct;
   s_job.from_check = from_check;
 
   bool want_wav = should_upload_audio(event_code, from_check) && pcm != nullptr && n_samples > 0;

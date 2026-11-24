@@ -36,6 +36,7 @@ IGNORE = shutil.ignore_patterns(
     "dashboard_store.json",
     "telegram.env",
     ".zcodeignore",
+    "*.ino.cpp",
 )
 
 
@@ -65,7 +66,7 @@ def copy_file(src_rel, dst_rel, dry, log):
 def remove_stale_backups(root_dir, dry, log):
     for dirpath, _, filenames in os.walk(root_dir):
         for fn in filenames:
-            if ".bak" in fn or fn in ("secrets.h", "boot.log", "telegram.env", "dashboard_store.json") or fn.endswith((".db", ".db-wal", ".db-shm")):
+            if ".bak" in fn or fn in ("secrets.h", "boot.log", "telegram.env", "dashboard_store.json") or fn.endswith((".db", ".db-wal", ".db-shm", ".ino.cpp")):
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, BUNDLE)
                 if not dry:

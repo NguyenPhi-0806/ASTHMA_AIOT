@@ -7,10 +7,16 @@ TOPIC_ENV = "asthma/env"
 
 
 class Bridge:
-    def __init__(self, store, host, port):
+    def __init__(self, store, host, port, username=None, password=None,
+                 use_tls=False, ca_certs=None, tls_insecure=False):
         self.store = store
         self.host = host
         self.port = port
+        self.username = username or None
+        self.password = password or None
+        self.use_tls = bool(use_tls)
+        self.ca_certs = ca_certs or None
+        self.tls_insecure = bool(tls_insecure)
         self.state = "offline"
         self._client = None
 
@@ -54,7 +60,7 @@ class Bridge:
             if isinstance(d, dict) and self.store is not None:
                 allow = ("uptime_ms", "events", "dups", "drops", "pub_ok",
                          "pub_pending", "qdrop", "ack_fail", "reprobes",
-                         "wifi", "mqtt")
+                         "wifi", "mqtt", "offline", "lwt")
                 self.store.set_status({k: d[k] for k in allow if k in d})
                 return True
             return False
@@ -68,7 +74,8 @@ class Bridge:
         def on_connect(client, userdata, flags, rc, properties=None):
             if rc == 0:
                 self.state = "online"
-                client.subscribe([(TOPIC_EVENTS, 0), (TOPIC_STATUS, 0),
+                # QoS 1 cho asthma/events (su kien benh nhan khong duoc rot o broker->bridge)
+                client.subscribe([(TOPIC_EVENTS, 1), (TOPIC_STATUS, 0),
                                   (TOPIC_ENV, 0)])
             else:
                 self.state = "offline"
@@ -84,6 +91,12 @@ class Bridge:
             self._client = mqtt.Client(callback_api_version=CallbackAPIVersion.VERSION1)
         except (ImportError, AttributeError, TypeError):
             self._client = mqtt.Client()  # paho 1.x: khong co versioned API
+        if self.username:
+            self._client.username_pw_set(self.username, self.password or "")
+        if self.use_tls:
+            self._client.tls_set(ca_certs=self.ca_certs)
+            if self.tls_insecure:
+                self._client.tls_insecure_set(True)
         self._client.on_connect = on_connect
         self._client.on_disconnect = on_disconnect
         self._client.on_message = on_message

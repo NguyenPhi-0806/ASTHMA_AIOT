@@ -59,3 +59,26 @@ def test_offline_state_without_broker():
     from dashboard.mqtt_bridge import Bridge as B
     b = B(None, "127.0.0.1", 18839)
     assert b.state == "offline"
+
+
+def test_feed_bad_audio_reason_and_real_spo2_alert():
+    s, b = Store(), Bridge(None, "x", 0)
+    b.store = s
+    ok = b.feed(
+        "asthma/events",
+        b'{"seq":11,"node":{"event":6,"conf":0,"bad_reason":"CLIPPING","hr":78,"spo2":9050},"valid_mask":0,"rssi_dbm":-65,"gw_ts_ms":1000}',
+    )
+    assert ok is True
+    assert len(s.events) == 1
+    assert s.events[0]["label"] == "BAD_AUDIO"
+    assert s.events[0]["bad_reason"] == "CLIPPING"
+    assert s.events[0]["spo2"] == 9050
+    assert any(a["kind"] == "spo2" and a["level"] == "high" for a in s.alerts)
+
+
+def test_feed_lwt_offline_status_and_tls_config():
+    s = Store()
+    b = Bridge(s, "broker.example", 8883, username="u", password="p", use_tls=True)
+    assert b.use_tls is True and b.username == "u"
+    assert b.feed("asthma/status", b'{"mqtt":0,"offline":1,"lwt":1}') is True
+    assert s.status["offline"] == 1 and s.status["lwt"] == 1

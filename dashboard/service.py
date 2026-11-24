@@ -62,13 +62,27 @@ def build(config):
     store = Store(on_event=event_cb, on_alert=config.get("on_alert"),
                   on_env=env_cb)
     store.session_tracker = tracker
-    bridge = Bridge(store, config.get("host", "127.0.0.1"), int(config.get("port", 1883)))
+    bridge = Bridge(
+        store,
+        config.get("host", "127.0.0.1"),
+        int(config.get("port", 1883)),
+        username=config.get("username"),
+        password=config.get("password"),
+        use_tls=bool(config.get("use_tls", False)),
+        ca_certs=config.get("ca_certs"),
+        tls_insecure=bool(config.get("tls_insecure", False)),
+    )
     return store, bridge
 
 
 def main():
     host = os.environ.get("GW_MQTT_HOST", "127.0.0.1")
     port = int(os.environ.get("GW_MQTT_PORT", "1883"))
+    mqtt_user = os.environ.get("GW_MQTT_USER", "").strip() or None
+    mqtt_pass = os.environ.get("GW_MQTT_PASS", "").strip() or None
+    mqtt_tls = os.environ.get("GW_MQTT_TLS", "0").strip().lower() in ("1", "true", "yes")
+    mqtt_ca = os.environ.get("GW_MQTT_CA_CERT", "").strip() or None
+    mqtt_insecure = os.environ.get("GW_MQTT_TLS_INSECURE", "0").strip().lower() in ("1", "true", "yes")
     win_sec = int(os.environ.get("SESSION_WINDOW_SEC", str(DEFAULT_WINDOW_SEC)))
     offline_sec = int(os.environ.get("GW_OFFLINE_SEC", str(DEFAULT_GW_OFFLINE_SEC)))
 
@@ -99,6 +113,11 @@ def main():
     store, bridge = build({
         "host": host,
         "port": port,
+        "username": mqtt_user,
+        "password": mqtt_pass,
+        "use_tls": mqtt_tls,
+        "ca_certs": mqtt_ca,
+        "tls_insecure": mqtt_insecure,
         "session_window_sec": win_sec,
         "on_event": _fanout(_mark_seen,
                             db_sink.on_event if db_sink else None,

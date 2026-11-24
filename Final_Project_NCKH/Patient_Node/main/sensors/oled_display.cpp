@@ -132,6 +132,10 @@ void oled_showReady() {
   display.display();
 }
 
+void oled_setPower(bool on) {
+  display.ssd1306_command(on ? SSD1306_DISPLAYON : SSD1306_DISPLAYOFF);
+}
+
 // =========================
 // WAVEFORM
 // =========================
@@ -199,15 +203,14 @@ static void drawWaveform(const int16_t *wave, int waveLen) {
 // =========================
 
 void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
-
                  float rms, int32_t peak, uint32_t audioRate,
-
                  const int16_t *wave, int waveLen,
-
                  bool wifiConnected,
-
                  bool blynkConnected, unsigned long blynkRemainingSec,
-                 bool blynkWindowValid) {
+                 bool blynkWindowValid,
+                 float spo2Pct) {
+  (void)bpm;
+  (void)irValue;
 
   display.clearDisplay();
 
@@ -227,12 +230,12 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
 
   display.print("W:");
 
-  display.print(wifiConnected ? "OK" : "--");
+  display.print(wifiConnected ? "OK" : "RF");
 
   display.drawLine(0, 9, 127, 9, SSD1306_WHITE);
 
   // =========================
-  // MAX30102 (1 dong)
+  // MAX30102 (HR + SpO2)
   // =========================
 
   display.setCursor(0, 12);
@@ -240,17 +243,19 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
   display.print("HR:");
 
   if (fingerDetected && averageBpm > 0) {
-
     display.print(averageBpm);
-
   } else {
-
     display.print("--");
   }
 
-  display.print(" IR:");
+  display.print(" SpO2:");
 
-  display.println(irValue);
+  if (fingerDetected && spo2Pct >= 70.0f && spo2Pct <= 100.0f) {
+    display.print((int)(spo2Pct + 0.5f));
+    display.println("%");
+  } else {
+    display.println("--");
+  }
 
   // =========================
   // WAVEFORM (y 22..40)

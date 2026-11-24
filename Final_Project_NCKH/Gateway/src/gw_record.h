@@ -9,6 +9,17 @@
 #include "secure_link.h"
 #include "gw_env.h"
 
+static inline const char *gw_bad_reason_name(uint8_t code) {
+    switch (code) {
+        case 1: return "TOO_QUIET";
+        case 2: return "CLIPPING";
+        case 3: return "RUMBLE";
+        case 4: return "NOISE";
+        case 5: return "INACTIVE";
+        default: return NULL;
+    }
+}
+
 static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
                                const EnvSnapshot_t *env, int rssi_dbm,
                                uint32_t gw_ts_ms, uint32_t epoch_s, int time_ok,
@@ -29,12 +40,22 @@ static inline int gw_pack_json(const Node_Payload_t *node, uint32_t seq,
         if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
         n += m;
     }
+    if (node->event == 6 && node->rfu[6] != 0) {
+        const char *br = gw_bad_reason_name(node->rfu[6]);
+        if (br) {
+            int m = snprintf(out + n, outlen - n, ",\"bad_reason\":\"%s\"", br);
+            if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+            n += m;
+        }
+    }
     if (node->vitals_valid) {
-        int m = snprintf(out + n, outlen - n, ",\"hr\":%u", (unsigned)node->hr);
-        if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
-        n += m;
+        if (node->hr > 0) {
+            int m = snprintf(out + n, outlen - n, ",\"hr\":%u", (unsigned)node->hr);
+            if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
+            n += m;
+        }
         if (node->spo2 != 0xFFFF) {
-            m = snprintf(out + n, outlen - n, ",\"spo2\":%u", (unsigned)node->spo2);
+            int m = snprintf(out + n, outlen - n, ",\"spo2\":%u", (unsigned)node->spo2);
             if (m < 0 || (size_t)(n + m) >= outlen) { out[0] = '\0'; return 0; }
             n += m;
         }

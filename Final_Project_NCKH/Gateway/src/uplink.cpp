@@ -1,4 +1,4 @@
-// MQTT uplink impl. ESP32 WiFi + PubSubClient, TLS khong dung (LAN).
+// MQTT uplink impl. ESP32 WiFi + PubSubClient, ho tro TLS (GW_MQTT_USE_TLS=1) + LWT.
 #include "uplink.h"
 
 #ifndef UPLINK_TEST_HOST
@@ -8,8 +8,15 @@
 #include <string.h>
 #include "config/secrets.h"
 
+#if defined(GW_MQTT_USE_TLS) && GW_MQTT_USE_TLS
+#include <WiFiClientSecure.h>
+static WiFiClientSecure s_wifiClient;
+#else
 static WiFiClient s_wifiClient;
+#endif
 static PubSubClient s_mqtt(s_wifiClient);
+static const char *LWT_TOPIC = "asthma/status";
+static const char *LWT_PAYLOAD = "{\"mqtt\":0,\"offline\":1,\"lwt\":1}";
 static uint32_t s_lastReconnect = 0;
 static uint32_t s_lastWifiTry = 0;
 static int s_attempt = 0;
@@ -67,15 +74,17 @@ void uplink_poll(uint32_t now_ms) {
     s_lastReconnect = now_ms;
     bool ok;
     if (strlen(GW_MQTT_USER) > 0)
-        ok = s_mqtt.connect(s_clientId, GW_MQTT_USER, GW_MQTT_PASS);
+        ok = s_mqtt.connect(s_clientId, GW_MQTT_USER, GW_MQTT_PASS,
+                            LWT_TOPIC, 1 /*willQoS*/, false /*willRetain*/, LWT_PAYLOAD);
     else
-        ok = s_mqtt.connect(s_clientId);
+        ok = s_mqtt.connect(s_clientId, NULL, NULL,
+                            LWT_TOPIC, 1 /*willQoS*/, false /*willRetain*/, LWT_PAYLOAD);
     if (!ok) {
         s_attempt++;
         Serial.printf("[UPLINK] MQTT fail rc=%d attempt=%d\n", s_mqtt.state(), s_attempt);
     } else {
         s_attempt = 0;
-        Serial.println("[UPLINK] MQTT connected");
+        Serial.println("[UPLINK] MQTT connected (LWT enabled)");
     }
 }
 
@@ -84,8 +93,16 @@ int uplink_init(void) {
     WiFi.macAddress(mac);
     snprintf(s_clientId, sizeof(s_clientId), "asthma-gw-%02x%02x%02x", mac[3], mac[4], mac[5]);
     wifi_connect(millis());
+#if defined(GW_MQTT_USE_TLS) && GW_MQTT_USE_TLS
+#ifdef GW_MQTT_CA_CERT
+    s_wifiClient.setCACert(GW_MQTT_CA_CERT);
+#else
+    s_wifiClient.setInsecure();  // bat buoc dien GW_MQTT_CA_CERT khi ra Internet that
+#endif
+#endif
     s_mqtt.setServer(GW_MQTT_HOST, GW_MQTT_PORT);
     s_mqtt.setBufferSize(1024);
+    s_mqtt.setKeepAlive(30);
     return 0;
 }
 
