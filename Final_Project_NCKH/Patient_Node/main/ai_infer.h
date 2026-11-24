@@ -37,14 +37,15 @@ typedef enum {
     AI_EV_SUSPECTED_WHEEZE = 3,
     AI_EV_WHEEZE = 4,
     AI_EV_UNCERTAIN = 5,
-    AI_EV_BAD_AUDIO = 6,
-    AI_EV_INFER_FAIL = 7   // 06/11/2026: TFLM Invoke()/IO loi -> KHONG duoc dung 1/3 nhu la ket qua
+    AI_EV_BAD_AUDIO = 6
 } ai_event_t;
 
 typedef struct {
     int votes[3];      // 3 quyet dinh don-cua-so gan nhat
     int n_votes;
     float last_prob[3];// xac suat cua lan inference gan nhat (cho OLED/packet)
+    ai_quality_t last_quality;          // ma chat luong cua so gan nhat
+    ai_quality_metrics_t last_qmetrics; // chi so gate (RMS, active_ratio, clip_ratio)
     unsigned long last_alert_ms;
     unsigned long now_ms;  // firmware gan millis() truoc moi lan goi
 } ai_session_t;
@@ -53,21 +54,26 @@ static inline void ai_session_init(ai_session_t *s) {
     s->votes[0] = s->votes[1] = s->votes[2] = -1;
     s->n_votes = 0;
     s->last_prob[0] = s->last_prob[1] = s->last_prob[2] = 1.0f / 3.0f;
+    s->last_quality = AI_Q_OK;
+    memset(&s->last_qmetrics, 0, sizeof(s->last_qmetrics));
     // Tru cooldown de alert dau tien o boot khong bi chan (unsigned wrap dung nhu millis()).
     s->last_alert_ms = 0UL - (unsigned long)AI_COOLDOWN_SEC * 1000UL;
     s->now_ms = 0;
 }
 
-// Chay 1 capture 5s PCM16 -> event (da debounce + vote3 + cooldown). mel_buf: float[64][129] tinh.
-static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
-                                        float mel_buf[AI_N_MELS][129]) {
-    ai_quality_t q = ai_process_pcm16(pcm, mel_buf);
-    if (q != AI_Q_OK) return AI_EV_BAD_AUDIO;
-
+// Chay TFLM + debounce + vote3 + cooldown tu mel_buf[64][129] DA tinh san
+// (dung boi CHECK de khong phai chay lai DSP lan 2 cho cung mot cua so).
+static inline ai_event_t ai_session_run_mel(ai_session_t *s,
+                                            const float mel_buf[AI_N_MELS][129]) {
     float prob[3];
 #if AI_USE_FLOAT_MODEL
     // Float deploy (v2.0): dua mel [0,1] float truc tiep, khong quantize input.
-    static float tin_f[AI_N_MELS * 129];
+    // Cap 33KB trong PSRAM (qua AI_DSP_ALLOC) de nhuong internal DRAM cho TLS/WiFi.
+    static float *tin_f = NULL;
+    if (!tin_f) {
+        tin_f = (float *)AI_DSP_ALLOC(sizeof(float) * AI_N_MELS * 129);
+        if (!tin_f) return AI_EV_NONE;
+    }
     {
         float range = AI_GLOBAL_MAX_DB - AI_GLOBAL_MIN_DB;
         int _i, _f;
@@ -82,10 +88,7 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
 #ifdef ARDUINO
     // Tren mach: con tro ai_tflm_f32_invoke la static theo TU (TU nay khong
     // thay duoc ham that sau init) -> goi runner chung trong ai_tflm.cpp.
-    // 06/11/2026: khi runner tra false nghia la Invoke()/IO loi. Truoc day no roi
-    // xuong stub ai_tflm_f32_invoke -> 1/3 (0.333) di thang vao ai_decide va median,
-    // khong ai biet. Gio tra AI_EV_INFER_FAIL de main.ino in ra va KHONG quyet dinh.
-    if (!ai_tflm_run_float(tin_f, prob)) return AI_EV_INFER_FAIL;
+    if (!ai_tflm_run_float(tin_f, prob)) ai_tflm_f32_invoke(tin_f, prob);
 #else
     ai_tflm_f32_invoke(tin_f, prob);  // host-test tiem fake qua con tro
 #endif
@@ -94,7 +97,7 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
     ai_mel_to_int8(mel_buf, AI_GLOBAL_MIN_DB, AI_GLOBAL_MAX_DB,
                    AI_INPUT_SCALE, AI_INPUT_ZERO_POINT, tin);
 #ifdef ARDUINO
-    if (!ai_tflm_run_int8(tin, prob)) return AI_EV_INFER_FAIL;  // xem ghi chu o nhanh float
+    if (!ai_tflm_run_int8(tin, prob)) ai_tflm_invoke(tin, prob);
 #else
     ai_tflm_invoke(tin, prob);  // host-test tiem fake qua con tro
 #endif
@@ -133,5 +136,14 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
     if (v == 1) return AI_EV_COUGH;
     if (v == 0) return AI_EV_NORMAL;
     return AI_EV_UNCERTAIN;
+}
+
+// Chay 1 capture 5s PCM16 -> event (da debounce + vote3 + cooldown). mel_buf: float[64][129] tinh.
+static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
+                                        float mel_buf[AI_N_MELS][129]) {
+    ai_quality_t q = ai_process_pcm16_ex(pcm, mel_buf, &s->last_qmetrics);
+    s->last_quality = q;
+    if (q != AI_Q_OK) return AI_EV_BAD_AUDIO;
+    return ai_session_run_mel(s, mel_buf);
 }
 #endif

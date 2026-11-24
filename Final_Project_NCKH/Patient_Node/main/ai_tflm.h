@@ -55,12 +55,17 @@ uint32_t ai_tflm_last_latency_ms(void);
 size_t ai_tflm_arena_used(void);
 int ai_tflm_model_bytes(void);
 const char *ai_tflm_error(void);
-uint32_t ai_tflm_model_crc32(void);  // CRC32 IEEE cua model_data (doi chieu manifest)
 // Duong chay CHUNG cho moi TU (dinh nghia 1 lan trong ai_tflm.cpp):
 // con tro ai_tflm_invoke/_f32_invoke la static theo TU nen TU khac khong
 // thay duoc ham that sau init — session THAT phai goi 2 ham nay.
 bool ai_tflm_is_ready(void);  // s_interp != null
 bool ai_tflm_run_float(const float *in, float *prob_out);
 bool ai_tflm_run_int8(const int8_t *in, float *prob_out);
+
+// DEBUG (bat bang -DAI_DEBUG_PROBES=1, mac dinh TAT):
+// Tra p_wheeze THO (chua Platt) + softmax[0] cua head 3 lop, de doi chieu voi
+// nguong raw 0.40/0.70 ghi trong ai_config.h. raw thap ma cal cao => loi Platt/
+// nguong; raw cao => loi model/du lieu (khop dung trieu chung doan 2026-11-03).
+bool ai_tflm_run_float_raw(const float *in, float *raw_wheeze, float *sm_normal);
 
 #endif

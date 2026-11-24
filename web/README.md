@@ -1,4 +1,18 @@
-# PWA xem du lieu + nhan push
+# Web theo dõi Asthma AIoT
+
+## 1. Bản Supabase Cloud Live (`supabase.html` — khuyên dùng khi demo)
+
+Nhận sự kiện + clip âm thanh `.wav` 5 giây trực tiếp từ Patient Node ESP32-S3 (`supabase_uploader.cpp`), tự cập nhật mỗi 5 giây, hiển thị `HR`, `SpO2`, xuất CSV và bật cảnh báo trình duyệt + âm bíp khi có `WHEEZE` / `SUSPECTED` / `SpO2 < 92%`.
+
+**Chạy cục bộ (không mở trực tiếp `file://` vì trình duyệt chặn quyền Notification):**
+```bash
+./web/serve.sh 8080
+# Mở http://localhost:8080/supabase.html rồi bấm "Bật thông báo"
+```
+
+---
+
+## 2. PWA Firebase xem dữ liệu + nhận push (`index.html`)
 
 Trang tinh, khong build step. Du lieu do `dashboard/service.py` ghi len Firestore.
 

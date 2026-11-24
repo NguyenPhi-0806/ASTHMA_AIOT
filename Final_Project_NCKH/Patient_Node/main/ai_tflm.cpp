@@ -6,11 +6,22 @@
 #include "ai_tflm.h"
 #include "ai_config.h"
 #include "ai_infer.h"
+#ifdef AI_MODEL_HEADER
+#include AI_MODEL_HEADER
+#else
 #include "Asthma_Model.h"
+#endif
 
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
+#if __has_include("tensorflow/lite/schema/schema_generated.h")
 #include "tensorflow/lite/schema/schema_generated.h"
+#else
+#include "tensorflow/lite/micro/schema/schema_generated.h"
+#endif
+#if defined(ESP_NN)
+#include "ai_fc_per_channel.h"
+#endif
 
 // Peak in+out ~644KB + overhead TFLM -> lay 1400KB cho chac (PSRAM 8MB).
 #define AI_ARENA_BYTES (1400u * 1024u)
@@ -23,12 +34,8 @@ static TfLiteTensor *s_out_wz = nullptr;   // sigmoid wheeze [1,1] (model 2 dau 
 static uint32_t s_lat = 0;
 static size_t s_used = 0;
 static const char *s_err = "";
-// 06/11/2026: co bao Invoke() THANH CONG hay khong. Truoc day Invoke() loi van
-// tra true tu ai_tflm_run*/nen 1/3 di thang vao median -> fail-soft tham lang.
-static bool s_invoke_ok = false;
 
 static void ai_tflm_f32_real(const float *in, float *prob_out) {
-    s_invoke_ok = false;
     if (!s_interp || !s_in || !s_out || !s_out_wz) {
         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
         return;
@@ -37,9 +44,8 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
     uint32_t t0 = millis();
     if (s_interp->Invoke() != kTfLiteOk) {
         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
-        return;  // s_invoke_ok van = false
+        return;
     }
-    s_invoke_ok = true;
     s_lat = millis() - t0;
     // Model 2 dau ra doc lap: softmax 3 lop + sigmoid wheeze. Ghep thanh 1 vector
     // 3 phan tong=1 de giu nguyen quyet dinh/debounce/OLED: p_wheeze giu nguyen,
@@ -62,9 +68,26 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
     prob_out[2] = pw;
 }
 
+// DEBUG: doc p_wheeze tho + softmax[0], KHONG qua Platt (chi de so nguyen nhan).
+bool ai_tflm_run_float_raw(const float *in, float *raw_wheeze, float *sm_normal) {
+    *raw_wheeze = -1.0f;
+    *sm_normal = -1.0f;
+#if AI_USE_FLOAT_MODEL
+    if (!s_interp || !s_in || !s_out || !s_out_wz) return false;
+    memcpy(s_in->data.f, in, sizeof(float) * AI_N_MELS * 129);
+    if (s_interp->Invoke() != kTfLiteOk) return false;
+    float pw = s_out_wz->data.f[0];
+    *raw_wheeze = pw < 0.0f ? 0.0f : (pw > 1.0f ? 1.0f : pw);
+    *sm_normal = s_out->data.f[0];
+    return true;
+#else
+    (void)in;
+    return false;
+#endif
+}
+
 #if !AI_USE_FLOAT_MODEL
 static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
-    s_invoke_ok = false;
     // model 2 dau ra chi deploy float32 -> int8 duong nay khong ho tro
     // shortcut: int8 multi-task chua lam, nang len khi that su can ban int8
     if (!s_interp || !s_in || !s_out || s_out_wz) {
@@ -77,7 +100,6 @@ static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
         return;
     }
-    s_invoke_ok = true;
     s_lat = millis() - t0;
     ai_int8_dequant(s_out->data.int8, AI_OUTPUT_SCALE, AI_OUTPUT_ZERO_POINT,
                     AI_TEMPERATURE, prob_out);
@@ -98,24 +120,26 @@ bool ai_tflm_init(void) {
         return false;
     }
     // Ops cua graph CLEAN: SepConv->Depthwise+Conv, GAP->Mean (+Reshape/Relu du phong).
-    // INT8 them Quantize/Dequantize o bien. Neu thieu op, AllocateTensors se bao
-    // ten op tren Serial -> bo sung vao day.
-    static tflite::MicroMutableOpResolver<12> resolver;
+    // Luon dang ky Quantize/Dequantize de chay duoc ca model FP32 lan INT8 (float I/O boundary).
+    static tflite::MicroMutableOpResolver<13> resolver;
     resolver.AddDepthwiseConv2D();
     resolver.AddConv2D();
     resolver.AddMean();
+#if defined(ESP_NN)
+    // Fix ESP_TF 2.1.2 bug: builtin FC ignores per-channel INT8 scales on Dense(128)/Dense(3).
+    resolver.AddFullyConnected(ai_tflm_register_fc_per_channel());
+#else
     resolver.AddFullyConnected();
+#endif
     resolver.AddSoftmax();
     resolver.AddMaxPool2D();
     resolver.AddReshape();
     resolver.AddRelu();
-    resolver.AddMul();  // Dropout de lai phep nhan scale o inference (log: opcode MUL)
-    resolver.AddAdd();  // Bias cong rieng chua fuse (log: opcode ADD)
-    resolver.AddLogistic();  // dau sigmoid wheeze cua model 2 dau ra (v4/v5)
-#if !AI_USE_FLOAT_MODEL
+    resolver.AddMul();  // Dropout/SE mul (log: opcode MUL)
+    resolver.AddAdd();  // Residual/DualPool/Bias add (log: opcode ADD)
+    resolver.AddLogistic();  // dau sigmoid wheeze cua model 2 dau ra (v4/v5+)
     resolver.AddQuantize();
     resolver.AddDequantize();
-#endif
     static tflite::MicroInterpreter interp(model, resolver, s_arena, AI_ARENA_BYTES);
     s_interp = &interp;
     if (s_interp->AllocateTensors() != kTfLiteOk) {
@@ -170,39 +194,14 @@ bool ai_tflm_run(const float *in585, float *prob_out) {
     // se tran) -> bao uniform that bai ro rang thay vi ket qua rac.
     (void)in585;
     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
-    s_invoke_ok = false;
 #endif
-    // 06/11/2026: tra CA s_interp != null VA Invoke() thanh cong. Truoc day chi xet
-    // s_interp -> Invoke() loi van tra true -> 1/3 di vao ai_decide (0.333 > AI_UNCERTAIN_THR
-    // 0.10, gan T_ALERT 0.34) ma khong co canh bao nao.
-    return s_interp != nullptr && s_invoke_ok;
+    return s_interp != nullptr;
 }
 
 uint32_t ai_tflm_last_latency_ms(void) { return s_lat; }
 size_t ai_tflm_arena_used(void) { return s_used; }
 int ai_tflm_model_bytes(void) { return (int)model_data_len; }
 const char *ai_tflm_error(void) { return s_err; }
-
-// 06/11/2026: CRC32 (IEEE) cua toan bo model_data — de boot log doi chieu duoc voi
-// docs/release/model_manifest.json ma khong can SHA-256 (nang 140KB + thu vien).
-static uint32_t s_crc32 = 0;
-static bool s_crc_done = false;
-static uint32_t ai_crc32(const uint8_t *p, size_t n) {
-    uint32_t c = 0xFFFFFFFFu;
-    size_t i;
-    for (i = 0; i < n; i++) {
-        c ^= p[i];
-        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(c & 1u)));
-    }
-    return ~c;
-}
-uint32_t ai_tflm_model_crc32(void) {
-    if (!s_crc_done) {
-        s_crc32 = ai_crc32((const uint8_t *)model_data, (size_t)model_data_len);
-        s_crc_done = true;
-    }
-    return s_crc32;
-}
 
 bool ai_tflm_is_ready(void) { return s_interp != nullptr; }
 
@@ -212,18 +211,16 @@ bool ai_tflm_run_float(const float *in, float *prob_out) {
 #else
     (void)in;
     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
-    s_invoke_ok = false;
 #endif
-    return s_interp != nullptr && s_invoke_ok;  // xem ghi chu o ai_tflm_run()
+    return s_interp != nullptr;
 }
 
 bool ai_tflm_run_int8(const int8_t *in, float *prob_out) {
 #if AI_USE_FLOAT_MODEL
     (void)in;
     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
-    s_invoke_ok = false;
 #else
     ai_tflm_int8_real(in, prob_out);
 #endif
-    return s_interp != nullptr && s_invoke_ok;  // xem ghi chu o ai_tflm_run()
+    return s_interp != nullptr;
 }

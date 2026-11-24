@@ -575,7 +575,14 @@ void wavRecorderHandleCommand(const String &cmd)
     ai_quality_t q = ai_process_pcm16(s_pcm, mel);
     float prob[3] = {0, 0, 0};
 #if AI_USE_FLOAT_MODEL
-    static float tin_f[64 * 129];
+    static float *tin_f = nullptr;
+    if (!tin_f) {
+      tin_f = (float *)heap_caps_malloc(sizeof(float) * 64 * 129, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+      if (!tin_f) {
+        Serial.println("[wav_recorder] PSRAM malloc tin_f that bai");
+        return;
+      }
+    }
     {
       float range = AI_GLOBAL_MAX_DB - AI_GLOBAL_MIN_DB;
       for (int f = 0; f < 129; f++)

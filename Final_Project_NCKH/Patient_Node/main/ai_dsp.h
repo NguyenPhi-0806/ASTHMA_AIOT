@@ -7,7 +7,7 @@
 #define AI_TP(tag, t) Serial.printf("[DSP] %s=%lums\n", tag, (micros() - (t)) / 1000UL)
 #else
 #define AI_T0() 0UL
-#define AI_TP(tag, t) ((void)0)
+#define AI_TP(tag, t) ((void)(t))
 #endif// Chuoi DSP C++ mirror dsp_utils.py / notebook (functional equivalence, khong doi bit-exact):
 // PCM16 80000 -> float -> peak-normalize -> Butterworth BP 100-2000Hz N=5 (SOS, DF-II-T)
 // -> pre-emphasis 0.97 -> reflect-pad 512 -> Hann (periodic) 1024 / hop 625
@@ -24,15 +24,7 @@
 #define AI_SOS_SECTIONS 5
 #define AI_FFT_N 1024
 #define AI_FFT_BINS 513
-#define AI_FRAME_BUF_LEN (AI_TOTAL_SAMPLES + AI_N_FFT)  // 80000+1024: mel co 2 dau zero nua cua so (center=True)
-#define AI_PAD 0  /* PARITY FIX 06/11/2026: truoc day 512.
-                   * Duong DSP train (tools/train_v9_clean.py -> dsp_utils.mel) KHONG pad: librosa
-                   * melspectrogram mac dinh center=True + pad_mode='constant' = nua cua so (512) moi dau.
-                   * Pad 512 CU that ra la center=True NHUNG offset 0 = center=False.
-                   * Ket qua do duoc (tools/dsp_parity): 12 khung dau = 0 nang luong trong 129 khung
-                   * -> 9.3% cua so vao model la im lang gia -> lech phan bo train/serve.
-                   * AI_PAD=0 va khung f lay tai (f*AI_HOP_LENGTH - AI_FFT_N/2) = center=True, hop dung 625.
-                   */
+#define AI_PAD 512
 
 // b0 b1 b2 a0 a1 a2 (a0=1 chuan hoa). Gain da chuan hoa 0dB passband.
 static const float AI_SOS[AI_SOS_SECTIONS][6] = {
@@ -46,8 +38,39 @@ static const float AI_SOS[AI_SOS_SECTIONS][6] = {
 typedef enum {
     AI_Q_OK = 0,
     AI_Q_TOO_QUIET = 1,
-    AI_Q_CLIPPING = 2
+    AI_Q_CLIPPING = 2,
+    // 03/11/2026: hai ma duoi day la MA CHAN DOAN, ai_quality_gate KHONG BAO GIO tra ve.
+    // Do duoc tu su co "ho nhe -> WHEEZE 97%": 80 ban ghi board (normal/cough) deu co ti le
+    // nang luong ngoai dai 100-2000Hz > -4 dB, con clip thieu dai tram (mic dien thoai) < -11 dB.
+    // Tach duoc NGUON THU nhung khong phai "am ao wheeze", nen chan theo tieu chi nay se bo sot
+    // ca that (da do: gate pho chan nham 30-90% ban ghi ho that). Giu ma de ghi log chan doan.
+    AI_Q_RUMBLE = 3,  // ti le nang luong ngoai 100-2000Hz qua cao (thieu dai tho)
+    AI_Q_NOISE = 4,   // pho gan phang (spectral flatness cao) = nhieu/im lang
+    AI_Q_INACTIVE = 5 // khong co block hoat dong (mic ngat / tin hieu 0 / xung don le)
 } ai_quality_t;
+
+typedef struct {
+    float rms_total;          // RMS toan cua so 5s
+    float rms_hot;            // max RMS tren cua so 0.5s truot
+    float peak;               // bien do tuyet doi max [0..1]
+    uint32_t clipped_samples; // so mau co |x| >= AI_Q_CLIP_AMP
+    float clip_ratio;         // ti le mau bi cat dinh
+    uint32_t active_blocks;   // so block 256 mau co MAV >= AI_Q_BLOCK_MIN_MAV
+    uint32_t total_blocks;    // tong so block 256 mau
+    float active_ratio;       // ti le block hoat dong
+} ai_quality_metrics_t;
+
+static inline const char *ai_quality_name(ai_quality_t q) {
+    switch (q) {
+        case AI_Q_OK: return "OK";
+        case AI_Q_TOO_QUIET: return "TOO_QUIET";
+        case AI_Q_CLIPPING: return "CLIPPING";
+        case AI_Q_INACTIVE: return "INACTIVE";
+        case AI_Q_RUMBLE: return "RUMBLE";
+        case AI_Q_NOISE: return "NOISE";
+        default: return "UNKNOWN";
+    }
+}
 
 // Cap phat bo nho: ESP32 dat buffer lon o PSRAM (float32 can ~1MB, SRAM 512KB
 // khong du); host-test dung malloc thuong.
@@ -66,7 +89,6 @@ static float ai_fft_re[AI_FFT_N];
 static float ai_fft_im[AI_FFT_N];
 static float ai_sos_state[AI_SOS_SECTIONS][2];
 static float *ai_sig_buf;  // 81024 float = 324KB (PSRAM tren ESP32)
-static float *ai_frame_buf;  // 81024 float = 324KB: ban sao da xu ly + 2 dau zero (khung center=True)
 static unsigned long ai_dbg_fft_us;  // cong don de bao cao (host-test khong dung)
 static unsigned long ai_dbg_mel_us;
 
@@ -89,9 +111,7 @@ static inline int ai_dsp_init(void) {
         ai_mel_fb = (float *)AI_DSP_ALLOC(sizeof(float) * AI_N_MELS * AI_FFT_BINS);
     if (!ai_sig_buf)
         ai_sig_buf = (float *)AI_DSP_ALLOC(sizeof(float) * (AI_TOTAL_SAMPLES + 2 * AI_PAD));
-    if (!ai_frame_buf)
-        ai_frame_buf = (float *)AI_DSP_ALLOC(sizeof(float) * AI_FRAME_BUF_LEN);
-    if (!ai_mel_fb || !ai_sig_buf || !ai_frame_buf) return 0;  // het bo nho (PSRAM chua bat?)
+    if (!ai_mel_fb || !ai_sig_buf) return 0;  // het bo nho (PSRAM chua bat?)
     for (n = 0; n < AI_FFT_N; n++)
         ai_hann[n] = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)n / (float)AI_FFT_N);
     float mel_pts[AI_N_MELS + 2];
@@ -151,36 +171,90 @@ static inline void ai_pre_emphasis(float *x, int n, float coef) {
     for (i = 1; i < n; i++) { float cur = x[i]; x[i] = cur - coef * prev; prev = cur; }
 }
 
-// Quality gate truoc inference: PHAl do tren tin hieu GOC (truoc peak-normalize,
+// Quality gate 3 nhanh truoc inference: PHAI do tren tin hieu GOC (truoc peak-normalize,
 // vi normalize xoa thong tin muc am roi khuech dai nen phong thanh Wheeze ao).
-// Hieu chuan tu phong that (INMP441, 10/2026): nen RMS ~0.01, burst ho 0.14-0.25.
-// Nguong RMS 0.03: giu burst/hoi tho ro, bo cua so im lang. Hieu chinh lai (x3 RMS nen)
-// khi doi phong/mic. Trong luong MONITOR, VAD da chon su kien to truoc gate.
+// Nhanh 1 - CLIPPING: ti le mau |x| >= AI_Q_CLIP_AMP (32000/32768) > AI_Q_MAX_CLIP_RATIO (0.5%).
+// Nhanh 2 - INACTIVE: ti le block 256 mau co MAV >= AI_Q_BLOCK_MIN_MAV (~20/32768) < AI_Q_MIN_ACTIVE_RATIO (1%).
+// Nhanh 3 - TOO_QUIET (WEAK): co hoat dong nhung max RMS cua so 0.5s < AI_Q_MIN_RMS (0.006).
 #ifndef AI_Q_MIN_RMS
 #define AI_Q_MIN_RMS 0.006f  // fallback — canon: ai_config.h 0.006 (01/11/2026)
 #endif
-#define AI_Q_HOT_WIN 8000  // 0.5s @16kHz: gate lay max RMS cua so hot, khong phaloang pre-trigger
-static inline ai_quality_t ai_quality_gate(const float *x, int n) {
-    double peak = 0.0;
-    int clip = 0, i;
-    for (i = 0; i < n; i++) {
-        float v = fabsf(x[i]);
-        if ((double)v > peak) peak = v;
-        if (v >= 0.99f) clip++;
+#ifndef AI_Q_CLIP_AMP
+#define AI_Q_CLIP_AMP (32000.0f / 32768.0f)  // |pcm16| >= 32000
+#endif
+#ifndef AI_Q_MAX_CLIP_RATIO
+#define AI_Q_MAX_CLIP_RATIO 0.005f  // 0.5% mau cham tran
+#endif
+#ifndef AI_Q_BLOCK_SAMPLES
+#define AI_Q_BLOCK_SAMPLES 256  // 16ms @16kHz (312 block trong 5s)
+#endif
+#ifndef AI_Q_BLOCK_MIN_MAV
+#define AI_Q_BLOCK_MIN_MAV (20.0f / 32768.0f)  // ~0.00061 (~20 LSB)
+#endif
+#ifndef AI_Q_MIN_ACTIVE_RATIO
+#define AI_Q_MIN_ACTIVE_RATIO 0.01f  // it nhat 1% so block co tin hieu
+#endif
+#define AI_Q_HOT_WIN 8000  // 0.5s @16kHz: gate lay max RMS cua so hot, khong pha loang pre-trigger
+
+static inline ai_quality_t ai_quality_gate_ex(const float *x, int n,
+                                              ai_quality_metrics_t *out_m) {
+    ai_quality_metrics_t m;
+    memset(&m, 0, sizeof(m));
+    if (!x || n <= 0) {
+        if (out_m) *out_m = m;
+        return AI_Q_INACTIVE;
     }
-    if ((float)clip / (float)n > 0.005f) return AI_Q_CLIPPING;
+
+    double sum_all = 0.0;
+    float peak = 0.0f;
+    uint32_t clip = 0;
+    for (int i = 0; i < n; i++) {
+        float v = fabsf(x[i]);
+        if (v > peak) peak = v;
+        if (v >= AI_Q_CLIP_AMP) clip++;
+        sum_all += (double)x[i] * (double)x[i];
+    }
+    m.rms_total = sqrtf((float)(sum_all / (double)n));
+    m.peak = peak;
+    m.clipped_samples = clip;
+    m.clip_ratio = (float)clip / (float)n;
+
+    // Dem block 256 mau hoat dong (MAV >= AI_Q_BLOCK_MIN_MAV).
+    int blk_sz = AI_Q_BLOCK_SAMPLES;
+    if (blk_sz > n) blk_sz = n;
+    uint32_t total_blks = (uint32_t)(n / blk_sz);
+    uint32_t active_blks = 0;
+    for (uint32_t b = 0; b < total_blks; b++) {
+        double mav = 0.0;
+        const float *bp = x + (size_t)b * (size_t)blk_sz;
+        for (int k = 0; k < blk_sz; k++) mav += (double)fabsf(bp[k]);
+        if ((float)(mav / (double)blk_sz) >= AI_Q_BLOCK_MIN_MAV) active_blks++;
+    }
+    m.active_blocks = active_blks;
+    m.total_blocks = total_blks;
+    m.active_ratio = (total_blks > 0) ? ((float)active_blks / (float)total_blks) : 0.0f;
+
     // Max RMS tren cua so 0.5s truot (burst ngan giua nen im van qua gate).
     float best = 0.0f;
     int w = AI_Q_HOT_WIN;
     if (w > n) w = n;
     for (int off = 0; off + w <= n; off += w) {
         double sum = 0.0;
-        for (i = 0; i < w; i++) { double v = x[off + i]; sum += v * v; }
+        for (int i = 0; i < w; i++) { double v = x[off + i]; sum += v * v; }
         float r = sqrtf((float)(sum / (double)w));
         if (r > best) best = r;
     }
-    if (best < AI_Q_MIN_RMS) return AI_Q_TOO_QUIET;
+    m.rms_hot = best;
+    if (out_m) *out_m = m;
+
+    if (m.clip_ratio > AI_Q_MAX_CLIP_RATIO) return AI_Q_CLIPPING;
+    if (m.active_ratio < AI_Q_MIN_ACTIVE_RATIO) return AI_Q_INACTIVE;
+    if (m.rms_hot < AI_Q_MIN_RMS) return AI_Q_TOO_QUIET;
     return AI_Q_OK;
+}
+
+static inline ai_quality_t ai_quality_gate(const float *x, int n) {
+    return ai_quality_gate_ex(x, n, NULL);
 }
 
 // FFT radix-2 inplace (khong scale — scale tu triet tieu vi dB ref=max).
@@ -237,14 +311,16 @@ static inline void ai_mel_frame(const float *sig_padded, int off, float *e64) {
     ai_dbg_mel_us += AI_T0() - t;
 }
 
-// Full chain tu PCM16 80000 mau -> mel dB [64][129]. Tra ve quality (van ghi mel de debug).
-// 06/11/2026: nho ma loi cua lan ai_process_pcm16 gan nhat, de main.ino in ra [Q] CODE=n
-// thay vi chi BAD_AUDIO chung chung (khong biet la TOO_QUIET hay CLIPPING).
-static int ai_last_quality = 0;
-static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_MELS][129]) {
+// Full chain tu PCM16 80000 mau -> mel dB [64][129]. Tra ve quality + optional metrics.
+static inline ai_quality_t ai_process_pcm16_ex(const int16_t *pcm,
+                                               float mel[AI_N_MELS][129],
+                                               ai_quality_metrics_t *out_m) {
     static float frame_e[AI_N_MELS];
     int i, f;
-    if (!ai_sig_buf) return AI_Q_TOO_QUIET;  // ai_dsp_init() chua chay/thieu bo nho
+    if (!ai_sig_buf) {
+        if (out_m) memset(out_m, 0, sizeof(*out_m));
+        return AI_Q_INACTIVE;  // ai_dsp_init() chua chay/thieu bo nho
+    }
     float *sig = ai_sig_buf;
     unsigned long t = AI_T0();
     for (i = 0; i < AI_TOTAL_SAMPLES; i++) sig[AI_PAD + i] = (float)pcm[i] / 32768.0f;
@@ -254,9 +330,9 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
     }
     AI_TP("pcm+pad", t); t = AI_T0();
     float *body = sig + AI_PAD;
-    ai_quality_t q = ai_quality_gate(body, AI_TOTAL_SAMPLES);
+    ai_quality_t q = ai_quality_gate_ex(body, AI_TOTAL_SAMPLES, out_m);
     AI_TP("gate", t); t = AI_T0();
-    if (q != AI_Q_OK) { ai_last_quality = (int)q; return q; }  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
+    if (q != AI_Q_OK) return q;  // shortcut: cua so quiet/inactive/clip bo DSP nang (~1-2s)
     ai_peak_normalize(body, AI_TOTAL_SAMPLES);
     ai_sos_reset();
     ai_sos_filter(body, AI_TOTAL_SAMPLES);
@@ -271,18 +347,9 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
         sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
     }
     AI_TP("norm+sos+pre", t); t = AI_T0();
-    // FIX PARITY 06/11/2026: hop 625 KHONG chia het cho AI_PAD(=AI_FFT_N/2=512) nen phai chep
-    // toan bo tin hieu da xu ly vao vung nho ring co 2 dau zero, roi moi cat khung.
-    // Truoc day khung 0 bat dau tai 0 voi AI_PAD=512 thi khung 0..11 BI CAT CUT = 0 nang luong.
-    if (!ai_frame_buf) { ai_last_quality = (int)AI_Q_TOO_QUIET; return AI_Q_TOO_QUIET; }
-    {
-        const int P = AI_FFT_N / 2;
-        for (i = 0; i < AI_TOTAL_SAMPLES; i++) ai_frame_buf[P + i] = body[i];
-        for (i = 0; i < P; i++) { ai_frame_buf[i] = 0.0f; ai_frame_buf[P + AI_TOTAL_SAMPLES + i] = 0.0f; }
-    }
     float peak = 0.0f;
     for (f = 0; f < 129; f++) {
-        ai_mel_frame(ai_frame_buf, f * AI_HOP_LENGTH, frame_e);  /* center=True, hop 625 */
+        ai_mel_frame(sig, f * AI_HOP_LENGTH, frame_e);
         for (i = 0; i < AI_N_MELS; i++) {
             if (frame_e[i] > peak) peak = frame_e[i];
             mel[i][f] = frame_e[i];
@@ -312,6 +379,10 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
             mel[i][f] = db;
         }
     return q;
+}
+
+static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_MELS][129]) {
+    return ai_process_pcm16_ex(pcm, mel, NULL);
 }
 
 // Chuan hoa mel ve [0,1] + quantize INT8 (dung scale/zero-point cua model hien tai).

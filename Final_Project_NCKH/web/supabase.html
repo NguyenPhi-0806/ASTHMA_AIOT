@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asthma AIoT — Theo dõi & Nghe lại âm thanh</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6f8; --card: #ffffff; --ink: #14202b; --muted: #5b6b7a;
+    --accent: #0b6bcb; --border: #e2e8f0;
+    --ok: #15803d; --warn: #b45309; --danger: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f151b; --card: #1a232c; --ink: #e7eef4; --muted: #93a4b3;
+      --accent: #5aa9f5; --border: #2a3744;
+      --ok: #4ade80; --warn: #fbbf24; --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; max-width: 860px; margin-inline: auto;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  h2 { font-size: .9rem; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, a.btn {
+    padding: 8px 12px; border-radius: 8px; border: 1px solid transparent;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button.sec, a.btn.sec { background: transparent; color: var(--accent); border-color: var(--accent); }
+  button.ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+  button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input {
+    width: 100%; padding: 9px 10px; margin: 5px 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: inherit; font: inherit;
+  }
+  .muted { color: var(--muted); font-size: .86rem; }
+  .hidden { display: none !important; }
+  .pill {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: .78rem; font-weight: 700; letter-spacing: .02em;
+  }
+  .ev-NORMAL    { background: #16a34a22; color: var(--ok); }
+  .ev-COUGH     { background: #0b6bcb22; color: var(--accent); }
+  .ev-SUSPECTED { background: #d9770622; color: var(--warn); }
+  .ev-WHEEZE    { background: #dc262622; color: var(--danger); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat-box { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+  .ev-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .ev-item:last-child { border-bottom: 0; }
+  .ev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ev-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: .85rem; color: var(--muted); }
+  .audio-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  audio { height: 36px; flex: 1; min-width: 220px; }
+  #status-bar { font-size: .85rem; margin-bottom: 10px; color: var(--muted); }
+  #alert-banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: #dc262620; border: 1px solid var(--danger); color: var(--danger);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-weight: 600;
+  }
+  .val-danger { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Asthma AIoT — Cloud Live</h1>
+  <div class="actions">
+    <button id="btn-notify" class="sec" type="button">Bật thông báo</button>
+    <button id="btn-refresh" class="sec" type="button">Làm mới</button>
+    <button id="btn-csv" class="ghost" type="button">Tải CSV</button>
+    <button id="btn-cfg" class="ghost" type="button">Cấu hình</button>
+  </div>
+</header>
+
+<div id="status-bar">Đang khởi tạo...</div>
+<div id="alert-banner" class="hidden">
+  <span id="alert-banner-text"></span>
+  <button id="btn-dismiss-alert" class="ghost" type="button">Đã xem</button>
+</div>
+
+<section id="cfg-panel" class="card hidden" style="margin-bottom:14px">
+  <strong>Kết nối Supabase</strong>
+  <div class="muted" style="margin:4px 0 8px">Dán Project URL và anon public key (lưu cục bộ trên trình duyệt này).</div>
+  <label>Supabase URL</label>
+  <input id="inp-url" placeholder="https://xxxxxxxxxxxx.supabase.co">
+  <label>Anon Public Key</label>
+  <input id="inp-key" placeholder="eyJhbGciOi...">
+  <div class="actions">
+    <button id="btn-save-cfg" type="button">Lưu & Kết nối</button>
+    <button id="btn-close-cfg" class="ghost" type="button">Đóng</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="stats" id="summary">
+    <div class="stat-box"><div class="muted">Sự kiện mới nhất</div><div class="stat-val" id="s-latest">—</div></div>
+    <div class="stat-box"><div class="muted">Khò khè / Nghi ngờ</div><div class="stat-val" id="s-wheeze">0</div></div>
+    <div class="stat-box"><div class="muted">Clip âm thanh đã lưu</div><div class="stat-val" id="s-audio">0</div></div>
+    <div class="stat-box"><div class="muted">Nhịp tim gần nhất</div><div class="stat-val" id="s-hr">—</div></div>
+    <div class="stat-box"><div class="muted">SpO2 gần nhất</div><div class="stat-val" id="s-spo2">—</div></div>
+  </div>
+</section>
+
+<h2>Danh sách sự kiện & Ghi âm</h2>
+<div class="actions" style="margin-bottom:10px">
+  <button class="ghost active" data-filter="all" type="button">Tất cả</button>
+  <button class="ghost" data-filter="wheeze" type="button">Khò khè & Nghi ngờ</button>
+  <button class="ghost" data-filter="audio" type="button">Có file âm thanh</button>
+</div>
+<section id="list" class="card"><span class="muted">Chưa có dữ liệu.</span></section>
+
+<script src="./supabase-config.js"></script>
+<script>
+const LS_URL = "asthma_supa_url";
+const LS_KEY = "asthma_supa_key";
+const LS_NOTIFY = "asthma_supa_notify";
+let allRows = [];
+let curFilter = "all";
+let seenIds = null;
+let audioCtx = null;
+
+function isNotifyOn() {
+  return localStorage.getItem(LS_NOTIFY) === "1";
+}
+
+function updateNotifyBtn() {
+  const btn = document.getElementById("btn-notify");
+  const on = isNotifyOn();
+  btn.textContent = on ? "Thông báo: BẬT" : "Bật thông báo";
+  btn.classList.toggle("active", on);
+  btn.classList.toggle("sec", !on);
+}
+
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [880, 1175].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.22 + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + i * 0.22);
+      osc.stop(audioCtx.currentTime + i * 0.22 + 0.19);
+    });
+  } catch (_) {}
+}
+
+function normSpo2(v) {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n > 100 ? n / 100 : n;
+}
+
+function alertReason(r) {
+  const spo2 = normSpo2(r.spo2);
+  if (r.event_code === 4) return `KHÒ KHÈ (${r.conf}%)`;
+  if (r.event_code === 3) return `NGHI NGỜ KHÒ KHÈ (${r.conf}%)`;
+  if (spo2 != null && spo2 < 92) return `SpO2 THẤP (${spo2.toFixed(1)}%)`;
+  return null;
+}
+
+function triggerAlerts(newRows) {
+  const alerts = newRows.map(r => ({ row: r, reason: alertReason(r) })).filter(x => x.reason);
+  if (!alerts.length) return;
+  const top = alerts[0];
+  const spo2 = normSpo2(top.row.spo2);
+  const extra = [
+    top.row.hr != null ? `HR ${top.row.hr} bpm` : "",
+    spo2 != null ? `SpO2 ${spo2.toFixed(1)}%` : "",
+  ].filter(Boolean).join(" · ");
+  const msg = `Cảnh báo [${top.row.node_id} #${top.row.seq}]: ${top.reason}${extra ? " — " + extra : ""}`;
+  document.getElementById("alert-banner-text").textContent = msg;
+  document.getElementById("alert-banner").classList.remove("hidden");
+  if (!isNotifyOn()) return;
+  playBeep();
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("Asthma AIoT — Cảnh báo", { body: msg });
+  }
+}
+
+function getCfg() {
+  const f = window.SUPABASE_CONFIG || {};
+  return {
+    url: (localStorage.getItem(LS_URL) || f.url || "").replace(/\/+$/, ""),
+    key: (localStorage.getItem(LS_KEY) || f.anonKey || "").trim(),
+  };
+}
+
+function fmtTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleString("vi-VN", { hour12: false });
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+
+function render() {
+  const latest = allRows[0];
+  document.getElementById("s-latest").textContent = latest ? `${latest.event_label} (${latest.conf}%)` : "—";
+  document.getElementById("s-wheeze").textContent = allRows.filter(r => r.event_code === 3 || r.event_code === 4).length;
+  document.getElementById("s-audio").textContent = allRows.filter(r => r.audio_url).length;
+  const withHr = allRows.find(r => r.hr != null && Number(r.hr) > 0);
+  document.getElementById("s-hr").textContent = withHr ? `${withHr.hr} bpm` : "—";
+  const withSpo2 = allRows.find(r => normSpo2(r.spo2) != null);
+  const spo2El = document.getElementById("s-spo2");
+  if (withSpo2) {
+    const sv = normSpo2(withSpo2.spo2);
+    spo2El.textContent = `${sv.toFixed(1)}%`;
+    spo2El.classList.toggle("val-danger", sv < 92);
+  } else {
+    spo2El.textContent = "—";
+    spo2El.classList.remove("val-danger");
+  }
+
+  const rows = allRows.filter(r => {
+    if (curFilter === "wheeze") return r.event_code === 3 || r.event_code === 4;
+    if (curFilter === "audio") return Boolean(r.audio_url);
+    return true;
+  });
+
+  const el = document.getElementById("list");
+  if (!rows.length) {
+    el.innerHTML = '<span class="muted">Không có sự kiện phù hợp.</span>';
+    return;
+  }
+  el.innerHTML = rows.map(r => {
+    const cls = "ev-" + esc(r.event_label);
+    const probs = (r.p_wheeze != null)
+      ? `P(N=${(r.p_normal*100).toFixed(1)}% · C=${(r.p_cough*100).toFixed(1)}% · W=${(r.p_wheeze*100).toFixed(1)}%)`
+      : "";
+    const audioHtml = r.audio_url ? `
+      <div class="audio-row">
+        <audio controls preload="none" src="${esc(r.audio_url)}"></audio>
+        <a class="btn sec" href="${esc(r.audio_url)}" download="asthma_${esc(r.node_id)}_${esc(r.seq)}.wav" target="_blank">Tải .wav</a>
+      </div>` : "";
+    const sv = normSpo2(r.spo2);
+    return `
+      <div class="ev-item">
+        <div class="ev-top">
+          <div>
+            <span class="pill ${cls}">${esc(r.event_label)} ${esc(r.conf)}%</span>
+            <span class="muted" style="margin-left:6px">${esc(r.source_mode || "")} · #${esc(r.seq)}</span>
+          </div>
+          <span class="muted">${fmtTime(r.created_at)}</span>
+        </div>
+        <div class="ev-meta">
+          <span>Node: ${esc(r.node_id)}</span>
+          ${r.hr != null && Number(r.hr) > 0 ? `<span>HR: ${esc(r.hr)} bpm</span>` : ""}
+          ${sv != null ? `<span class="${sv < 92 ? "val-danger" : ""}">SpO2: ${sv.toFixed(1)}%</span>` : ""}
+          ${probs ? `<span>${probs}</span>` : ""}
+        </div>
+        ${audioHtml}
+      </div>`;
+  }).join("");
+}
+
+async function fetchEvents() {
+  const { url, key } = getCfg();
+  const bar = document.getElementById("status-bar");
+  if (!url || !key) {
+    bar.textContent = "Chưa cấu hình Supabase URL / Anon Key — bấm nút 'Cấu hình' ở góc trên.";
+    document.getElementById("cfg-panel").classList.remove("hidden");
+    return;
+  }
+  try {
+    const res = await fetch(`${url}/rest/v1/asthma_events?select=*&order=created_at.desc&limit=100`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    const rowKey = r => r.id != null ? String(r.id) : `${r.node_id}:${r.seq}`;
+    if (seenIds === null) {
+      seenIds = new Set(rows.map(rowKey));
+    } else {
+      const fresh = rows.filter(r => !seenIds.has(rowKey(r)));
+      fresh.forEach(r => seenIds.add(rowKey(r)));
+      if (fresh.length) triggerAlerts(fresh);
+    }
+    allRows = rows;
+    bar.textContent = `Đã đồng bộ ${allRows.length} sự kiện lúc ${new Date().toLocaleTimeString("vi-VN", { hour12: false })} (tự cập nhật mỗi 5s).`;
+    render();
+  } catch (err) {
+    bar.textContent = `Lỗi tải dữ liệu: ${err.message}`;
+  }
+}
+
+document.getElementById("btn-notify").onclick = async () => {
+  if (isNotifyOn()) {
+    localStorage.setItem(LS_NOTIFY, "0");
+    updateNotifyBtn();
+    return;
+  }
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch (_) {}
+  }
+  localStorage.setItem(LS_NOTIFY, "1");
+  updateNotifyBtn();
+  playBeep();
+};
+document.getElementById("btn-dismiss-alert").onclick = () => {
+  document.getElementById("alert-banner").classList.add("hidden");
+};
+document.getElementById("btn-refresh").onclick = fetchEvents;
+document.getElementById("btn-cfg").onclick = () => {
+  const { url, key } = getCfg();
+  document.getElementById("inp-url").value = url;
+  document.getElementById("inp-key").value = key;
+  document.getElementById("cfg-panel").classList.toggle("hidden");
+};
+document.getElementById("btn-close-cfg").onclick = () => document.getElementById("cfg-panel").classList.add("hidden");
+document.getElementById("btn-save-cfg").onclick = () => {
+  localStorage.setItem(LS_URL, document.getElementById("inp-url").value.trim());
+  localStorage.setItem(LS_KEY, document.getElementById("inp-key").value.trim());
+  document.getElementById("cfg-panel").classList.add("hidden");
+  fetchEvents();
+};
+document.getElementById("btn-csv").onclick = () => {
+  if (!allRows.length) return;
+  const cols = ["created_at","node_id","seq","event_label","conf","p_normal","p_cough","p_wheeze","hr","spo2","source_mode","audio_url"];
+  const lines = [cols.join(",")].concat(allRows.map(r => cols.map(c => JSON.stringify(r[c] ?? "")).join(",")));
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `asthma_events_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+};
+document.querySelectorAll("[data-filter]").forEach(btn => {
+  btn.onclick = () => {
+    curFilter = btn.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b === btn));
+    render();
+  };
+});
+
+updateNotifyBtn();
+fetchEvents();
+setInterval(fetchEvents, 5000);
+</script>
+</body>
+</html>

@@ -57,6 +57,10 @@ bool wifi_init()
 // UPDATE
 // =========================
 
+// true = khong thu reconnect, khong sinh log WiFi (bat/tat bang lenh quietserial).
+bool wifi_quiet_serial = false;
+static bool s_wifi_stopped = false;  // WiFi da tat han vi "quietserial" (chi bat lai khi go lenh)
+
 void wifi_update()
 {
 
@@ -75,6 +79,32 @@ void wifi_update()
   }
 
   lastReconnectMs = millis();
+
+  // 03/11/2026 "quietserial": dong "[W][WiFiGeneric.cpp:1062] _eventCallback():
+  // Reason: 201 - NO_AP_FOUND" KHONG phai log cua minh ma do 2 nguon IDF sinh ra:
+  //   a) WiFi.begin() ben duoi -> vong reconnect nay (da tat o day), va
+  //   b) khung WiFi cua IDF tu dong retry khi khong thay AP (chi het khi khong con
+  //      WiFi active). Vi vay khi quiet: go han WiFi.setAutoReconnect(false) +
+  //      WiFi.disconnect(true) MOT LAN (chi lam khi vua chuyen sang quiet, khong
+  //      goi lap lai trong vong lap). Dung quiet -> bat lai WiFi nhu cu.
+  if (wifi_quiet_serial) {
+    if (!s_wifi_stopped) {
+      s_wifi_stopped = true;
+      WiFi.disconnect(true /*wifioff*/, false /*erase config*/);
+      WiFi.mode(WIFI_OFF);
+      WiFi.setAutoReconnect(false);
+      Serial.println("[WIFI] Da tat WiFi (che do quietserial). Go quietserial de bat lai.");
+    }
+    return;
+  }
+  if (s_wifi_stopped) {
+    s_wifi_stopped = false;
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    Serial.println("[WIFI] Bat lai WiFi.");
+    return;
+  }
 
   Serial.println("[WIFI] Mat ket noi - reconnecting...");
 
