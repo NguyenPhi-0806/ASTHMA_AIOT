@@ -40,8 +40,12 @@ static unsigned long lastTimestampMs = 0;
 static float rmsValue = 0;
 static int32_t peakValue = 0;
 
-// Mac dinh tat - chi bat khi main.ino goi inmp441_setActive(true) luc co finger
+// Mac dinh tat - chi bat khi main.ino goi inmp441_setActive(true)
 static bool audioActive = false;
+// INMP441 datasheet: sau khi i2s_start() lai clock SCK/WS, bo loc DC noi bo can ~83-200ms
+// de on dinh (neu khong bo qua se dinh xung pop full-scale 32767 vao dau cua so CHECK/VAD).
+#define INMP441_WARMUP_SAMPLES 9600  // 600ms @ 16kHz (het han duoi suy giam HPF noi cua INMP441)
+static volatile uint32_t warmupDiscard = 0;
 
 // =========================
 // GHI THU CONG (lenh "record" - 3 giay co dinh)
@@ -242,6 +246,23 @@ void inmp441_update()
 
     int sampleCount = bytesRead / sizeof(int32_t);
 
+    // Bo qua cac mau dau sau khi i2s_start() de tranh pop DC 32767 cua INMP441.
+    if (warmupDiscard > 0)
+    {
+      if ((uint32_t)sampleCount <= warmupDiscard)
+      {
+        warmupDiscard -= (uint32_t)sampleCount;
+        continue;
+      }
+      int skip = (int)warmupDiscard;
+      warmupDiscard = 0;
+      for (int i = skip; i < sampleCount; i++)
+      {
+        rawSamples[i - skip] = rawSamples[i];
+      }
+      sampleCount -= skip;
+    }
+
     for (int i = 0; i < sampleCount; i++)
     {
       // 24-bit trong khung 32-bit -> PCM int16 chuan (top 16 bit)
@@ -418,13 +439,10 @@ void inmp441_setActive(bool active)
   }
   else
   {
-
-    // Vua bat lai mic - xoa sach DMA buffer cu (im lang luc chua
-    // bat) truoc khi bat dau doc, tranh lay nham khoang lang do
+    // Vua bat lai mic: xoa DMA cu, bat I2S va bo 300ms dau cho INMP441 het pop khoi dong.
     i2s_zero_dma_buffer(I2S_PORT);
-
+    warmupDiscard = INMP441_WARMUP_SAMPLES;
     i2s_start(I2S_PORT);
-
     lastStatsMs = millis();
   }
 }
