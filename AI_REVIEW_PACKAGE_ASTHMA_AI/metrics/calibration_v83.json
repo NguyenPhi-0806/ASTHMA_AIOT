@@ -1,0 +1,44 @@
+{
+ "version": "v8.3-final",
+ "date": "2026-11-02",
+ "seed": 42,
+ "protocol": "3 lop (khop firmware), epochs 100, checkpoint val wheeze-AUC, choose_normals uu tien du lieu phong, train tat ca tru 12.5% group val",
+ "features": "features_v8_indomain.npz",
+ "n_windows": 14432,
+ "ind_repeat": 4.0,
+ "inroom_train": {
+  "normal": 536,
+  "wheeze_noisy": 1265
+ },
+ "platt_a": 0.6587040230136331,
+ "platt_b": -1.3435305990658168,
+ "ece_val_before": 0.1486,
+ "ece_val_after": 0.0262,
+ "anchors": {
+  "T_ALERT": {
+   "raw": 0.4,
+   "calibrated": 0.1665,
+   "val_recall": 0.9465,
+   "val_spec": 0.6913
+  },
+  "T_CONFIRM": {
+   "raw": 0.7,
+   "calibrated": 0.3132,
+   "val_recall": 0.8128,
+   "val_spec": 0.8443
+  }
+ },
+ "inroom_val": {
+  "n_normal": 28,
+  "n_wheeze": 203,
+  "fit_T": 0.02,
+  "target_fpr": 0.02,
+  "achieved_fpr": 0.0,
+  "recall_at_fit": 0.9852,
+  "fpr_at_T_ALERT": 0.0,
+  "recall_at_T_ALERT": 0.9754
+ },
+ "val_wheeze_auc": 0.917,
+ "n_train": 8154,
+ "n_val": 2051
+}

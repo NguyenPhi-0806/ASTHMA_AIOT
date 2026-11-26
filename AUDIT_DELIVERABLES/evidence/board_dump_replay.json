@@ -1,0 +1,6 @@
+{
+ "clip": "replay_clips/23_pat158_rec_158_1p3_Ll_mc_AKGC417L_w0-5_w.wav",
+ "bytes": 160000,
+ "hdr": "",
+ "log": "[ 74808][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND\r\n[ 77232][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND\r\n[MIC] RMS=0.040 PEAK=2686 OVR=0 RATE=15984 BLK=0.028 Z=89/128 (VAD>=0.020)\n[WIFI] Mat ket noi - reconnecting...\r\n[DSP] pcm+pad=12ms\n[DSP] gate=60ms\n[DSP] norm+sos+pre=92ms\n[DSP] mel129frames=693ms\n[DSP]   trong mel: fft=158ms cum_mel=496ms\n[ 79963][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND\r\n[Q] i=0 CODE=1 EV=0 PW=0.0517 PN=0.9361 PC=0.0010\n[DSP] pcm+pad=12ms\n[DSP] gate=60ms\n[DSP] norm+sos+pre=93ms\n[DSP] mel129frames=691ms\n[DSP]   trong mel: fft=157ms cum_mel=495ms\n[ 82386][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND\r\n[Q] i=1 CODE=1 EV=0 PW=0.0517 PN=0.9361 PC=0.0010\n[DSP] pcm+pad=12ms\n[DSP] gate=59ms\n[DSP] norm+sos+pre=92ms\n[ 84808][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND\r\n[DSP] mel129frames=705ms\n[DSP]   trong mel: fft=158ms cum_mel=508ms\n"
+}

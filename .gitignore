@@ -1,28 +1,132 @@
-# Build artifacts
-firmware/main/build/
+# ============================================================
+# Repo goc workspace AI_Train.
+# KHONG chua ASTHMA_AIOT/ (thu muc do co git repo rieng).
+# ============================================================
+
+# --- ASTHMA_AIOT: co repo rieng, khong long vao repo nay ---
+ASTHMA_AIOT/
+
+# --- Moi truong / du lieu nang, khong phai ma nguon ---
+# --- report_build: chi giu script sinh bao cao, bo venv/node_modules/anh build ---
+report_build/*
+!report_build/*.js
+!report_build/*.json
+!report_build/*.py
+!report_build/*.xml
+.colab_local/
+bin/
+.codegraph/
+.superpowers/
+
+# --- Cache Python ---
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- Build output ---
+.pio/
+**/.pio/
 build/
-*.bin
-*.elf
-*.map
-*.o
-*.d
-compile_commands.json
-sdkconfig
-partitions.csv
+**/build/
 
-# Secrets (WiFi password, Blynk token)
-firmware/main/config/secrets.h
+# --- Feature cache / probs: hang tram MB, tai sinh duoc bang tools/ ---
+trainV8/*.npz
+trainV8/*.keras
+trainV8/*.npy
+# 132 MB va KHONG tai sinh bit-for-bit duoc (seed os.urandom) -> xem AUDIT_DELIVERABLES/audit/model_identity.md
+trainV9/features.npz
+trainV8.3/*.npz
+trainV8.3/*.keras
 
-# IDE / local config
+# --- Clip replay da xu ly de phat qua loa (tai sinh bang tools/make_replay_clips.py) ---
+replay_clips/
+
+# --- Secrets (khong bao gio commit) ---
+secrets.h
+**/secrets.h
+**/telegram.env
+*.key
+.env
+
+# --- OS / IDE ---
+.DS_Store
 .vscode/
 
-# System files
-.DS_Store
-Thumbs.db
-# Dataset audio - khong dua vao git, luu Google Drive
-data/raw/
-data/processed/
-AI_Training/Dataset/
-tools/wav_receiver/dataset/
+# --- Archive / dataset nang: khong phai ma nguon, khong commit ---
+# Ly do: DSH shadow-commit ca working tree vao /tmp (tmpfs = RAM).
+# Cac file >100MB ben duoi tung lam DSH sinh pack ~950MB trong /tmp,
+# lam day 7.4G tmpfs va giet tien trinh bash. Xem: AI_Train_data_v10.zip (947MB).
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.gz
+!.gitkeep
+
+# Dataset / staging da giai nen (tai sinh tu file zip goc)
+AI_Train_data_v10/
+AI_Train-20261031T121552Z-1-001/
+AI-TRAIN-*/
+
+# Binary / media nang
+*.raw
+*.bin
+*.mp4
+*.mov
 *.wav
-firmware/.pio
+
+# Model artifact da train: chi chan trong thu muc train, KHONG chan
+# cac .tflite/.h5 da duoc track co chu dich trong Final_Project_NCKH/
+# Cac nhom duoi day da duoc TRACK tu truoc -> van can giu, khong ignore.
+# (Da kiem tra: tong 24M, khong gay trao /tmp mot lan nua.)
+
+# --- Ngoai le: giu lai artifact da track (khong bi ignore) ---
+!Final_Project_NCKH/**
+!Train_last/models/**
+!Train_last/candidate_clean/**
+!Train_last/archive_v1.0/**
+!Train_last/audit_wavs_*/
+!Train_last/*.zip
+
+# Ban sao loi thoi cua firmware / model: chi de tham chieu cuc bo
+# (dat SAU dong !Final_Project_NCKH/** de khong bi ngoai le do ghi de)
+*.bak
+*.bak_*
+*.bak_ipfix
+
+# --- Quy tac BAT BUOC dat SAU cung ---
+# "!Final_Project_NCKH/**" o tren ghi de moi quy tac phu dinh khai bao truoc no,
+# nen .pio/ (44 MB build output) va secrets.h (WiFi SSID/password, PSK) phai
+# duoc khai bao lai o day thi moi co hieu luc.
+.pio/
+**/.pio/
+secrets.h
+**/secrets.h
+
+# __pycache__ ben trong Final_Project_NCKH bi dong !Final_Project_NCKH/**
+# khong phuc o tren — khai bao lai o sau cung de co hieu luc
+**/__pycache__/
+
+# --- Artifact retrain/listening cuc bo: giu tren dia, khong dua vao git ---
+asthma_retrain_result*/
+listening_review_24/
+retrain.tar.gz
+
+# Ma tran dac trung trung gian cua cac lan retrain (vi du 221 MB o v11)
+**/features.npz
+**/features_*.npz
+retrain_*_colab.log
+
+# --- Du lieu chay thuc te cua Dashboard (SQLite WAL & file xuat CSV/JSON) ---
+*.db
+*.db-wal
+*.db-shm
+**/dashboard/exports/
+**/dashboard/dashboard_store.json
+
+# --- Anh chup ma nguon UI & cache CLI tam thoi ---
+giaodien/
+supabase/.temp/

@@ -1,0 +1,298 @@
+{
+ "experiment": "v15_qfriendly_5fold_icbhi_hflung",
+ "teacher_mobilenetv2": {
+  "mean": 0.7989,
+  "std": 0.0805,
+  "per_fold": [
+   0.9268,
+   0.7385,
+   0.8124,
+   0.7232,
+   0.7937
+  ]
+ },
+ "variants": {
+  "fp32": {
+   "per_fold": [
+    {
+     "fold": 0,
+     "wheeze_auc": 0.8828,
+     "delta_auc": 0.0,
+     "normal_recall": 0.8055,
+     "wheeze_recall": 0.83,
+     "recall_T0.3132": 0.8267,
+     "precision_T0.3132": 0.6481,
+     "head_mismatch": 40,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 1,
+     "wheeze_auc": 0.8305,
+     "delta_auc": 0.0,
+     "normal_recall": 0.9295,
+     "wheeze_recall": 0.5974,
+     "recall_T0.3132": 0.6766,
+     "precision_T0.3132": 0.6937,
+     "head_mismatch": 114,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 2,
+     "wheeze_auc": 0.8267,
+     "delta_auc": 0.0,
+     "normal_recall": 0.8895,
+     "wheeze_recall": 0.6617,
+     "recall_T0.3132": 0.6141,
+     "precision_T0.3132": 0.7957,
+     "head_mismatch": 91,
+     "board_cough": 0.9143,
+     "board_flag31": 0
+    },
+    {
+     "fold": 3,
+     "wheeze_auc": 0.6805,
+     "delta_auc": 0.0,
+     "normal_recall": 0.8002,
+     "wheeze_recall": 0.445,
+     "recall_T0.3132": 0.5911,
+     "precision_T0.3132": 0.3974,
+     "head_mismatch": 309,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 4,
+     "wheeze_auc": 0.8723,
+     "delta_auc": 0.0,
+     "normal_recall": 0.9583,
+     "wheeze_recall": 0.4703,
+     "recall_T0.3132": 0.6073,
+     "precision_T0.3132": 0.7572,
+     "head_mismatch": 133,
+     "board_cough": 0.9143,
+     "board_flag31": 1
+    }
+   ],
+   "aggregate": {
+    "wheeze_auc": {
+     "mean": 0.8186,
+     "std": 0.0811
+    },
+    "delta_auc": {
+     "mean": 0.0,
+     "std": 0.0
+    },
+    "normal_recall": {
+     "mean": 0.8766,
+     "std": 0.0716
+    },
+    "wheeze_recall": {
+     "mean": 0.6009,
+     "std": 0.1562
+    },
+    "recall_T0.3132": {
+     "mean": 0.6632,
+     "std": 0.097
+    },
+    "precision_T0.3132": {
+     "mean": 0.6584,
+     "std": 0.1566
+    },
+    "board_cough": {
+     "mean": 0.88,
+     "std": 0.0313
+    }
+   }
+  },
+  "ptq_int8": {
+   "per_fold": [
+    {
+     "fold": 0,
+     "wheeze_auc": 0.8831,
+     "delta_auc": 0.0003,
+     "normal_recall": 0.8104,
+     "wheeze_recall": 0.83,
+     "recall_T0.3132": 0.8267,
+     "precision_T0.3132": 0.6456,
+     "head_mismatch": 29,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 1,
+     "wheeze_auc": 0.8313,
+     "delta_auc": 0.0008,
+     "normal_recall": 0.9259,
+     "wheeze_recall": 0.6056,
+     "recall_T0.3132": 0.6815,
+     "precision_T0.3132": 0.686,
+     "head_mismatch": 114,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 2,
+     "wheeze_auc": 0.8269,
+     "delta_auc": 0.0002,
+     "normal_recall": 0.8907,
+     "wheeze_recall": 0.6568,
+     "recall_T0.3132": 0.6158,
+     "precision_T0.3132": 0.7945,
+     "head_mismatch": 84,
+     "board_cough": 0.9143,
+     "board_flag31": 0
+    },
+    {
+     "fold": 3,
+     "wheeze_auc": 0.6806,
+     "delta_auc": 0.0001,
+     "normal_recall": 0.7978,
+     "wheeze_recall": 0.4499,
+     "recall_T0.3132": 0.5961,
+     "precision_T0.3132": 0.3993,
+     "head_mismatch": 305,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 4,
+     "wheeze_auc": 0.872,
+     "delta_auc": -0.0003,
+     "normal_recall": 0.9559,
+     "wheeze_recall": 0.4769,
+     "recall_T0.3132": 0.6073,
+     "precision_T0.3132": 0.7603,
+     "head_mismatch": 123,
+     "board_cough": 0.9429,
+     "board_flag31": 1
+    }
+   ],
+   "aggregate": {
+    "wheeze_auc": {
+     "mean": 0.8188,
+     "std": 0.0811
+    },
+    "delta_auc": {
+     "mean": 0.0002,
+     "std": 0.0004
+    },
+    "normal_recall": {
+     "mean": 0.8761,
+     "std": 0.0698
+    },
+    "wheeze_recall": {
+     "mean": 0.6038,
+     "std": 0.1531
+    },
+    "recall_T0.3132": {
+     "mean": 0.6655,
+     "std": 0.0961
+    },
+    "precision_T0.3132": {
+     "mean": 0.6571,
+     "std": 0.1557
+    },
+    "board_cough": {
+     "mean": 0.8857,
+     "std": 0.0404
+    }
+   }
+  },
+  "qat_int8": {
+   "per_fold": [
+    {
+     "fold": 0,
+     "wheeze_auc": 0.8831,
+     "delta_auc": 0.0003,
+     "normal_recall": 0.8104,
+     "wheeze_recall": 0.83,
+     "recall_T0.3132": 0.8267,
+     "precision_T0.3132": 0.6456,
+     "head_mismatch": 29,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 1,
+     "wheeze_auc": 0.8313,
+     "delta_auc": 0.0008,
+     "normal_recall": 0.9259,
+     "wheeze_recall": 0.6056,
+     "recall_T0.3132": 0.6815,
+     "precision_T0.3132": 0.686,
+     "head_mismatch": 114,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 2,
+     "wheeze_auc": 0.8269,
+     "delta_auc": 0.0002,
+     "normal_recall": 0.8907,
+     "wheeze_recall": 0.6568,
+     "recall_T0.3132": 0.6158,
+     "precision_T0.3132": 0.7945,
+     "head_mismatch": 84,
+     "board_cough": 0.9143,
+     "board_flag31": 0
+    },
+    {
+     "fold": 3,
+     "wheeze_auc": 0.6806,
+     "delta_auc": 0.0001,
+     "normal_recall": 0.7978,
+     "wheeze_recall": 0.4499,
+     "recall_T0.3132": 0.5961,
+     "precision_T0.3132": 0.3993,
+     "head_mismatch": 305,
+     "board_cough": 0.8571,
+     "board_flag31": 1
+    },
+    {
+     "fold": 4,
+     "wheeze_auc": 0.872,
+     "delta_auc": -0.0003,
+     "normal_recall": 0.9559,
+     "wheeze_recall": 0.4769,
+     "recall_T0.3132": 0.6073,
+     "precision_T0.3132": 0.7603,
+     "head_mismatch": 123,
+     "board_cough": 0.9429,
+     "board_flag31": 1
+    }
+   ],
+   "aggregate": {
+    "wheeze_auc": {
+     "mean": 0.8188,
+     "std": 0.0811
+    },
+    "delta_auc": {
+     "mean": 0.0002,
+     "std": 0.0004
+    },
+    "normal_recall": {
+     "mean": 0.8761,
+     "std": 0.0698
+    },
+    "wheeze_recall": {
+     "mean": 0.6038,
+     "std": 0.1531
+    },
+    "recall_T0.3132": {
+     "mean": 0.6655,
+     "std": 0.0961
+    },
+    "precision_T0.3132": {
+     "mean": 0.6571,
+     "std": 0.1557
+    },
+    "board_cough": {
+     "mean": 0.8857,
+     "std": 0.0404
+    }
+   }
+  }
+ }
+}

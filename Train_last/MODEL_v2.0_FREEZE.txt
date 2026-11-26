@@ -1,0 +1,43 @@
+ASTHMA AI TINYML — MODEL v2.0 FROZEN (thay v1.0)
+v1.0 (89.1%) luu tai archive_v1.0/ chi de tham khao (test lan synthetic, provenance khong ro).
+Khong retrain/thay file neu khong co: dataset moi, loi methodology, bug pipeline.
+
+DATA (100% that, mask nghiem ngat >=80%/opp=0, dedup SHA-256, group-split):
+  Normal 2720 (ICBHI) / Cough 2312 (Coswara sarabhian) / Wheeze 1012 (ICBHI)
+  Test 566 mau. Mask loai 6410 cua so lan nhan (vd BN110).
+MODEL: DS-CNN 4-block GAP + SpecAugment + SparseFocalLoss(g2, uniform weight)
+  + oversample Wheeze x8, checkpoint val_macroF1. .keras 367,719 bytes.
+TEST (argmax):
+  Acc=91.00% (>=85%) | bal=0.8306 | Brier=0.1683
+  Normal : P=0.9152 R=0.9056 | PR-AUC=0.9379
+  Cough  : P=0.9911 R=1.0000 | PR-AUC=1.0000 (that, con 2 ca sai - het ao 100%)
+  Wheeze : P=0.5763 R=0.5862 F1=0.5812 | PR-AUC=0.4165 (test nho n=58, nhieu)
+VAL scan (T=0.783): t_alert=0.05 (R=100%, P=52.3%) | t_confirm=0.45 (P>=80% that)
+DEPLOY: FLOAT32 102,104 bytes, Delta 0%. PTQ full-INT8 THAT BAI: 11-17% sut tren
+  4 checkpoint x 2 quantizer (new/old) + calib 200->500 mau (focal gay activation sac).
+  Ghi nhan lam han che bao cao; thu QAT neu co thoi gian.
+RULE firmware: nhu ai_infer.h + ai_decision.h (debounce 2/3, vote3, cooldown 30s,
+  UNCERTAIN<0.4, BAD_AUDIO khi quality fail). Output la mau am goi y, khong chan doan.
+FILES: models/ (keras, Float32 tflite, 5 JSON/CSV/Report) + esp32_headers/
+  (Asthma_Model.h float32, ai_config.h float+nguong v2, ai_dsp/vad/infer/decision)
+  + reports/ (PNG, log, manifest, file_trung) + audit_wavs_patient110/ (vat chung nhan nhieu).
+
+--- PHU LUC v2.1 (deploy package, khong train lai) ---
+* Rebuild ban CLEAN (bo SpecAugment train-only): weights copy khop 0.00e+00,
+  du doan khop 100% tren file that. Clean .keras 160KB (Train_last/models/
+  Asthma_3Class_Clean.keras); deploy canonical giu ban float32 CLEAN.
+* Ly do: graph cu chua layer train-only -> nguy co Flex op TFLM khong chay.
+* TFLM glue: ASTHMA_AIOT/firmware/main/ai_tflm.{h,cpp}, lib
+  sebastianregelmann/tflite-micro, resolver 8 ops (DWConv/Conv/Mean/FC/
+  Softmax/MaxPool/Reshape/Relu), arena 1.4MB PSRAM, temperature trong invoke.
+* DSP buffer lon chuyen PSRAM (ai_dsp_init tra 0 neu het nho). Lenh Serial
+  'infer': self-test DSP+TFLM tren mach, in latency/arena/probs (Phase 1).
+
+--- ON-DEVICE PROOF (ESP32-S3, PSRAM 8MB) ---
+[TFLM] OK: arena used 1062780 bytes (~1.0MB PSRAM). Resolver can them MUL + ADD
+sau 2 vong (Dropout-scale + bias chua fuse). Heap DRAM con ~105KB.
+infer (sine 440Hz, 5s): latency 2494ms | N=94.9% C=4.3% W=0.8%.
+Doi chieu Python (cung file): N=90.9% C=8.9% W=0.2% — cung ket luan Normal,
+lech vai % do lam tron (functional equivalence, khong bit-exact).
+Nhan xet: latency 2.5s/5s window — OK cho che do CHECK, MONITOR can toi uu
+(g giam xuong INT8/QAT hoac cat bot DSP) neu can realtime.

@@ -1,0 +1,329 @@
+{
+ "n": 40,
+ "band_frac_100_2000_min": 0.6271,
+ "median": 0.8834,
+ "max": 0.9927,
+ "note": "ty le nang luong 100-2000 Hz tren tong 50-8000 Hz cua chinh file clip",
+ "per_clip": [
+  {
+   "file": "00_pat103_rec_103_2b2_Ar_mc_LittC2SE_w7-12_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8828,
+   "hi_frac_2000_8000": 0.0014,
+   "band_db_rel": 28.09
+  },
+  {
+   "file": "01_pat104_rec_104_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9898,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 53.61
+  },
+  {
+   "file": "02_pat106_rec_106_2b1_Pr_mc_LittC2SE_w7-12_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.6271,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 41.77
+  },
+  {
+   "file": "03_pat107_rec_107_3p2_Ar_mc_AKGC417L_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9927,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 55.14
+  },
+  {
+   "file": "04_pat110_rec_110_1p1_Al_sc_Meditron_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.7625,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 37.2
+  },
+  {
+   "file": "05_pat112_rec_112_1p1_Pl_sc_Litt3200_w22-27_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.7616,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 42.77
+  },
+  {
+   "file": "06_pat114_rec_114_1b4_Pl_mc_AKGC417L_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9067,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 47.69
+  },
+  {
+   "file": "07_pat116_rec_116_1b2_Pl_sc_Meditron_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8536,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 44.16
+  },
+  {
+   "file": "08_pat117_rec_117_1b3_Tc_mc_LittC2SE_w10-15_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9239,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 41.37
+  },
+  {
+   "file": "09_pat118_rec_118_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9775,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 64.41
+  },
+  {
+   "file": "10_pat122_rec_122_2b1_Tc_mc_LittC2SE_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8427,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 43.74
+  },
+  {
+   "file": "11_pat124_rec_124_1b1_Ar_sc_Litt3200_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.983,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 49.63
+  },
+  {
+   "file": "12_pat130_rec_130_1p3_Pl_mc_AKGC417L_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9246,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 41.52
+  },
+  {
+   "file": "13_pat133_rec_133_3p2_Al_mc_AKGC417L_w15-20_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8146,
+   "hi_frac_2000_8000": 0.0055,
+   "band_db_rel": 21.72
+  },
+  {
+   "file": "14_pat138_rec_138_1p2_Pr_mc_AKGC417L_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8606,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 42.27
+  },
+  {
+   "file": "15_pat139_rec_139_1b1_Pl_sc_Litt3200_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9293,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 58.44
+  },
+  {
+   "file": "16_pat140_rec_140_2b3_Tc_mc_LittC2SE_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.7922,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 38.61
+  },
+  {
+   "file": "17_pat141_rec_141_1b2_Pr_mc_LittC2SE_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9772,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 49.81
+  },
+  {
+   "file": "18_pat146_rec_146_8p3_Lr_mc_AKGC417L_w7-12_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9545,
+   "hi_frac_2000_8000": 0.0035,
+   "band_db_rel": 24.33
+  },
+  {
+   "file": "19_pat147_rec_147_2b3_Pl_mc_AKGC417L_w12-17_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9251,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 45.82
+  },
+  {
+   "file": "20_pat149_rec_149_1b1_Al_sc_Meditron_w15-20_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9277,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 53.01
+  },
+  {
+   "file": "21_pat151_rec_151_2p4_Tc_mc_AKGC417L_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8442,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 41.83
+  },
+  {
+   "file": "22_pat156_rec_156_2b3_Pl_mc_AKGC417L_w15-20_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8616,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 41.43
+  },
+  {
+   "file": "23_pat158_rec_158_1p3_Ll_mc_AKGC417L_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8735,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 47.86
+  },
+  {
+   "file": "24_pat160_rec_160_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8605,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 38.9
+  },
+  {
+   "file": "25_pat161_rec_161_1b1_Al_sc_Meditron_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8615,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 50.69
+  },
+  {
+   "file": "26_pat162_rec_162_1b2_Ar_mc_AKGC417L_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8464,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 45.48
+  },
+  {
+   "file": "27_pat170_rec_170_1b4_Ar_mc_AKGC417L_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8394,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 38.79
+  },
+  {
+   "file": "28_pat172_rec_172_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8693,
+   "hi_frac_2000_8000": 0.0001,
+   "band_db_rel": 39.33
+  },
+  {
+   "file": "29_pat175_rec_175_1b1_Al_sc_Litt3200_w12-17_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.7432,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 46.7
+  },
+  {
+   "file": "30_pat177_rec_177_1b2_Pr_mc_AKGC417L_w15-20_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8697,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 46.22
+  },
+  {
+   "file": "31_pat178_rec_178_1b6_Ll_mc_AKGC417L_w15-20_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9086,
+   "hi_frac_2000_8000": 0.0013,
+   "band_db_rel": 28.58
+  },
+  {
+   "file": "32_pat180_rec_180_1b4_Lr_mc_AKGC417L_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.7494,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 46.53
+  },
+  {
+   "file": "33_pat192_rec_192_2b1_Ar_mc_LittC2SE_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9718,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 51.62
+  },
+  {
+   "file": "34_pat193_rec_193_1b2_Al_mc_AKGC417L_w12-17_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9837,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 49.32
+  },
+  {
+   "file": "35_pat195_rec_195_1b1_Pl_sc_Litt3200_w12-17_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9821,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 68.51
+  },
+  {
+   "file": "36_pat198_rec_198_1b5_Pr_mc_AKGC417L_w0-5_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9715,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 46.11
+  },
+  {
+   "file": "37_pat201_rec_201_1b1_Al_sc_Meditron_w12-17_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.8839,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 51.04
+  },
+  {
+   "file": "38_pat204_rec_204_2b5_Al_mc_AKGC417L_w2-7_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9713,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 43.51
+  },
+  {
+   "file": "39_pat206_rec_206_1b1_Pl_sc_Meditron_w5-10_w.wav",
+   "sr": 16000,
+   "dur": 6.0,
+   "band_frac_100_2000": 0.9879,
+   "hi_frac_2000_8000": 0.0,
+   "band_db_rel": 69.06
+  }
+ ]
+}

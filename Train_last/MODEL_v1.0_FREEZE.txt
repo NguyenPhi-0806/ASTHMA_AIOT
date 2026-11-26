@@ -1,0 +1,26 @@
+ASTHMA AI TINYML — MODEL v1.0 FROZEN (30/08)
+Không retrain / không thay file trong Train_last nếu không có: dataset mới,
+lỗi methodology, bug preprocessing/quantization, hoặc domain gap đã xác minh.
+
+DSP: 16000Hz / 5.0s / 80000 mẫu / bandpass 100-2000Hz order 5 (SOS)
+     / pre-emphasis 0.97 / mel 64x129 Slaney top_db 80 / norm [-80,0]
+Model: DS-CNN 4-block + GAP + SpecAugment, CE + class_weight(Y_orig),
+       oversample Wheeze x8, checkpoint val_loss. Params ~367KB keras.
+INT8: full-int8, calibrate train+val 150/lớp (pipeline mới: TRAIN-only 200/lớp).
+
+TEST (513 mẫu, argmax — số nghiệm thu):
+  Acc=89.08% (mục tiêu >=85%) | loss=0.2650 | bal_acc=0.8469 | Brier=0.1628
+  Normal : P=0.9250 R=0.8186 | sens=0.8186 spec=0.9477 | PR-AUC=0.9388
+  Cough  : P=1.0000 R=1.0000 | sens=1.0000 spec=1.0000 | PR-AUC=1.0000
+  Wheeze : P=0.4875 R=0.7222 F1=0.5821 | sens=0.7222 spec=0.9107 | PR-AUC=0.6241
+Threshold (chốt trên VAL): t_alert=0.10 | t_confirm=None (VAL max P=66%<80%)
+Rule: argmax mặc định; SUSPECTED khi debounce 2/3 p_wheeze>=0.10 + cooldown 30s;
+      UNCERTAIN khi max<0.4. Xem ai_decision.h.
+
+Files:
+  models/Asthma_3Class_Model.keras (367,565 bytes)
+  models/Asthma_3Class_Int8.tflite (45,872 bytes)
+  esp32_headers/Asthma_Model.h + ai_config.h + ai_decision.h
+  reports/training_log.csv + Model_Evaluation_Report.png + 3_Class_Spectrogram_Comparison.png
+Thiếu cần bổ sung: models/test_results.json + models/wheeze_threshold.json (lấy từ
+Colab lần chạy 89%), số Delta INT8 đo trên tập test.

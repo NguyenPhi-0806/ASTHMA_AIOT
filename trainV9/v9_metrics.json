@@ -1,0 +1,53 @@
+{
+ "platt": [
+  0.7010284662246704,
+  0.23787225782871246
+ ],
+ "val_icbhi": {
+  "n": 942,
+  "wheeze_auc": 0.8784,
+  "T0.1665": {
+   "recall": 0.9226,
+   "precision": 0.5239,
+   "n_flag": 523
+  },
+  "T0.3132": {
+   "recall": 0.8384,
+   "precision": 0.6484,
+   "n_flag": 384
+  },
+  "normal_recall": 0.9163,
+  "wheeze_recall": 0.5758
+ },
+ "test_icbhi": {
+  "n": 2628,
+  "wheeze_auc": 0.7849,
+  "T0.1665": {
+   "recall": 0.8176,
+   "precision": 0.5706,
+   "n_flag": 1642
+  },
+  "T0.3132": {
+   "recall": 0.7051,
+   "precision": 0.6639,
+   "n_flag": 1217
+  },
+  "normal_recall": 0.892,
+  "wheeze_recall": 0.5122
+ },
+ "test_board": {
+  "n": 69,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 1
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "normal_recall": 0.6286,
+  "cough_recall": 0.8824
+ }
+}

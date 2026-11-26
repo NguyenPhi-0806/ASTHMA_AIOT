@@ -1,0 +1,22 @@
+{
+ "header_file": {
+  "bytes": 659850,
+  "sha256": "94eb73144676c796361fa4c2ae0fd8088bb69561207ff2eacd102f44e3471f9a",
+  "md5": "77014179bc83d46ef88a9140229c72b8",
+  "crc32": "9ec29bbf"
+ },
+ "header_payload": {
+  "bytes": 104124,
+  "sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
+  "md5": "f666f8603550773a2499d43c53004fde",
+  "crc32": "b45f9136"
+ },
+ "tflite": {
+  "bytes": 104124,
+  "sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
+  "md5": "f666f8603550773a2499d43c53004fde",
+  "crc32": "b45f9136"
+ },
+ "payload_equals_tflite": true,
+ "n_diff_bytes": 0
+}

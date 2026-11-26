@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TaskConverter>
+  <m_sFileFrom>/home/nht/Downloads/github_H-Thanh0603/AI_Train/Bao_cao_huan_luyen_AI_Asthma_ESP32.docx</m_sFileFrom>
+  <m_sFileTo>/home/nht/Downloads/github_H-Thanh0603/AI_Train/report_build/Bao_cao_huan_luyen_AI_Asthma_ESP32.pdf</m_sFileTo>
+  <m_nFormatFrom>65</m_nFormatFrom>
+  <m_nFormatTo>513</m_nFormatTo>
+  <m_nSaveType>0</m_nSaveType>
+  <m_bFromTemplate>0</m_bFromTemplate>
+  <m_bPassword>0</m_bPassword>
+</TaskConverter>

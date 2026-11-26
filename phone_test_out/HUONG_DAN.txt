@@ -1,0 +1,33 @@
+BỘ FILE TEST LOA ĐIỆN THOẠI  ->  MIC INMP441
+============================================
+
+Cần làm: phát từng file này từ ĐIỆN THOẠI ra LOA điện thoại,
+đặt board ESP32-S3 (mic INMP441) cách điện thoại 20 cm, hướng mic về loa.
+Mỗi file đúng 5 giây — khớp cửa sổ thu của board, không thừa không thiếu.
+
+--- PHẦN 1: QUÉT TẦN (để biết loa điện thoại có tái tạo được 100-500 Hz không) ---
+sweep_1_100-200Hz.wav    4 tần: 100, 125, 160, 200 Hz
+sweep_2_250-500Hz.wav    4 tần: 250, 315, 400, 500 Hz
+sweep_3_630-1250Hz.wav   4 tần: 630, 800, 1000, 1250 Hz
+sweep_4_1600-3150Hz.wav  4 tần: 1600, 2000, 2500, 3150 Hz
+sweep_5_4000-4000Hz.wav  1 tần: 4000 Hz
+
+Mỗi file: một tiếng bíp dài 0.9 giây cho từng tần, cách nhau 0.2 giây im lặng.
+=> Nếu nghe thấy tiếng bép bép đều nhau ở cả 5 file -> loa phát đủ dải.
+=> Nếu sweep_1 và sweep_2 NGHE RẤT NHỎ hoặc KHÔNG NGHE THẤY
+   -> loa điện thoại cũng không tái tạo được dải wheeze. Phải đổi cách.
+
+--- PHẦN 2: CLIP WHEEZE THẬT (để xem model có nhận ra khi loa điện thoại phát) ---
+Mỗi clip có 2 bản: _orig (nguyên bản) và _x<gain> (tăng âm lượng, không méo dạng).
+03_pat107      — clip có 99.1% năng lượng ở 100-500 Hz
+13_pat133      — clip có phổ trải rộng hơn, 58.6% ở 100-500 Hz
+10_pat122, 25_pat161, 32_pat180, 34_pat193 — 4 clip khác
+
+--- CÁCH LÀM ---
+1. Chép tất cả file vào điện thoại.
+2. Mở âm lượng điện thoại LÊN TỐI ĐA.
+3. Đặt điện thoại cạnh board, loa cách mic 20 cm.
+4. Báo tôi "đã chép xong" -> tôi sẽ chạy lệnh chờ từng file,
+   bạn chỉ cần bấm phát khi tôi báo.
+
+Phòng phải YÊN TĨNH (không nói chuyện, không quạt, không điều hòa).

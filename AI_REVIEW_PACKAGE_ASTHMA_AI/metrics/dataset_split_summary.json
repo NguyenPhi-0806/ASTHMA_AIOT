@@ -1,0 +1,154 @@
+{
+  "v9_dataset_summary": {
+    "total_windows": 11803,
+    "splits": {
+      "test": {
+        "total": 2697,
+        "sources": {
+          "board": {
+            "patient_count": 65,
+            "normal_count": 35,
+            "cough_count": 34,
+            "wheeze_count": 0,
+            "total_windows": 69
+          },
+          "icbhi": {
+            "patient_count": 24,
+            "normal_count": 1482,
+            "cough_count": 0,
+            "wheeze_count": 1146,
+            "total_windows": 2628
+          }
+        }
+      },
+      "train": {
+        "total": 8164,
+        "sources": {
+          "board": {
+            "patient_count": 260,
+            "normal_count": 244,
+            "cough_count": 294,
+            "wheeze_count": 0,
+            "total_windows": 538
+          },
+          "icbhi": {
+            "patient_count": 76,
+            "normal_count": 6033,
+            "cough_count": 0,
+            "wheeze_count": 1593,
+            "total_windows": 7626
+          }
+        }
+      },
+      "val": {
+        "total": 942,
+        "sources": {
+          "icbhi": {
+            "patient_count": 18,
+            "normal_count": 645,
+            "cough_count": 0,
+            "wheeze_count": 297,
+            "total_windows": 942
+          }
+        }
+      }
+    }
+  },
+  "v10_dataset_summary": {
+    "total_windows": 19642,
+    "splits": {
+      "test": {
+        "total": 3601,
+        "sources": {
+          "board": {
+            "patient_count": 65,
+            "normal_count": 29,
+            "cough_count": 41,
+            "wheeze_count": 0,
+            "total_windows": 70
+          },
+          "coughvid": {
+            "patient_count": 74,
+            "normal_count": 0,
+            "cough_count": 105,
+            "wheeze_count": 0,
+            "total_windows": 105
+          },
+          "icbhi": {
+            "patient_count": 23,
+            "normal_count": 1653,
+            "cough_count": 0,
+            "wheeze_count": 867,
+            "total_windows": 2520
+          },
+          "sprsound": {
+            "patient_count": 41,
+            "normal_count": 810,
+            "cough_count": 0,
+            "wheeze_count": 96,
+            "total_windows": 906
+          }
+        }
+      },
+      "train": {
+        "total": 14092,
+        "sources": {
+          "board": {
+            "patient_count": 260,
+            "normal_count": 256,
+            "cough_count": 280,
+            "wheeze_count": 0,
+            "total_windows": 536
+          },
+          "coughvid": {
+            "patient_count": 211,
+            "normal_count": 0,
+            "cough_count": 590,
+            "wheeze_count": 0,
+            "total_windows": 590
+          },
+          "icbhi": {
+            "patient_count": 78,
+            "normal_count": 5559,
+            "cough_count": 0,
+            "wheeze_count": 1719,
+            "total_windows": 7278
+          },
+          "sprsound": {
+            "patient_count": 158,
+            "normal_count": 5316,
+            "cough_count": 0,
+            "wheeze_count": 372,
+            "total_windows": 5688
+          }
+        }
+      },
+      "val": {
+        "total": 1949,
+        "sources": {
+          "coughvid": {
+            "patient_count": 54,
+            "normal_count": 0,
+            "cough_count": 71,
+            "wheeze_count": 0,
+            "total_windows": 71
+          },
+          "icbhi": {
+            "patient_count": 17,
+            "normal_count": 948,
+            "cough_count": 0,
+            "wheeze_count": 450,
+            "total_windows": 1398
+          },
+          "sprsound": {
+            "patient_count": 32,
+            "normal_count": 441,
+            "cough_count": 0,
+            "wheeze_count": 39,
+            "total_windows": 480
+          }
+        }
+      }
+    }
+  }
+}

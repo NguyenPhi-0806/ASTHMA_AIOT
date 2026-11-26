@@ -1,0 +1,4 @@
+# Dashboard runtime deps (pin theo he chay that 10/2026).
+PySide6==6.12.0
+paho-mqtt==2.1.0
+firebase-admin==7.8.0

@@ -1,0 +1,39 @@
+{
+  "status": "FROZEN",
+  "frozen_at": "2026-11-21T03:03:28+07:00",
+  "source_header": "ASTHMA_AIOT/firmware/main/ai_vad.h + Train_last/esp32_headers/ai_config.h",
+  "parameters": {
+    "AI_VAD_THRESH_rms": 0.035,
+    "AI_VAD_BLOCK_samples": 1600,
+    "AI_VAD_BLOCK_ms": 100,
+    "AI_VAD_NEED_consecutive": 4,
+    "AI_PRE_SEC": 1,
+    "AI_POST_SEC": 4
+  },
+  "rationale": "Nang tu 0.020 len 0.035 sau khi do nen phong yen tinh INMP441 thuc te (0.001-0.026) de dat 0% false VAD trigger trong phong yen tinh.",
+  "live_hardware_measurement": {
+    "duration_sec": 20,
+    "vad_thresh_firmware": 0.035,
+    "rms": {
+      "n": 3,
+      "min": 0.009,
+      "median": 0.012,
+      "mean": 0.01533,
+      "std": 0.0085,
+      "p95": 0.025,
+      "max": 0.025
+    },
+    "peak": {
+      "n": 3,
+      "min": 747.0,
+      "median": 847.0,
+      "mean": 1215.0,
+      "std": 725.72171,
+      "p95": 2051.0,
+      "max": 2051.0
+    },
+    "total_overruns": 3,
+    "n_exceed_vad_thresh": 0,
+    "false_vad_rate": 0.0
+  }
+}

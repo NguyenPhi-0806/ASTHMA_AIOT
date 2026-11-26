@@ -1,0 +1,113 @@
+{
+ "platt": [
+  0.622302234172821,
+  0.1929091066122055
+ ],
+ "val_icbhi": {
+  "n": 1398,
+  "wheeze_auc": 0.7813,
+  "T0.1665": {
+   "recall": 0.8933,
+   "precision": 0.411,
+   "n_flag": 978
+  },
+  "T0.3132": {
+   "recall": 0.6978,
+   "precision": 0.5377,
+   "n_flag": 584
+  },
+  "normal_recall": 0.9251,
+  "wheeze_recall": 0.4222
+ },
+ "test_icbhi": {
+  "n": 2520,
+  "wheeze_auc": 0.832,
+  "T0.1665": {
+   "recall": 0.9146,
+   "precision": 0.4703,
+   "n_flag": 1686
+  },
+  "T0.3132": {
+   "recall": 0.7982,
+   "precision": 0.6033,
+   "n_flag": 1147
+  },
+  "normal_recall": 0.9056,
+  "wheeze_recall": 0.5813
+ },
+ "val_sprsound": {
+  "n": 480,
+  "wheeze_auc": 0.8733,
+  "T0.1665": {
+   "recall": 0.5641,
+   "precision": 0.5238,
+   "n_flag": 42
+  },
+  "T0.3132": {
+   "recall": 0.3846,
+   "precision": 0.7143,
+   "n_flag": 21
+  },
+  "normal_recall": 1.0,
+  "wheeze_recall": 0.1795
+ },
+ "test_sprsound": {
+  "n": 906,
+  "wheeze_auc": 0.7739,
+  "T0.1665": {
+   "recall": 0.3646,
+   "precision": 0.443,
+   "n_flag": 79
+  },
+  "T0.3132": {
+   "recall": 0.1979,
+   "precision": 0.413,
+   "n_flag": 46
+  },
+  "normal_recall": 0.9938,
+  "wheeze_recall": 0.0625
+ },
+ "val_coughvid": {
+  "n": 71,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 2
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "cough_recall": 0.9577
+ },
+ "test_coughvid": {
+  "n": 105,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 3
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 1
+  },
+  "cough_recall": 0.9619
+ },
+ "test_board": {
+  "n": 70,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 4
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 2
+  },
+  "normal_recall": 0.7241,
+  "cough_recall": 0.8049
+ }
+}

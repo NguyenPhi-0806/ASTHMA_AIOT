@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-22T17:21:44.345099+00:00",
+  "generator": "tools/gen_static_parity_header.py",
+  "runtime": "ai_edge_litert(BUILTIN_REF)",
+  "model_id": "v15_qfriendly_qat_int8",
+  "model_sha256": "1dc2003930c8dfac3c9daba40031446c79947cd4145818d389cc666fb53bd362",
+  "model_bytes": 78312,
+  "platt": {
+    "a": 2.2071,
+    "b": -0.0797
+  },
+  "input_encoding": "uint8_to_float32_div_255",
+  "n_samples": 6,
+  "samples": [
+    {
+      "id": 0,
+      "dataset_index": 2031,
+      "true_class": 0,
+      "class_name": "Normal",
+      "source": "icbhi",
+      "patient": "p135",
+      "split": "test",
+      "input_sha256": "c9bf75a3ca89c1476b03d8a381eb0d0e64aad8991e757b5d96b914a507c14502",
+      "ref_softmax": [
+        0.71875,
+        0.0546875,
+        0.23046875
+      ],
+      "ref_raw_wheeze": 0.2734375,
+      "ref_cal_wheeze": 0.0965123348814817,
+      "ref_fused_prob": [
+        0.649381759303935,
+        0.04940948168616897,
+        0.0965123348814817
+      ],
+      "ref_argmax": 0
+    },
+    {
+      "id": 1,
+      "dataset_index": 5555,
+      "true_class": 0,
+      "class_name": "Normal",
+      "source": "icbhi",
+      "patient": "p186",
+      "split": "test",
+      "input_sha256": "2c174dc6eabcabec6d04355995c69eab93c02381eea476cb55d1f43d7b0ab377",
+      "ref_softmax": [
+        0.7421875,
+        0.0546875,
+        0.203125
+      ],
+      "ref_raw_wheeze": 0.2421875,
+      "ref_cal_wheeze": 0.06930649152751156,
+      "ref_fused_prob": [
+        0.690749088319425,
+        0.05089730124458921,
+        0.06930649152751156
+      ],
+      "ref_argmax": 0
+    },
+    {
+      "id": 2,
+      "dataset_index": 11781,
+      "true_class": 1,
+      "class_name": "Cough",
+      "source": "board",
+      "patient": "bcough_166",
+      "split": "test",
+      "input_sha256": "2b05b46753cab1a06818bc6f1398ee72b6a16bf1fe418183118907b6039282f1",
+      "ref_softmax": [
+        0.2421875,
+        0.7109375,
+        0.046875
+      ],
+      "ref_raw_wheeze": 0.0390625,
+      "ref_cal_wheeze": 0.0007854392660540138,
+      "ref_fused_prob": [
+        0.24199727642775254,
+        0.7103791017717898,
+        0.0007854392660540138
+      ],
+      "ref_argmax": 1
+    },
+    {
+      "id": 3,
+      "dataset_index": 12301,
+      "true_class": 1,
+      "class_name": "Cough",
+      "source": "coughvid",
+      "patient": "cvK8QeHIukfghK4kOQx8LnffbLWP12",
+      "split": "test",
+      "input_sha256": "9fdc477bfd4fcbc610bca1907b0f64fa377cec7f2824d9a4274b51b75a458885",
+      "ref_softmax": [
+        0.0703125,
+        0.875,
+        0.0546875
+      ],
+      "ref_raw_wheeze": 0.03125,
+      "ref_cal_wheeze": 0.0004716256997554823,
+      "ref_fused_prob": [
+        0.07027933881798594,
+        0.874587327512714,
+        0.0004716256997554823
+      ],
+      "ref_argmax": 1
+    },
+    {
+      "id": 4,
+      "dataset_index": 8420,
+      "true_class": 2,
+      "class_name": "Wheeze",
+      "source": "icbhi",
+      "patient": "p116",
+      "split": "test",
+      "input_sha256": "a1e9fb824ca4e490cd6420a6126d167bdec559787c3ebd8330c708e3c6193fd0",
+      "ref_softmax": [
+        0.1875,
+        0.03515625,
+        0.77734375
+      ],
+      "ref_raw_wheeze": 0.7578125,
+      "ref_cal_wheeze": 0.9196788412974711,
+      "ref_fused_prob": [
+        0.015060217256724164,
+        0.0028237907356357807,
+        0.9196788412974711
+      ],
+      "ref_argmax": 2
+    },
+    {
+      "id": 5,
+      "dataset_index": 10290,
+      "true_class": 2,
+      "class_name": "Wheeze",
+      "source": "icbhi",
+      "patient": "p195",
+      "split": "test",
+      "input_sha256": "f8ce89ce9d95de7603e4b331c8978fe997f9d7fa9f5755d1572b12ac614371cd",
+      "ref_softmax": [
+        0.6640625,
+        0.0625,
+        0.27734375
+      ],
+      "ref_raw_wheeze": 0.3203125,
+      "ref_cal_wheeze": 0.14928995829404498,
+      "ref_fused_prob": [
+        0.5649246370703608,
+        0.05316937760662219,
+        0.14928995829404498
+      ],
+      "ref_argmax": 0
+    }
+  ]
+}

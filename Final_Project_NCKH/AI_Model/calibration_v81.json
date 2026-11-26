@@ -1,0 +1,43 @@
+{
+ "version": "v8.1-final",
+ "date": "2026-10-31",
+ "seed": 42,
+ "protocol": "epochs 100, checkpoint val wheeze-AUC, train tat ca tru 12.5% group val",
+ "platt_a": 0.6882917058301934,
+ "platt_b": -1.6923768227090477,
+ "ece_val_before": 0.1598,
+ "ece_val_after": 0.0112,
+ "thresholds_raw": {
+  "T_OLD": 0.5100000000000001,
+  "T_NEW": 0.5500000000000002
+ },
+ "anchors": {
+  "T_ALERT": {
+   "raw": 0.4,
+   "calibrated": 0.1222,
+   "val_recall": 0.9286,
+   "val_spec": 0.7425
+  },
+  "T_CONFIRM": {
+   "raw": 0.7,
+   "calibrated": 0.248,
+   "val_recall": 0.7605,
+   "val_spec": 0.8544
+  },
+  "T_OLD": {
+   "raw": 0.5100000000000001,
+   "calibrated": 0.1591,
+   "val_recall": 0.9034,
+   "val_spec": 0.774
+  },
+  "T_NEW": {
+   "raw": 0.5500000000000002,
+   "calibrated": 0.1745,
+   "val_recall": 0.8908,
+   "val_spec": 0.7883
+  }
+ },
+ "val_wheeze_auc": 0.9034,
+ "n_train": 7950,
+ "n_val": 1570
+}

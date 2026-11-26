@@ -1,0 +1,292 @@
+{
+ "summary": {
+  "replay_results_D20.csv": {
+   "n": 38,
+   "offline_ge_alert": 31,
+   "offline_ge_confirm": 28,
+   "offline_median": 0.689,
+   "board_median_q_ok": 0.0513,
+   "board_max_q_ok": 0.2593,
+   "n_board_ge_alert": 0,
+   "median_offline_minus_board": 0.6377
+  },
+  "replay_results_D5_vol15.csv": {
+   "n": 38,
+   "offline_ge_alert": 31,
+   "offline_ge_confirm": 28,
+   "offline_median": 0.689,
+   "board_median_q_ok": 0.048,
+   "board_max_q_ok": 0.2654,
+   "n_board_ge_alert": 0,
+   "median_offline_minus_board": 0.641
+  }
+ },
+ "pairs": [
+  {
+   "file": "00_pat103_rec_103_2b2_Ar_mc_LittC2SE_w7-12_w.wav",
+   "offline_p": 0.0734,
+   "board_p": 0.0427,
+   "board_q": 0,
+   "pcm_peak": 1557
+  },
+  {
+   "file": "01_pat104_rec_104_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "offline_p": 0.7159,
+   "board_p": 0.0559,
+   "board_q": 0,
+   "pcm_peak": 1741
+  },
+  {
+   "file": "02_pat106_rec_106_2b1_Pr_mc_LittC2SE_w7-12_w.wav",
+   "offline_p": 0.9442,
+   "board_p": 0.0517,
+   "board_q": 0,
+   "pcm_peak": 1637
+  },
+  {
+   "file": "03_pat107_rec_107_3p2_Ar_mc_AKGC417L_w0-5_w.wav",
+   "offline_p": 0.9538,
+   "board_p": 0.0809,
+   "board_q": 0,
+   "pcm_peak": 1533
+  },
+  {
+   "file": "05_pat112_rec_112_1p1_Pl_sc_Litt3200_w22-27_w.wav",
+   "offline_p": 0.9983,
+   "board_p": 0.0261,
+   "board_q": 0,
+   "pcm_peak": 1360
+  },
+  {
+   "file": "06_pat114_rec_114_1b4_Pl_mc_AKGC417L_w2-7_w.wav",
+   "offline_p": 0.9768,
+   "board_p": 0.0075,
+   "board_q": 0,
+   "pcm_peak": 1446
+  },
+  {
+   "file": "07_pat116_rec_116_1b2_Pl_sc_Meditron_w5-10_w.wav",
+   "offline_p": 0.9163,
+   "board_p": 0.0648,
+   "board_q": 0,
+   "pcm_peak": 1294
+  },
+  {
+   "file": "08_pat117_rec_117_1b3_Tc_mc_LittC2SE_w10-15_w.wav",
+   "offline_p": 0.3775,
+   "board_p": 0.0988,
+   "board_q": 0,
+   "pcm_peak": 840
+  },
+  {
+   "file": "09_pat118_rec_118_1b1_Ar_sc_Litt3200_w5-10_w.wav",
+   "offline_p": 0.9706,
+   "board_p": 0.032,
+   "board_q": 0,
+   "pcm_peak": 1869
+  },
+  {
+   "file": "10_pat122_rec_122_2b1_Tc_mc_LittC2SE_w2-7_w.wav",
+   "offline_p": 0.467,
+   "board_p": 0.0093,
+   "board_q": 0,
+   "pcm_peak": 1531
+  },
+  {
+   "file": "11_pat124_rec_124_1b1_Ar_sc_Litt3200_w2-7_w.wav",
+   "offline_p": 0.9387,
+   "board_p": 0.0265,
+   "board_q": 0,
+   "pcm_peak": 3002
+  },
+  {
+   "file": "12_pat130_rec_130_1p3_Pl_mc_AKGC417L_w5-10_w.wav",
+   "offline_p": 0.6869,
+   "board_p": 0.0644,
+   "board_q": 0,
+   "pcm_peak": 1944
+  },
+  {
+   "file": "13_pat133_rec_133_3p2_Al_mc_AKGC417L_w15-20_w.wav",
+   "offline_p": 0.6907,
+   "board_p": 0.0506,
+   "board_q": 0,
+   "pcm_peak": 1471
+  },
+  {
+   "file": "14_pat138_rec_138_1p2_Pr_mc_AKGC417L_w0-5_w.wav",
+   "offline_p": 0.5774,
+   "board_p": 0.1168,
+   "board_q": 0,
+   "pcm_peak": 1351
+  },
+  {
+   "file": "15_pat139_rec_139_1b1_Pl_sc_Litt3200_w0-5_w.wav",
+   "offline_p": 0.6874,
+   "board_p": 0.0349,
+   "board_q": 0,
+   "pcm_peak": 1375
+  },
+  {
+   "file": "16_pat140_rec_140_2b3_Tc_mc_LittC2SE_w5-10_w.wav",
+   "offline_p": 0.8077,
+   "board_p": 0.0318,
+   "board_q": 0,
+   "pcm_peak": 2187
+  },
+  {
+   "file": "17_pat141_rec_141_1b2_Pr_mc_LittC2SE_w2-7_w.wav",
+   "offline_p": 0.2744,
+   "board_p": 0.046,
+   "board_q": 0,
+   "pcm_peak": 1389
+  },
+  {
+   "file": "18_pat146_rec_146_8p3_Lr_mc_AKGC417L_w7-12_w.wav",
+   "offline_p": 0.5491,
+   "board_p": 0.2654,
+   "board_q": 0,
+   "pcm_peak": 1628
+  },
+  {
+   "file": "19_pat147_rec_147_2b3_Pl_mc_AKGC417L_w12-17_w.wav",
+   "offline_p": 0.5549,
+   "board_p": 0.0773,
+   "board_q": 0,
+   "pcm_peak": 1324
+  },
+  {
+   "file": "20_pat149_rec_149_1b1_Al_sc_Meditron_w15-20_w.wav",
+   "offline_p": 0.336,
+   "board_p": 0.0182,
+   "board_q": 0,
+   "pcm_peak": 1311
+  },
+  {
+   "file": "22_pat156_rec_156_2b3_Pl_mc_AKGC417L_w15-20_w.wav",
+   "offline_p": 0.679,
+   "board_p": 0.1154,
+   "board_q": 0,
+   "pcm_peak": 1701
+  },
+  {
+   "file": "23_pat158_rec_158_1p3_Ll_mc_AKGC417L_w0-5_w.wav",
+   "offline_p": 0.8239,
+   "board_p": 0.0466,
+   "board_q": 0,
+   "pcm_peak": 1297
+  },
+  {
+   "file": "24_pat160_rec_160_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "offline_p": 0.4453,
+   "board_p": 0.096,
+   "board_q": 0,
+   "pcm_peak": 1224
+  },
+  {
+   "file": "25_pat161_rec_161_1b1_Al_sc_Meditron_w0-5_w.wav",
+   "offline_p": 0.254,
+   "board_p": 0.0067,
+   "board_q": 0,
+   "pcm_peak": 1523
+  },
+  {
+   "file": "26_pat162_rec_162_1b2_Ar_mc_AKGC417L_w5-10_w.wav",
+   "offline_p": 0.2856,
+   "board_p": 0.0936,
+   "board_q": 0,
+   "pcm_peak": 1592
+  },
+  {
+   "file": "27_pat170_rec_170_1b4_Ar_mc_AKGC417L_w2-7_w.wav",
+   "offline_p": 0.2089,
+   "board_p": 0.1024,
+   "board_q": 0,
+   "pcm_peak": 1437
+  },
+  {
+   "file": "28_pat172_rec_172_1b4_Tc_mc_AKGC417L_w7-12_w.wav",
+   "offline_p": 0.8665,
+   "board_p": 0.1161,
+   "board_q": 0,
+   "pcm_peak": 1172
+  },
+  {
+   "file": "29_pat175_rec_175_1b1_Al_sc_Litt3200_w12-17_w.wav",
+   "offline_p": 0.8481,
+   "board_p": 0.016,
+   "board_q": 0,
+   "pcm_peak": 1708
+  },
+  {
+   "file": "30_pat177_rec_177_1b2_Pr_mc_AKGC417L_w15-20_w.wav",
+   "offline_p": 0.6523,
+   "board_p": 0.0111,
+   "board_q": 0,
+   "pcm_peak": 1382
+  },
+  {
+   "file": "31_pat178_rec_178_1b6_Ll_mc_AKGC417L_w15-20_w.wav",
+   "offline_p": 0.3589,
+   "board_p": 0.0145,
+   "board_q": 0,
+   "pcm_peak": 1237
+  },
+  {
+   "file": "32_pat180_rec_180_1b4_Lr_mc_AKGC417L_w2-7_w.wav",
+   "offline_p": 0.6259,
+   "board_p": 0.048,
+   "board_q": 0,
+   "pcm_peak": 895
+  },
+  {
+   "file": "33_pat192_rec_192_2b1_Ar_mc_LittC2SE_w2-7_w.wav",
+   "offline_p": 0.9418,
+   "board_p": 0.008,
+   "board_q": 0,
+   "pcm_peak": 1584
+  },
+  {
+   "file": "34_pat193_rec_193_1b2_Al_mc_AKGC417L_w12-17_w.wav",
+   "offline_p": 0.9817,
+   "board_p": 0.0256,
+   "board_q": 0,
+   "pcm_peak": 1374
+  },
+  {
+   "file": "35_pat195_rec_195_1b1_Pl_sc_Litt3200_w12-17_w.wav",
+   "offline_p": 0.1537,
+   "board_p": 0.0484,
+   "board_q": 0,
+   "pcm_peak": 1606
+  },
+  {
+   "file": "36_pat198_rec_198_1b5_Pr_mc_AKGC417L_w0-5_w.wav",
+   "offline_p": 0.9297,
+   "board_p": 0.0822,
+   "board_q": 0,
+   "pcm_peak": 1783
+  },
+  {
+   "file": "37_pat201_rec_201_1b1_Al_sc_Meditron_w12-17_w.wav",
+   "offline_p": 0.8476,
+   "board_p": 0.3333,
+   "board_q": 1,
+   "pcm_peak": 0
+  },
+  {
+   "file": "38_pat204_rec_204_2b5_Al_mc_AKGC417L_w2-7_w.wav",
+   "offline_p": 0.9047,
+   "board_p": 0.0332,
+   "board_q": 1,
+   "pcm_peak": 1573
+  },
+  {
+   "file": "39_pat206_rec_206_1b1_Pl_sc_Meditron_w5-10_w.wav",
+   "offline_p": 0.9768,
+   "board_p": 0.0717,
+   "board_q": 1,
+   "pcm_peak": 1668
+  }
+ ]
+}

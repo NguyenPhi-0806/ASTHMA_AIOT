@@ -1,0 +1,74 @@
+{
+ "best_epoch": 39,
+ "platt": [
+  2.1993166383205747,
+  -0.4706007558531495
+ ],
+ "val_icbhi": {
+  "n": 2241,
+  "wheeze_auc": 0.8804,
+  "recall_T0.1665": 0.8482,
+  "precision_T0.1665": 0.5841,
+  "n_flag_T0.1665": 880,
+  "recall_T0.3132": 0.7904,
+  "precision_T0.3132": 0.7713,
+  "n_flag_T0.3132": 621,
+  "normal_recall": 0.9364,
+  "wheeze_recall": 0.7624,
+  "head_mismatch": 64
+ },
+ "test_board": {
+  "n": 69,
+  "recall_T0.1665": 0.0,
+  "precision_T0.1665": 0.0,
+  "n_flag_T0.1665": 1,
+  "recall_T0.3132": 0.0,
+  "precision_T0.3132": 0.0,
+  "n_flag_T0.3132": 1,
+  "normal_recall": 0.7059,
+  "cough_recall": 0.8857,
+  "head_mismatch": 0
+ },
+ "test_coughvid": {
+  "n": 99,
+  "recall_T0.1665": 0.0,
+  "precision_T0.1665": 0.0,
+  "n_flag_T0.1665": 3,
+  "recall_T0.3132": 0.0,
+  "precision_T0.3132": 0.0,
+  "n_flag_T0.3132": 2,
+  "cough_recall": 0.9394,
+  "head_mismatch": 0
+ },
+ "tflite": {
+  "bytes": 175500,
+  "ops": [
+   "ADD",
+   "CONV_2D",
+   "DEPTHWISE_CONV_2D",
+   "FULLY_CONNECTED",
+   "LOGISTIC",
+   "MAX_POOL_2D",
+   "MEAN",
+   "MUL",
+   "SOFTMAX"
+  ],
+  "unsupported_tflm_ops": [],
+  "in_shape": [
+   1,
+   64,
+   129,
+   1
+  ],
+  "out_shapes": [
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    3
+   ]
+  ]
+ }
+}

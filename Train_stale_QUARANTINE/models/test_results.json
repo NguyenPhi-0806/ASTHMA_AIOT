@@ -1,0 +1,62 @@
+{
+  "test_accuracy": 0.8362573385238647,
+  "test_loss": 0.32164105772972107,
+  "confusion_matrix": [
+    [
+      154,
+      0,
+      72
+    ],
+    [
+      0,
+      233,
+      0
+    ],
+    [
+      12,
+      0,
+      42
+    ]
+  ],
+  "classification_report": {
+    "Normal": {
+      "precision": 0.927710843373494,
+      "recall": 0.6814159292035398,
+      "f1-score": 0.7857142857142857,
+      "support": 226.0
+    },
+    "Cough": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 233.0
+    },
+    "Wheeze": {
+      "precision": 0.3684210526315789,
+      "recall": 0.7777777777777778,
+      "f1-score": 0.5,
+      "support": 54.0
+    },
+    "accuracy": 0.8362573099415205,
+    "macro avg": {
+      "precision": 0.7653772986683576,
+      "recall": 0.8197312356604392,
+      "f1-score": 0.7619047619047619,
+      "support": 513.0
+    },
+    "weighted avg": {
+      "precision": 0.9016713205546099,
+      "recall": 0.8362573099415205,
+      "f1-score": 0.8529657477025898,
+      "support": 513.0
+    }
+  },
+  "using_synthetic": false,
+  "pr_auc": {
+    "Normal": 0.9299346958607481,
+    "Cough": 1.0,
+    "Wheeze": 0.5594307336691396
+  },
+  "balanced_accuracy": 0.8197312356604392,
+  "brier_score": 0.212308342336098
+}

@@ -1,0 +1,297 @@
+{
+  "val_icbhi": {
+    "n": 942,
+    "base_rate": 0.3153,
+    "mean_p_raw": 0.2646,
+    "mean_p_platt": 0.3153,
+    "ece_raw": 0.0643,
+    "ece_platt": 0.0254,
+    "brier_raw": 0.1312,
+    "brier_platt": 0.1262,
+    "reliability_platt": [
+      {
+        "bin": 0,
+        "lo": 0.0,
+        "hi": 0.0667,
+        "n": 272,
+        "mean_p": 0.0291,
+        "actual_rate": 0.0294
+      },
+      {
+        "bin": 1,
+        "lo": 0.0667,
+        "hi": 0.1333,
+        "n": 104,
+        "mean_p": 0.0964,
+        "actual_rate": 0.0962
+      },
+      {
+        "bin": 2,
+        "lo": 0.1333,
+        "hi": 0.2,
+        "n": 91,
+        "mean_p": 0.167,
+        "actual_rate": 0.1429
+      },
+      {
+        "bin": 3,
+        "lo": 0.2,
+        "hi": 0.2667,
+        "n": 63,
+        "mean_p": 0.2293,
+        "actual_rate": 0.1905
+      },
+      {
+        "bin": 4,
+        "lo": 0.2667,
+        "hi": 0.3333,
+        "n": 42,
+        "mean_p": 0.3019,
+        "actual_rate": 0.3571
+      },
+      {
+        "bin": 5,
+        "lo": 0.3333,
+        "hi": 0.4,
+        "n": 44,
+        "mean_p": 0.3646,
+        "actual_rate": 0.3409
+      },
+      {
+        "bin": 6,
+        "lo": 0.4,
+        "hi": 0.4667,
+        "n": 40,
+        "mean_p": 0.4338,
+        "actual_rate": 0.575
+      },
+      {
+        "bin": 7,
+        "lo": 0.4667,
+        "hi": 0.5333,
+        "n": 41,
+        "mean_p": 0.5013,
+        "actual_rate": 0.4634
+      },
+      {
+        "bin": 8,
+        "lo": 0.5333,
+        "hi": 0.6,
+        "n": 41,
+        "mean_p": 0.5667,
+        "actual_rate": 0.5366
+      },
+      {
+        "bin": 9,
+        "lo": 0.6,
+        "hi": 0.6667,
+        "n": 53,
+        "mean_p": 0.6303,
+        "actual_rate": 0.6415
+      },
+      {
+        "bin": 10,
+        "lo": 0.6667,
+        "hi": 0.7333,
+        "n": 36,
+        "mean_p": 0.6979,
+        "actual_rate": 0.6667
+      },
+      {
+        "bin": 11,
+        "lo": 0.7333,
+        "hi": 0.8,
+        "n": 24,
+        "mean_p": 0.7628,
+        "actual_rate": 0.7083
+      },
+      {
+        "bin": 12,
+        "lo": 0.8,
+        "hi": 0.8667,
+        "n": 23,
+        "mean_p": 0.8269,
+        "actual_rate": 0.7826
+      },
+      {
+        "bin": 13,
+        "lo": 0.8667,
+        "hi": 0.9333,
+        "n": 27,
+        "mean_p": 0.9039,
+        "actual_rate": 0.963
+      },
+      {
+        "bin": 14,
+        "lo": 0.9333,
+        "hi": 1.0,
+        "n": 41,
+        "mean_p": 0.9575,
+        "actual_rate": 1.0
+      }
+    ],
+    "ece_platt_bootstrap40_mean": 0.0437,
+    "ece_platt_bootstrap40_sd": 0.008
+  },
+  "test_icbhi": {
+    "n": 2628,
+    "base_rate": 0.4361,
+    "mean_p_raw": 0.3148,
+    "mean_p_platt": 0.3686,
+    "ece_raw": 0.1399,
+    "ece_platt": 0.084,
+    "brier_raw": 0.2036,
+    "brier_platt": 0.1883,
+    "reliability_platt": [
+      {
+        "bin": 0,
+        "lo": 0.0,
+        "hi": 0.0667,
+        "n": 448,
+        "mean_p": 0.0374,
+        "actual_rate": 0.1808
+      },
+      {
+        "bin": 1,
+        "lo": 0.0667,
+        "hi": 0.1333,
+        "n": 402,
+        "mean_p": 0.0971,
+        "actual_rate": 0.2239
+      },
+      {
+        "bin": 2,
+        "lo": 0.1333,
+        "hi": 0.2,
+        "n": 256,
+        "mean_p": 0.1663,
+        "actual_rate": 0.2461
+      },
+      {
+        "bin": 3,
+        "lo": 0.2,
+        "hi": 0.2667,
+        "n": 195,
+        "mean_p": 0.2323,
+        "actual_rate": 0.3179
+      },
+      {
+        "bin": 4,
+        "lo": 0.2667,
+        "hi": 0.3333,
+        "n": 160,
+        "mean_p": 0.2994,
+        "actual_rate": 0.3875
+      },
+      {
+        "bin": 5,
+        "lo": 0.3333,
+        "hi": 0.4,
+        "n": 127,
+        "mean_p": 0.3646,
+        "actual_rate": 0.3937
+      },
+      {
+        "bin": 6,
+        "lo": 0.4,
+        "hi": 0.4667,
+        "n": 115,
+        "mean_p": 0.4315,
+        "actual_rate": 0.487
+      },
+      {
+        "bin": 7,
+        "lo": 0.4667,
+        "hi": 0.5333,
+        "n": 123,
+        "mean_p": 0.4971,
+        "actual_rate": 0.5772
+      },
+      {
+        "bin": 8,
+        "lo": 0.5333,
+        "hi": 0.6,
+        "n": 121,
+        "mean_p": 0.5677,
+        "actual_rate": 0.5289
+      },
+      {
+        "bin": 9,
+        "lo": 0.6,
+        "hi": 0.6667,
+        "n": 107,
+        "mean_p": 0.6301,
+        "actual_rate": 0.5981
+      },
+      {
+        "bin": 10,
+        "lo": 0.6667,
+        "hi": 0.7333,
+        "n": 112,
+        "mean_p": 0.6993,
+        "actual_rate": 0.5804
+      },
+      {
+        "bin": 11,
+        "lo": 0.7333,
+        "hi": 0.8,
+        "n": 107,
+        "mean_p": 0.7652,
+        "actual_rate": 0.7757
+      },
+      {
+        "bin": 12,
+        "lo": 0.8,
+        "hi": 0.8667,
+        "n": 100,
+        "mean_p": 0.8326,
+        "actual_rate": 0.83
+      },
+      {
+        "bin": 13,
+        "lo": 0.8667,
+        "hi": 0.9333,
+        "n": 100,
+        "mean_p": 0.9027,
+        "actual_rate": 0.97
+      },
+      {
+        "bin": 14,
+        "lo": 0.9333,
+        "hi": 1.0,
+        "n": 155,
+        "mean_p": 0.9695,
+        "actual_rate": 1.0
+      }
+    ]
+  },
+  "test_board": {
+    "n": 69,
+    "base_rate": 0.0,
+    "mean_p_raw": 0.0019,
+    "mean_p_platt": 0.0066,
+    "ece_raw": 0.0019,
+    "ece_platt": 0.0066,
+    "brier_raw": 0.0001,
+    "brier_platt": 0.0007,
+    "reliability_platt": [
+      {
+        "bin": 0,
+        "lo": 0.0,
+        "hi": 0.0667,
+        "n": 68,
+        "mean_p": 0.0037,
+        "actual_rate": 0.0
+      },
+      {
+        "bin": 3,
+        "lo": 0.2,
+        "hi": 0.2667,
+        "n": 1,
+        "mean_p": 0.2027,
+        "actual_rate": 0.0
+      }
+    ]
+  },
+  "_note": "ECE 15 bin. Platt fit tren val => ECE val in-sample, ECE test out-of-sample. Bootstrap val resample cua so (khong theo cum ho so) => chi la chi bao do bat dinh."
+}

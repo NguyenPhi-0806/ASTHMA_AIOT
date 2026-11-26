@@ -1,0 +1,10 @@
+PASS C1 CI cu khac CI moi (phuong phap cu sai)  {"old": [0.0724, 0.2959], "new": [0.0764, 0.2904]}
+PASS C2 CI moi bao diem 0.1646  [0.0764,0.2904] point=0.1646
+PASS C2b CI cu cung chua diem (nen khong the phan biet bang diem, phai bang phuong phap)  [0.0724, 0.2959]
+PASS C3 tuong quan hai dau > 0.99 => khong phai bang chung doc lap  0.9993
+PASS C4 cung input => cung argmax (3 lan CHECK = 1 phieu)
+PASS C5 nguong theo quy tac (0.1432) khac firmware (0.34)  0.14319999516010284 vs 0.34
+PASS C6 offline 31/38 nhung board 0/38  off=31 board=0
+PASS C7 crosscheck tu choi khi chua nghe  can >= 30 va >= 50% so file
+
+TONG: PASS

@@ -1,0 +1,14 @@
+NGOAI KIEM TREN ASTHMA DETECTION DATASET V2 (Kaggle, 1211 file, chua tung qua train)
+Nguon: mohammedtawfikmusaed/asthma-detection-dataset-version-2 (22.05kHz/6s,
+resample 16kHz, cat cua so 5s, quality gate RMS 0.03, temperature T=0.783).
+Luu y: nhan dataset la BENH (asthma/COPD/...) khong phai AM THANH (wheeze/cough),
+nen chi healthy->Normal va asthma->Wheeze co ky vong ro rang; 3 lop con lai bao
+cao phan bo tham khao.
+
+healthy   (133 file): Normal 96.9% / Wheeze 3.1%   <- xuat sac, hon ca test chinh
+asthma    (288 file): Wheeze 62.9% / Normal 36.8%  <- dung huong (benh != am thanh)
+copd      (401 file): Normal 77.3% / Wheeze 22.7%  (crackle khong thuoc lop nao)
+pneumonia (285 file): Normal 62.9% / Wheeze 37.1%  (tuong tu)
+bronchial (104 file): Normal 80.6% / Wheeze 19.4%  (chi 62 win qua gate)
+Cough = 0.0% tren ca 5 lop (dataset nay khong co tieng ho) <- khong bao gia ho.
+Ket luan: model giu vung tren domain hoan toan moi; gap chinh van la Wheeze recall.

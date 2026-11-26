@@ -1,0 +1,39 @@
+{
+  "status": "FROZEN",
+  "frozen_at": "2026-11-21T03:03:28+07:00",
+  "source_header": "ASTHMA_AIOT/firmware/main/ai_dsp.h + Train_last/esp32_headers/ai_config.h",
+  "parameters": {
+    "AI_Q_MIN_RMS": 0.006,
+    "AI_Q_CLIP_AMP": 0.9765625,
+    "AI_Q_MAX_CLIP_RATIO": 0.005,
+    "AI_Q_BLOCK_SAMPLES": 256,
+    "AI_Q_BLOCK_MIN_MAV": 0.00061035,
+    "AI_Q_MIN_ACTIVE_RATIO": 0.01,
+    "branches": ["AI_Q_CLIPPING", "AI_Q_INACTIVE", "AI_Q_TOO_QUIET"],
+    "clipping_check": "enabled (AI_Q_CLIPPING, |pcm16| >= 32000 > 0.5%)",
+    "inactive_check": "enabled (AI_Q_INACTIVE, active 256-sample blocks with MAV >= 20/32768 < 1%)",
+    "spectral_rumble_noise_gate": "diagnostic-only (disabled for blocking after audit 03/11/2026 showed 30-90% false block on real coughs)"
+  },
+  "live_hardware_measurement": {
+    "rms_hot": {
+      "n": 8,
+      "min": 0.022,
+      "median": 0.0326,
+      "mean": 0.03356,
+      "std": 0.00893,
+      "p95": 0.0437,
+      "max": 0.0437
+    },
+    "floored_pct": {
+      "n": 8,
+      "min": 0.0,
+      "median": 0.0,
+      "mean": 0.0,
+      "std": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "false_wheeze_alerts": 0,
+    "n_checks": 8
+  }
+}

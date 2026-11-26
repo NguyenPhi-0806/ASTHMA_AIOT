@@ -1,0 +1,38 @@
+[
+ {
+  "file": "01.wav",
+  "label": "normal",
+  "h12k": 0.4,
+  "src": "rec_177_1b4_Lr_mc_AKGC417L_n0-5_n.wav"
+ },
+ {
+  "file": "02.wav",
+  "label": "wheeze",
+  "h12k": 41.1,
+  "src": "rec_178_1b6_Ll_mc_AKGC417L_w7-12_w.wav"
+ },
+ {
+  "file": "03.wav",
+  "label": "normal",
+  "h12k": 0.4,
+  "src": "rec_198_6p1_Al_mc_AKGC417L_n0-5_n.wav"
+ },
+ {
+  "file": "04.wav",
+  "label": "normal",
+  "h12k": 0.4,
+  "src": "rec_177_1b4_Lr_mc_AKGC417L_n2-7_n.wav"
+ },
+ {
+  "file": "05.wav",
+  "label": "wheeze",
+  "h12k": 39.9,
+  "src": "rec_178_1b6_Ll_mc_AKGC417L_w5-10_w.wav"
+ },
+ {
+  "file": "06.wav",
+  "label": "wheeze",
+  "h12k": 39.7,
+  "src": "rec_130_1p4_Tc_mc_AKGC417L_w0-5_w.wav"
+ }
+]

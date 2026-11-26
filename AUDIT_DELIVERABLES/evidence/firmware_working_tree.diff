@@ -1,0 +1,423 @@
+diff --git a/Final_Project_NCKH/Patient_Node/main/ai_dsp.h b/Final_Project_NCKH/Patient_Node/main/ai_dsp.h
+index add0d67..6f0ca1a 100644
+--- a/Final_Project_NCKH/Patient_Node/main/ai_dsp.h
++++ b/Final_Project_NCKH/Patient_Node/main/ai_dsp.h
+@@ -24,7 +24,15 @@
+ #define AI_SOS_SECTIONS 5
+ #define AI_FFT_N 1024
+ #define AI_FFT_BINS 513
+-#define AI_PAD 512
++#define AI_FRAME_BUF_LEN (AI_TOTAL_SAMPLES + AI_N_FFT)  // 80000+1024: mel co 2 dau zero nua cua so (center=True)
++#define AI_PAD 0  /* PARITY FIX 06/11/2026: truoc day 512.
++                   * Duong DSP train (tools/train_v9_clean.py -> dsp_utils.mel) KHONG pad: librosa
++                   * melspectrogram mac dinh center=True + pad_mode='constant' = nua cua so (512) moi dau.
++                   * Pad 512 CU that ra la center=True NHUNG offset 0 = center=False.
++                   * Ket qua do duoc (tools/dsp_parity): 12 khung dau = 0 nang luong trong 129 khung
++                   * -> 9.3% cua so vao model la im lang gia -> lech phan bo train/serve.
++                   * AI_PAD=0 va khung f lay tai (f*AI_HOP_LENGTH - AI_FFT_N/2) = center=True, hop dung 625.
++                   */
+ 
+ // b0 b1 b2 a0 a1 a2 (a0=1 chuan hoa). Gain da chuan hoa 0dB passband.
+ static const float AI_SOS[AI_SOS_SECTIONS][6] = {
+@@ -58,6 +66,7 @@ static float ai_fft_re[AI_FFT_N];
+ static float ai_fft_im[AI_FFT_N];
+ static float ai_sos_state[AI_SOS_SECTIONS][2];
+ static float *ai_sig_buf;  // 81024 float = 324KB (PSRAM tren ESP32)
++static float *ai_frame_buf;  // 81024 float = 324KB: ban sao da xu ly + 2 dau zero (khung center=True)
+ static unsigned long ai_dbg_fft_us;  // cong don de bao cao (host-test khong dung)
+ static unsigned long ai_dbg_mel_us;
+ 
+@@ -80,7 +89,9 @@ static inline int ai_dsp_init(void) {
+         ai_mel_fb = (float *)AI_DSP_ALLOC(sizeof(float) * AI_N_MELS * AI_FFT_BINS);
+     if (!ai_sig_buf)
+         ai_sig_buf = (float *)AI_DSP_ALLOC(sizeof(float) * (AI_TOTAL_SAMPLES + 2 * AI_PAD));
+-    if (!ai_mel_fb || !ai_sig_buf) return 0;  // het bo nho (PSRAM chua bat?)
++    if (!ai_frame_buf)
++        ai_frame_buf = (float *)AI_DSP_ALLOC(sizeof(float) * AI_FRAME_BUF_LEN);
++    if (!ai_mel_fb || !ai_sig_buf || !ai_frame_buf) return 0;  // het bo nho (PSRAM chua bat?)
+     for (n = 0; n < AI_FFT_N; n++)
+         ai_hann[n] = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)n / (float)AI_FFT_N);
+     float mel_pts[AI_N_MELS + 2];
+@@ -227,6 +238,9 @@ static inline void ai_mel_frame(const float *sig_padded, int off, float *e64) {
+ }
+ 
+ // Full chain tu PCM16 80000 mau -> mel dB [64][129]. Tra ve quality (van ghi mel de debug).
++// 06/11/2026: nho ma loi cua lan ai_process_pcm16 gan nhat, de main.ino in ra [Q] CODE=n
++// thay vi chi BAD_AUDIO chung chung (khong biet la TOO_QUIET hay CLIPPING).
++static int ai_last_quality = 0;
+ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_MELS][129]) {
+     static float frame_e[AI_N_MELS];
+     int i, f;
+@@ -242,7 +256,7 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
+     float *body = sig + AI_PAD;
+     ai_quality_t q = ai_quality_gate(body, AI_TOTAL_SAMPLES);
+     AI_TP("gate", t); t = AI_T0();
+-    if (q != AI_Q_OK) return q;  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
++    if (q != AI_Q_OK) { ai_last_quality = (int)q; return q; }  // shortcut: cua so quiet/clip bo DSP nang (~1-2s) trong MONITOR
+     ai_peak_normalize(body, AI_TOTAL_SAMPLES);
+     ai_sos_reset();
+     ai_sos_filter(body, AI_TOTAL_SAMPLES);
+@@ -257,9 +271,18 @@ static inline ai_quality_t ai_process_pcm16(const int16_t *pcm, float mel[AI_N_M
+         sig[AI_PAD + AI_TOTAL_SAMPLES + i] = 0.0f;
+     }
+     AI_TP("norm+sos+pre", t); t = AI_T0();
++    // FIX PARITY 06/11/2026: hop 625 KHONG chia het cho AI_PAD(=AI_FFT_N/2=512) nen phai chep
++    // toan bo tin hieu da xu ly vao vung nho ring co 2 dau zero, roi moi cat khung.
++    // Truoc day khung 0 bat dau tai 0 voi AI_PAD=512 thi khung 0..11 BI CAT CUT = 0 nang luong.
++    if (!ai_frame_buf) { ai_last_quality = (int)AI_Q_TOO_QUIET; return AI_Q_TOO_QUIET; }
++    {
++        const int P = AI_FFT_N / 2;
++        for (i = 0; i < AI_TOTAL_SAMPLES; i++) ai_frame_buf[P + i] = body[i];
++        for (i = 0; i < P; i++) { ai_frame_buf[i] = 0.0f; ai_frame_buf[P + AI_TOTAL_SAMPLES + i] = 0.0f; }
++    }
+     float peak = 0.0f;
+     for (f = 0; f < 129; f++) {
+-        ai_mel_frame(sig, f * AI_HOP_LENGTH, frame_e);
++        ai_mel_frame(ai_frame_buf, f * AI_HOP_LENGTH, frame_e);  /* center=True, hop 625 */
+         for (i = 0; i < AI_N_MELS; i++) {
+             if (frame_e[i] > peak) peak = frame_e[i];
+             mel[i][f] = frame_e[i];
+diff --git a/Final_Project_NCKH/Patient_Node/main/ai_infer.h b/Final_Project_NCKH/Patient_Node/main/ai_infer.h
+index 7850d97..adc0549 100644
+--- a/Final_Project_NCKH/Patient_Node/main/ai_infer.h
++++ b/Final_Project_NCKH/Patient_Node/main/ai_infer.h
+@@ -37,7 +37,8 @@ typedef enum {
+     AI_EV_SUSPECTED_WHEEZE = 3,
+     AI_EV_WHEEZE = 4,
+     AI_EV_UNCERTAIN = 5,
+-    AI_EV_BAD_AUDIO = 6
++    AI_EV_BAD_AUDIO = 6,
++    AI_EV_INFER_FAIL = 7   // 06/11/2026: TFLM Invoke()/IO loi -> KHONG duoc dung 1/3 nhu la ket qua
+ } ai_event_t;
+ 
+ typedef struct {
+@@ -81,7 +82,10 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
+ #ifdef ARDUINO
+     // Tren mach: con tro ai_tflm_f32_invoke la static theo TU (TU nay khong
+     // thay duoc ham that sau init) -> goi runner chung trong ai_tflm.cpp.
+-    if (!ai_tflm_run_float(tin_f, prob)) ai_tflm_f32_invoke(tin_f, prob);
++    // 06/11/2026: khi runner tra false nghia la Invoke()/IO loi. Truoc day no roi
++    // xuong stub ai_tflm_f32_invoke -> 1/3 (0.333) di thang vao ai_decide va median,
++    // khong ai biet. Gio tra AI_EV_INFER_FAIL de main.ino in ra va KHONG quyet dinh.
++    if (!ai_tflm_run_float(tin_f, prob)) return AI_EV_INFER_FAIL;
+ #else
+     ai_tflm_f32_invoke(tin_f, prob);  // host-test tiem fake qua con tro
+ #endif
+@@ -90,7 +94,7 @@ static inline ai_event_t ai_session_run(ai_session_t *s, const int16_t *pcm,
+     ai_mel_to_int8(mel_buf, AI_GLOBAL_MIN_DB, AI_GLOBAL_MAX_DB,
+                    AI_INPUT_SCALE, AI_INPUT_ZERO_POINT, tin);
+ #ifdef ARDUINO
+-    if (!ai_tflm_run_int8(tin, prob)) ai_tflm_invoke(tin, prob);
++    if (!ai_tflm_run_int8(tin, prob)) return AI_EV_INFER_FAIL;  // xem ghi chu o nhanh float
+ #else
+     ai_tflm_invoke(tin, prob);  // host-test tiem fake qua con tro
+ #endif
+diff --git a/Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp b/Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp
+index c88c0b4..3d12692 100644
+--- a/Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp
++++ b/Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp
+@@ -23,8 +23,12 @@ static TfLiteTensor *s_out_wz = nullptr;   // sigmoid wheeze [1,1] (model 2 dau
+ static uint32_t s_lat = 0;
+ static size_t s_used = 0;
+ static const char *s_err = "";
++// 06/11/2026: co bao Invoke() THANH CONG hay khong. Truoc day Invoke() loi van
++// tra true tu ai_tflm_run*/nen 1/3 di thang vao median -> fail-soft tham lang.
++static bool s_invoke_ok = false;
+ 
+ static void ai_tflm_f32_real(const float *in, float *prob_out) {
++    s_invoke_ok = false;
+     if (!s_interp || !s_in || !s_out || !s_out_wz) {
+         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
+         return;
+@@ -33,8 +37,9 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
+     uint32_t t0 = millis();
+     if (s_interp->Invoke() != kTfLiteOk) {
+         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
+-        return;
++        return;  // s_invoke_ok van = false
+     }
++    s_invoke_ok = true;
+     s_lat = millis() - t0;
+     // Model 2 dau ra doc lap: softmax 3 lop + sigmoid wheeze. Ghep thanh 1 vector
+     // 3 phan tong=1 de giu nguyen quyet dinh/debounce/OLED: p_wheeze giu nguyen,
+@@ -59,6 +64,7 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
+ 
+ #if !AI_USE_FLOAT_MODEL
+ static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
++    s_invoke_ok = false;
+     // model 2 dau ra chi deploy float32 -> int8 duong nay khong ho tro
+     // shortcut: int8 multi-task chua lam, nang len khi that su can ban int8
+     if (!s_interp || !s_in || !s_out || s_out_wz) {
+@@ -71,6 +77,7 @@ static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
+         prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
+         return;
+     }
++    s_invoke_ok = true;
+     s_lat = millis() - t0;
+     ai_int8_dequant(s_out->data.int8, AI_OUTPUT_SCALE, AI_OUTPUT_ZERO_POINT,
+                     AI_TEMPERATURE, prob_out);
+@@ -163,8 +170,12 @@ bool ai_tflm_run(const float *in585, float *prob_out) {
+     // se tran) -> bao uniform that bai ro rang thay vi ket qua rac.
+     (void)in585;
+     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
++    s_invoke_ok = false;
+ #endif
+-    return s_interp != nullptr;
++    // 06/11/2026: tra CA s_interp != null VA Invoke() thanh cong. Truoc day chi xet
++    // s_interp -> Invoke() loi van tra true -> 1/3 di vao ai_decide (0.333 > AI_UNCERTAIN_THR
++    // 0.10, gan T_ALERT 0.34) ma khong co canh bao nao.
++    return s_interp != nullptr && s_invoke_ok;
+ }
+ 
+ uint32_t ai_tflm_last_latency_ms(void) { return s_lat; }
+@@ -172,6 +183,27 @@ size_t ai_tflm_arena_used(void) { return s_used; }
+ int ai_tflm_model_bytes(void) { return (int)model_data_len; }
+ const char *ai_tflm_error(void) { return s_err; }
+ 
++// 06/11/2026: CRC32 (IEEE) cua toan bo model_data — de boot log doi chieu duoc voi
++// docs/release/model_manifest.json ma khong can SHA-256 (nang 140KB + thu vien).
++static uint32_t s_crc32 = 0;
++static bool s_crc_done = false;
++static uint32_t ai_crc32(const uint8_t *p, size_t n) {
++    uint32_t c = 0xFFFFFFFFu;
++    size_t i;
++    for (i = 0; i < n; i++) {
++        c ^= p[i];
++        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(c & 1u)));
++    }
++    return ~c;
++}
++uint32_t ai_tflm_model_crc32(void) {
++    if (!s_crc_done) {
++        s_crc32 = ai_crc32((const uint8_t *)model_data, (size_t)model_data_len);
++        s_crc_done = true;
++    }
++    return s_crc32;
++}
++
+ bool ai_tflm_is_ready(void) { return s_interp != nullptr; }
+ 
+ bool ai_tflm_run_float(const float *in, float *prob_out) {
+@@ -180,16 +212,18 @@ bool ai_tflm_run_float(const float *in, float *prob_out) {
+ #else
+     (void)in;
+     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
++    s_invoke_ok = false;
+ #endif
+-    return s_interp != nullptr;
++    return s_interp != nullptr && s_invoke_ok;  // xem ghi chu o ai_tflm_run()
+ }
+ 
+ bool ai_tflm_run_int8(const int8_t *in, float *prob_out) {
+ #if AI_USE_FLOAT_MODEL
+     (void)in;
+     prob_out[0] = prob_out[1] = prob_out[2] = 1.0f / 3.0f;
++    s_invoke_ok = false;
+ #else
+     ai_tflm_int8_real(in, prob_out);
+ #endif
+-    return s_interp != nullptr;
++    return s_interp != nullptr && s_invoke_ok;  // xem ghi chu o ai_tflm_run()
+ }
+diff --git a/Final_Project_NCKH/Patient_Node/main/ai_tflm.h b/Final_Project_NCKH/Patient_Node/main/ai_tflm.h
+index b8bbb37..68002f1 100644
+--- a/Final_Project_NCKH/Patient_Node/main/ai_tflm.h
++++ b/Final_Project_NCKH/Patient_Node/main/ai_tflm.h
+@@ -55,6 +55,7 @@ uint32_t ai_tflm_last_latency_ms(void);
+ size_t ai_tflm_arena_used(void);
+ int ai_tflm_model_bytes(void);
+ const char *ai_tflm_error(void);
++uint32_t ai_tflm_model_crc32(void);  // CRC32 IEEE cua model_data (doi chieu manifest)
+ // Duong chay CHUNG cho moi TU (dinh nghia 1 lan trong ai_tflm.cpp):
+ // con tro ai_tflm_invoke/_f32_invoke la static theo TU nen TU khac khong
+ // thay duoc ham that sau init — session THAT phai goi 2 ham nay.
+diff --git a/Final_Project_NCKH/Patient_Node/main/app_state.h b/Final_Project_NCKH/Patient_Node/main/app_state.h
+index 261bfd0..cdf30f0 100644
+--- a/Final_Project_NCKH/Patient_Node/main/app_state.h
++++ b/Final_Project_NCKH/Patient_Node/main/app_state.h
+@@ -40,6 +40,11 @@ typedef struct {
+     app_buttons_t prev_btn;       // de chi nhan canh len (chong giu nut lap lai)
+     int check_fill;                 // so khoi 1600 mau da gop (CHECK)
+     int16_t *check_buf;             // [AI_TOTAL_SAMPLES], PSRAM, main.ino cap
++    // 06/11/2026: con tro toi buffer PCM ma lan ai_session_run() GAN NHAT da dung
++    // (check_buf khi CHECK, vad.cap khi MONITOR). Lenh "dump" phai xuat buffer NAY,
++    // truoc day luon xuat vad.cap -> sau 1 lan CHECK, dump tra ve buffer VAD rong
++    // (toan 0) va khong doi chieu duoc.
++    const int16_t *last_pcm;
+     float mel[AI_N_MELS][129];      // scratch DSP dung chung
+     ai_vad_t vad;
+     ai_session_t session;
+@@ -50,6 +55,7 @@ static inline void app_ctx_init(app_ctx_t *c, int16_t *check_buf) {
+     memset(c, 0, sizeof(*c));
+     c->state = APP_IDLE;
+     c->check_buf = check_buf;
++    c->last_pcm = nullptr;
+     c->last_btn_ms = (uint32_t)0 - (uint32_t)APP_DEBOUNCE_MS;
+     ai_session_init(&c->session);
+     ai_vad_init(&c->vad, AI_VAD_THRESH);
+@@ -137,7 +143,16 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
+             for (int i = 0; i < 3; i++) {
+                 c->session.now_ms = now_ms + (uint32_t)i *
+                     ((uint32_t)AI_COOLDOWN_SEC * 1000UL + 1000UL);
++                c->last_pcm = c->check_buf;
+                 e = ai_session_run(&c->session, c->check_buf, c->mel);
++                // 06/11/2026: in ma quality gate + p_wheeze NGAY SAU tung lan chay, de
++                // replay_board.py doc duoc q va p du ket qua cuoi la NONE (vote3 chua du).
++                // Truoc day dong [AI] chi in khi co event -> mat thong tin khi NONE.
++                Serial.printf("[Q] i=%d CODE=%d EV=%d PW=%.4f PN=%.4f PC=%.4f\n", i,
++                              ai_last_quality, (int)e,
++                              (double)c->session.last_prob[2],
++                              (double)c->session.last_prob[0],
++                              (double)c->session.last_prob[1]);
+                 APP_YIELD();
+             }
+             c->check_fill = 0;
+@@ -158,6 +173,7 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
+         }
+         if (blk && ai_vad_feed(&c->vad, blk) == 1) {
+             c->session.now_ms = now_ms;
++            c->last_pcm = c->vad.cap;
+             ai_event_t e = ai_session_run(&c->session, c->vad.cap, c->mel);
+             if (e != AI_EV_NONE) c->last_event = e;
+             return e;
+diff --git a/Final_Project_NCKH/Patient_Node/main/main.ino b/Final_Project_NCKH/Patient_Node/main/main.ino
+index facc534..606c445 100644
+--- a/Final_Project_NCKH/Patient_Node/main/main.ino
++++ b/Final_Project_NCKH/Patient_Node/main/main.ino
+@@ -44,6 +44,7 @@ static const char *ev_name(ai_event_t e) {
+     case AI_EV_WHEEZE: return "WHEEZE";
+     case AI_EV_UNCERTAIN: return "UNCERTAIN";
+     case AI_EV_BAD_AUDIO: return "BAD_AUDIO";
++    case AI_EV_INFER_FAIL: return "INFER_FAIL";
+     default: return "-";
+   }
+ }
+@@ -101,7 +102,11 @@ void setup() {
+   Serial.begin(115200);
+   Serial.setTimeout(20);
+   delay(1000);
+-  Serial.println("ASTHMA AIoT - Patient Node v3.1 (model v8.1 + Platt 0.6883/-1.6924, T 0.1222/0.2480)");
++  // 06/11/2026: banner truoc day hard-code "model v8.1 + Platt 0.6883/-1.6924, T 0.1222/0.2480"
++  // -> sai hoan toan so voi firmware that (v9, Platt 0.7010/0.2379, T 0.3400/0.4650). In tu macro.
++  Serial.printf("ASTHMA AIoT - Patient Node v3.1 (Platt %.4f/%.4f, T_ALERT %.4f T_CONFIRM %.4f)\n",
++                (double)AI_PLATT_A, (double)AI_PLATT_B,
++                (double)AI_WHEEZE_T_ALERT, (double)AI_WHEEZE_T_CONFIRM);
+ 
+   pinMode(BTN_CHECK, INPUT_PULLUP);
+   pinMode(BTN_MONITOR, INPUT_PULLUP);
+@@ -161,8 +166,10 @@ void setup() {
+   Serial.printf("[DSP] %s\n", dsp_ok ? "OK: buffer PSRAM" : "FAIL: PSRAM malloc (BAD_AUDIO lien tuc)");
+   bool tflm_ok = ai_tflm_init();
+   if (tflm_ok) {
+-    Serial.printf("[TFLM] OK: model %d bytes, arena %u bytes\n",
+-                  ai_tflm_model_bytes(), (unsigned)ai_tflm_arena_used());
++    // Doi chieu voi docs/release/model_manifest.json (build.model_bytes / build.model_crc32).
++    Serial.printf("[TFLM] OK: model %d bytes crc32=%08lx arena %u bytes\n",
++                  ai_tflm_model_bytes(), (unsigned long)ai_tflm_model_crc32(),
++                  (unsigned)ai_tflm_arena_used());
+   } else {
+     Serial.printf("[TFLM] FAIL: %s\n", ai_tflm_error());
+   }
+@@ -171,7 +178,7 @@ void setup() {
+   if (!g_ai_ok) {
+     oled_showError("AI OFFLINE");
+   }
+-  wavRecorderSetServer("192.168.1.46", 5005);
++  wavRecorderSetServer("10.0.1.251", 5005);
+   wavRecorderInit();
+   Serial.println("[CMD] check | monitor | stop (thay nut bam vat ly)");
+   if (g_ai_ok) {
+@@ -221,14 +228,19 @@ void loop() {
+       } else Serial.println("[VAD] cu phap: vad <0.001..0.5>");
+     }
+     else if (cmd == "dump") {
+-      // Xuat dung 5s PCM VAD da dua vao AI (80000 mau int16) + xac suat cua
+-      // lan suy luan tuong ung, de doi chieu voi pipeline Python tren may tinh.
+-      Serial.printf("[DUMP] prob N=%.4f C=%.4f W=%.4f len=%d\n",
+-                    g_app->session.last_prob[0], g_app->session.last_prob[1],
+-                    g_app->session.last_prob[2], AI_TOTAL_SAMPLES);
+-      Serial.write((const uint8_t *)g_app->vad.cap,
+-                   (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
+-      Serial.println("\n[DUMP] end");
++      // 06/11/2026: xuat DUNG 5 s PCM ma lan ai_session_run() gan nhat da dung
++      // (CHECK -> check_buf, MONITOR -> vad.cap). Truoc day luon xuat vad.cap nen
++      // sau CHECK tra ve toan 0. Khong co lan nao -> in loi, khong xuat rac.
++      const int16_t *pcm = g_app->last_pcm;
++      if (!pcm) {
++        Serial.println("[DUMP] none (chua chay CHECK/MONITOR lan nao)");
++      } else {
++        Serial.printf("[DUMP] prob N=%.4f C=%.4f W=%.4f len=%d\n",
++                      g_app->session.last_prob[0], g_app->session.last_prob[1],
++                      g_app->session.last_prob[2], AI_TOTAL_SAMPLES);
++        Serial.write((const uint8_t *)pcm, (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
++        Serial.println("\n[DUMP] end");
++      }
+     }
+     else wavRecorderHandleCommand(cmd);
+   }
+diff --git a/Final_Project_NCKH/Patient_Node/main/sensors/inmp441_sensor.cpp b/Final_Project_NCKH/Patient_Node/main/sensors/inmp441_sensor.cpp
+index 061b11e..6eed97b 100644
+--- a/Final_Project_NCKH/Patient_Node/main/sensors/inmp441_sensor.cpp
++++ b/Final_Project_NCKH/Patient_Node/main/sensors/inmp441_sensor.cpp
+@@ -350,7 +350,15 @@ void inmp441_update()
+     lastTimestampMs = millis();
+   }
+ 
+-  peakValue = peak;
++  // [SUA 06/11/2026] Truoc day dong nay chay VO DIEU KIEN: moi lan goi ham doc
++  // (ke ca lan DMA chua co du lieu -> readCount == 0, peak == 0) deu ghi de
++  // peakValue bang 0, lam mat dinh vua do. Log that te cho thay
++  // "[MIC] RMS=0.020 PEAK=0" - RMS > 0 ma PEAK = 0 la mau thuan khong the co.
++  // Dung cung dieu kien nhu rmsValue: chi cap nhat khi da doc duoc mau.
++  if (readCount > 0)
++  {
++    peakValue = peak;
++  }
+ 
+   // =========================
+   // SERIAL REPORT (1 sec)
+diff --git a/Final_Project_NCKH/Patient_Node/main/wav_recorder.cpp b/Final_Project_NCKH/Patient_Node/main/wav_recorder.cpp
+index 5069bb6..e148b34 100644
+--- a/Final_Project_NCKH/Patient_Node/main/wav_recorder.cpp
++++ b/Final_Project_NCKH/Patient_Node/main/wav_recorder.cpp
+@@ -28,7 +28,7 @@ static String s_currentLabel = "normal";
+ static int s_fileIndex[3] = {1, 1, 1};
+ static bool s_waitingManualSend = false;
+ 
+-static char s_serverIpBuf[16] = "192.168.1.46";
++static char s_serverIpBuf[16] = "10.0.1.251";
+ static const char *s_serverIp = s_serverIpBuf;
+ static uint16_t s_serverPort = 5005;
+ 
+diff --git a/Train_last/esp32_headers/ai_config.h b/Train_last/esp32_headers/ai_config.h
+index cfd3f9f..f450a25 100644
+--- a/Train_last/esp32_headers/ai_config.h
++++ b/Train_last/esp32_headers/ai_config.h
+@@ -24,9 +24,10 @@
+ #define AI_GLOBAL_MIN_DB       -80.0000f
+ #define AI_GLOBAL_MAX_DB       0.0000f
+ 
+-// Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32 (v8: 104,392 bytes).
+-// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 v8.1 (2 dau ra, cung contract
+-// input [1,64,129,1] / output softmax[1,3] + sigmoid[1,1] nhu v5).
++// Chon model trien khai: 0 = QAT INT8 (44,016 bytes), 1 = FLOAT32.
++// FLOAT32 la ban DEPLOY; header Asthma_Model.h = float32 **v9, 104,124 bytes**
++// (sha256 b6da6ff7..., 03/11/2026; 2 dau ra, contract input [1,64,129,1] /
++//  output softmax[1,3] + sigmoid[1,1]). Canon: docs/release/model_manifest.json.
+ // Bat bang build flag: -DAI_USE_FLOAT_MODEL=1
+ #ifndef AI_USE_FLOAT_MODEL
+ #define AI_USE_FLOAT_MODEL       0
+@@ -58,8 +59,11 @@
+ //              val: recall 0.805 / precision 0.655 / spec 0.805
+ //   T_CONFIRM= diem thap nhat co precision >= 0.70  -> 0.4650 (p_raw 0.368)
+ //              val: recall 0.677 / precision 0.703 / spec 0.868
+-// Kiem tren TEST: ICBHI @CONFIRM recall 0.761 / FPR 0.083 (truoc: 0.844 / 0.154),
+-// board bao nham 0/70 (truoc 2/70 o T_ALERT).
++// [SUA 06/11/2026] Dong cu ghi "Kiem tren TEST: ICBHI @CONFIRM recall 0.761 / FPR 0.083,
++// board bao nham 0/70" -> KHONG TAI LAP DUOC. Chay lai TFLite v9 tren trainV9/features.npz
++// (bin/replay_v9_metrics.py) duoc: TEST ICBHI @0.4650 recall 0.5969 / precision 0.7371 /
++// FPR 0.1646; board test n=69 (KHONG phai 70) FPR 0.0000. Moi so cong bo phai lay tu
++// bin/replay_v9_metrics.json, KHONG trich comment.
+ #define AI_PLATT_A               0.7010f
+ #define AI_PLATT_B               0.2379f
+ #define AI_WHEEZE_T_ALERT        0.3400f

@@ -1,0 +1,40 @@
+HƯỚNG DẪN NGHE AUDIT NHÃN
+==========================
+
+Bạn được giao 36 file âm thanh hô hấp. Nhiệm vụ: nghe và cho biết MỖI file
+có gì bất thường.
+
+QUY TẮC QUAN TRỌNG NHẤT: KHÔNG cố đoán xem file nào là "ca bệnh thật".
+Danh sách này đã được trộn ngẫu nhiên, không theo thứ tự nào có nghĩa.
+Chỉ báo điều TAI BẠN NGHE THẤY.
+
+Cách trả lời — mở answers.csv và điền cột `answer` cho từng dòng:
+
+    n = bình thường (chỉ có tiếng thở)
+    w = có tiếng rít / khò khè (wheeze) — âm thanh cao, liên tục, dạng "khí"
+    c = có tiếng ho
+    u = không chắc / không nghe rõ / nghi ngờ
+
+Dùng "u" khi phân vân. "Không chắc" là dữ liệu thật và có ích — đừng ép thành
+n hoặc w. Nếu nghe được nhiều loại trong cùng file, ghi loại rõ nhất.
+
+Cột `note` (không bắt buộc): ghi chú ngắn, ví dụ "rít nhẹ cuối file",
+"tiếng quạt", "nhiều nhiễu", "nghe như tiếng người".
+
+MẸO NGHE:
+  - Nghe bằng tai nghe, âm lượng vừa phải (không to quá — wheeze rất dễ bị
+    tiếng nền che lấp).
+  - Mỗi file nghe ít nhất 2 lần: lần 1 nghe tổng thể, lần 2 tập trung dải
+    âm thanh cao (tiếng rít như tiếng xì hơi, hoặc như huýt sáo yếu).
+  - Nếu file dài, nghe cả đầu và cuối.
+  - Nghỉ giữa các nhóm để tai không bị mỏi; tai mỏi sẽ "nghe thấy" wheeze giả.
+
+Thời gian ước tính: 36 phút cho 36 file.
+
+Gửi lại: file answers.csv đã điền (chỉ file này, không cần gửi lại wav).
+
+---
+Ghi chú kỹ thuật (không cần đọc khi nghe):
+  Đây là các ca ghi âm hô hấp từ bộ dữ liệu ICBHI 2017, đã cắt thành cửa sổ
+  5 giây, lấy từ thành ngực qua ống nghe điện tử. Các cửa sổ được chọn đều
+  là ca mà mô hình của nhóm đã xử lý. Thông tin này không cho biết đáp án.

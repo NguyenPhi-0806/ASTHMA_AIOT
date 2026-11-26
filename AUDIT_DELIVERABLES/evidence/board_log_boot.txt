@@ -1,0 +1,59 @@
+ASTHMA AIoT - Patient Node v3.1 (Platt 0.7010/0.2379, T_ALERT 0.3400 T_CONFIRM 0.4650)
+
+[OLED] Initializing...
+[  1229][I][esp32-hal-i2c.c:75] i2cInit(): Initialising I2C Master: sda=8 scl=9 freq=100000
+[  1238][W][Wire.cpp:301] begin(): Bus already started in Master Mode.
+[OLED] OK
+
+[MAX30102] Initializing...
+[  1296][W][Wire.cpp:301] begin(): Bus already started in Master Mode.
+[MAX30102] OK
+
+[INMP441] Initializing...
+[INMP441] OK
+[INMP441] Sample rate: 16 kHz
+[INMP441] RAW PCM: int16, ring 5 sec (PSRAM)
+
+[WIFI] Connecting to: Nhà KIMY Tea & Coffee
+.........[  3777][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+..........[  6197][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+.........[  8618][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+..........[ 11039][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+..........[ 13460][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+..........[ 15881][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+..
+[WIFI] Khong ket noi duoc - he thong van chay offline
+[BLYNK] Configuring...
+[16376] 
+    ___  __          __
+   / _ )/ /_ _____  / /__
+  / _  / / // / _ \/  '_/
+ /____/_/\_, /_//_/_/\_\
+        /___/ v1.4.0 on ESP32-S3
+
+ #StandWithUkraine    https://bit.ly/swua
+
+
+[BLYNK] OK (se ket noi trong loop)
+[LINK] seq resume=163
+[LINK] ESP-NOW OK
+[SYSTEM] Heap: 60232 WiFi: OFFLINE
+[DSP] OK: buffer PSRAM
+[TFLM] OK: model 104124 bytes crc32=b45f9136 arena 1063004 bytes
+[wav_recorder] Doc IP server da luu: 10.0.1.251
+[wav_recorder] San sang.
+[wav_recorder] Server nhan WAV: 10.0.1.251:5005
+[wav_recorder] Lenh: normal | cough | wheeze | record | auto_on | auto_off | stream [giay] | stream_stop | ping | server <ip-may-tinh>
+[CMD] check | monitor | stop (thay nut bam vat ly)
+[SYSTEM] CPU=240MHz
+[MIC] RMS=0.000 PEAK=0 OVR=0 RATE=0 BLK=0.000 Z=0/128 (VAD>=0.020)
+[WIFI] Mat ket noi - reconnecting...
+[ 19892][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 22315][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 24739][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 27162][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[MIC] RMS=0.000 PEAK=0 OVR=0 RATE=16000 BLK=0.000 Z=100/128 (VAD>=0.020)
+[WIFI] Mat ket noi - reconnecting...
+[ 29896][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 32320][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 34743][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND

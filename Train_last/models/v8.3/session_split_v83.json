@@ -1,0 +1,24 @@
+{
+  "note": "Tach ti le bao nham tren 92 cua so normal thu tai phong theo buoi thu, tren probs cua arm 'ind' (kfold_v83_ind). Nguong ap co dinh, khong dung T_new tung fold.",
+  "session_a": {
+    "label": "2026-10-11 - ghi sai gain, bi loai",
+    "n_windows": 42,
+    "n_clip": 9,
+    "fp_at": { "0.40": 0.810, "0.50": 0.690, "0.86": 0.190 }
+  },
+  "session_b": {
+    "label": "2026-11-02 - thu dung",
+    "n_windows": 50,
+    "n_clip": 25,
+    "fp_at": { "0.40": 0.0, "0.50": 0.0, "0.86": 0.0 }
+  },
+  "base_fp_lower_bound_on_b": 0.60,
+  "base_fp_lower_bound_note": "Baseline bao nham 72/92 cua so normal phong; buoi A chi co 42 cua so, nen buoi B gop it nhat (72-42)/50 = 60%.",
+  "quality_gate": {
+    "rule": "ti le nang luong trong dai 100-2000 Hz >= 0.05",
+    "session_a_inband": [0.003, 0.029],
+    "session_b_inband": [0.13, 0.30],
+    "session_a_peak": [0.77, 0.97],
+    "session_a_low_band_share": [0.97, 0.996]
+  }
+}

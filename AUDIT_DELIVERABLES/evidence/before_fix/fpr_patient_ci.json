@@ -1,0 +1,238 @@
+{
+ "method": "cluster bootstrap theo patient",
+ "n_boot": 20000,
+ "seed": 20261106,
+ "note": "Cua so 5s cung patient KHONG doc lap -> bootstrap theo patient, khong theo cua so.",
+ "sets": {
+  "T_ALERT(0.3400)": {
+   "T": 0.34,
+   "test_icbhi": {
+    "n_pos": 1146,
+    "n_neg": 1482,
+    "n_patients_neg": 22,
+    "recall": 0.6771,
+    "recall_ci95_cluster": [
+     0.4801,
+     0.8533
+    ],
+    "fpr": 0.2483,
+    "fpr_ci95_cluster": [
+     0.1378,
+     0.388
+    ],
+    "fpr_ci95_naive_windows": [
+     0.2263,
+     0.2703
+    ],
+    "ci_width_cluster": 0.2502,
+    "ci_width_naive": 0.044,
+    "per_patient_worst5": {
+     "p104": {
+      "n_normal": 90,
+      "n_fp": 67,
+      "fpr": 0.7444
+     },
+     "p157": {
+      "n_normal": 186,
+      "n_fp": 58,
+      "fpr": 0.3118
+     },
+     "p151": {
+      "n_normal": 150,
+      "n_fp": 50,
+      "fpr": 0.3333
+     },
+     "p185": {
+      "n_normal": 111,
+      "n_fp": 48,
+      "fpr": 0.4324
+     },
+     "p177": {
+      "n_normal": 102,
+      "n_fp": 30,
+      "fpr": 0.2941
+     }
+    },
+    "top5_share_of_all_fp": 0.6875,
+    "fpr_if_that_patient_removed": {
+     "p104": 0.2162,
+     "p157": 0.2392,
+     "p151": 0.2387,
+     "p185": 0.2334,
+     "p177": 0.2449
+    }
+   },
+   "val_icbhi": {
+    "n_pos": 297,
+    "n_neg": 645,
+    "n_patients_neg": 16,
+    "recall": 0.8047,
+    "recall_ci95_cluster": [
+     0.6173,
+     0.9673
+    ],
+    "fpr": 0.1953,
+    "fpr_ci95_cluster": [
+     0.0984,
+     0.3058
+    ],
+    "fpr_ci95_naive_windows": [
+     0.1648,
+     0.2259
+    ],
+    "ci_width_cluster": 0.2074,
+    "ci_width_naive": 0.0612,
+    "per_patient_worst5": {
+     "p223": {
+      "n_normal": 87,
+      "n_fp": 30,
+      "fpr": 0.3448
+     },
+     "p195": {
+      "n_normal": 45,
+      "n_fp": 25,
+      "fpr": 0.5556
+     },
+     "p205": {
+      "n_normal": 105,
+      "n_fp": 21,
+      "fpr": 0.2
+     },
+     "p190": {
+      "n_normal": 21,
+      "n_fp": 16,
+      "fpr": 0.7619
+     },
+     "p140": {
+      "n_normal": 39,
+      "n_fp": 13,
+      "fpr": 0.3333
+     }
+    },
+    "top5_share_of_all_fp": 0.8333,
+    "fpr_if_that_patient_removed": {
+     "p223": 0.172,
+     "p195": 0.1683,
+     "p205": 0.1944,
+     "p190": 0.1763,
+     "p140": 0.1865
+    }
+   }
+  },
+  "T_CONFIRM(0.4650)": {
+   "T": 0.465,
+   "test_icbhi": {
+    "n_pos": 1146,
+    "n_neg": 1482,
+    "n_patients_neg": 22,
+    "recall": 0.5969,
+    "recall_ci95_cluster": [
+     0.3918,
+     0.7984
+    ],
+    "fpr": 0.1646,
+    "fpr_ci95_cluster": [
+     0.0724,
+     0.2959
+    ],
+    "fpr_ci95_naive_windows": [
+     0.1458,
+     0.1835
+    ],
+    "ci_width_cluster": 0.2235,
+    "ci_width_naive": 0.0378,
+    "per_patient_worst5": {
+     "p104": {
+      "n_normal": 90,
+      "n_fp": 59,
+      "fpr": 0.6556
+     },
+     "p185": {
+      "n_normal": 111,
+      "n_fp": 40,
+      "fpr": 0.3604
+     },
+     "p151": {
+      "n_normal": 150,
+      "n_fp": 39,
+      "fpr": 0.26
+     },
+     "p157": {
+      "n_normal": 186,
+      "n_fp": 26,
+      "fpr": 0.1398
+     },
+     "p136": {
+      "n_normal": 21,
+      "n_fp": 19,
+      "fpr": 0.9048
+     }
+    },
+    "top5_share_of_all_fp": 0.75,
+    "fpr_if_that_patient_removed": {
+     "p104": 0.1329,
+     "p185": 0.1488,
+     "p151": 0.1539,
+     "p157": 0.1682,
+     "p136": 0.154
+    }
+   },
+   "val_icbhi": {
+    "n_pos": 297,
+    "n_neg": 645,
+    "n_patients_neg": 16,
+    "recall": 0.6768,
+    "recall_ci95_cluster": [
+     0.3737,
+     0.8844
+    ],
+    "fpr": 0.1318,
+    "fpr_ci95_cluster": [
+     0.0565,
+     0.2257
+    ],
+    "fpr_ci95_naive_windows": [
+     0.1057,
+     0.1579
+    ],
+    "ci_width_cluster": 0.1692,
+    "ci_width_naive": 0.0522,
+    "per_patient_worst5": {
+     "p223": {
+      "n_normal": 87,
+      "n_fp": 22,
+      "fpr": 0.2529
+     },
+     "p195": {
+      "n_normal": 45,
+      "n_fp": 20,
+      "fpr": 0.4444
+     },
+     "p190": {
+      "n_normal": 21,
+      "n_fp": 13,
+      "fpr": 0.619
+     },
+     "p140": {
+      "n_normal": 39,
+      "n_fp": 9,
+      "fpr": 0.2308
+     },
+     "p205": {
+      "n_normal": 105,
+      "n_fp": 9,
+      "fpr": 0.0857
+     }
+    },
+    "top5_share_of_all_fp": 0.8588,
+    "fpr_if_that_patient_removed": {
+     "p223": 0.1129,
+     "p195": 0.1083,
+     "p190": 0.1154,
+     "p140": 0.1254,
+     "p205": 0.1407
+    }
+   }
+  }
+ }
+}

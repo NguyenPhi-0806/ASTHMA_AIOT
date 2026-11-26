@@ -1,0 +1,28 @@
+{
+ "B0_prior": {
+  "val_auc": 0.5,
+  "test_auc": 0.5,
+  "note": "hang so 0.2089 = ti le wheeze trong train"
+ },
+ "B1_model_softmax_pw": {
+  "test_auc": 0.7849,
+  "note": "khong phai baseline doc lap, chi la dau ra mo hinh"
+ },
+ "B2_lr_log_softmax": {
+  "val_auc": 0.8766,
+  "test_auc": 0.7844
+ },
+ "B3_lr_mel_stats": {
+  "val_auc": 0.8374,
+  "test_auc": 0.616,
+  "test_recall_at_0.5": 0.0236,
+  "test_fpr_at_0.5": 0.081
+ },
+ "v9_firmware": {
+  "val_auc": 0.8784,
+  "test_auc": 0.7849,
+  "wheeze_recall_confirmed": 0.5969,
+  "normal_kept_normal": 0.7368,
+  "normal_flagged_wheeze": 0.1646
+ }
+}

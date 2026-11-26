@@ -1,0 +1,571 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-22T17:09:22.686347+00:00",
+  "generator": "tools/eval_baselines_and_stats.py",
+  "dataset": {
+    "source": "colab_noise_result/features_clean_icbhi.npz",
+    "n_icbhi_patients": 118,
+    "n_icbhi_windows": 11196,
+    "n_folds": 5,
+    "stratified_by_patient": true,
+    "n_handcrafted_features": 141
+  },
+  "classical_baselines": {
+    "LogReg_SpectralMFCC": {
+      "n_features": 141,
+      "approx_model_kb": 1.66,
+      "per_fold": [
+        {
+          "fold": 0,
+          "n_test": 2241,
+          "wheeze_auc": 0.8079,
+          "normal_recall": 0.6948,
+          "wheeze_recall": 0.7591,
+          "recall_val_thr": 0.9373,
+          "precision_val_thr": 0.3331,
+          "val_thr": 0.15,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 1,
+          "n_test": 2238,
+          "wheeze_auc": 0.6301,
+          "normal_recall": 0.663,
+          "wheeze_recall": 0.5281,
+          "recall_val_thr": 0.5116,
+          "precision_val_thr": 0.3875,
+          "val_thr": 0.53,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 2,
+          "n_test": 2238,
+          "wheeze_auc": 0.6601,
+          "normal_recall": 0.6875,
+          "wheeze_recall": 0.5353,
+          "recall_val_thr": 0.7997,
+          "precision_val_thr": 0.3175,
+          "val_thr": 0.16,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 3,
+          "n_test": 2241,
+          "wheeze_auc": 0.5917,
+          "normal_recall": 0.6085,
+          "wheeze_recall": 0.5287,
+          "recall_val_thr": 0.5074,
+          "precision_val_thr": 0.3384,
+          "val_thr": 0.52,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 4,
+          "n_test": 2238,
+          "wheeze_auc": 0.6683,
+          "normal_recall": 0.6336,
+          "wheeze_recall": 0.604,
+          "recall_val_thr": 0.8003,
+          "precision_val_thr": 0.3494,
+          "val_thr": 0.29,
+          "board_cough": 0.9429
+        }
+      ],
+      "per_fold_aucs": [
+        0.8079,
+        0.6301,
+        0.6601,
+        0.5917,
+        0.6683
+      ],
+      "aggregate": {
+        "wheeze_auc": {
+          "mean": 0.6716,
+          "std": 0.0819
+        },
+        "normal_recall": {
+          "mean": 0.6575,
+          "std": 0.0364
+        },
+        "precision_val_thr": {
+          "mean": 0.3452,
+          "std": 0.0263
+        },
+        "board_cough": {
+          "mean": 0.92,
+          "std": 0.0128
+        }
+      },
+      "oof_pooled_auc": 0.6741,
+      "oof_patient_bootstrap_ci95": [
+        0.6021,
+        0.7474
+      ]
+    },
+    "LinearSVM_SpectralMFCC": {
+      "n_features": 141,
+      "approx_model_kb": 1.66,
+      "per_fold": [
+        {
+          "fold": 0,
+          "n_test": 2241,
+          "wheeze_auc": 0.8006,
+          "normal_recall": 0.8153,
+          "wheeze_recall": 0.6749,
+          "recall_val_thr": 0.9983,
+          "precision_val_thr": 0.2805,
+          "val_thr": 0.19,
+          "board_cough": 0.8857
+        },
+        {
+          "fold": 1,
+          "n_test": 2238,
+          "wheeze_auc": 0.6327,
+          "normal_recall": 0.81,
+          "wheeze_recall": 0.4059,
+          "recall_val_thr": 0.4967,
+          "precision_val_thr": 0.3955,
+          "val_thr": 0.31,
+          "board_cough": 0.8857
+        },
+        {
+          "fold": 2,
+          "n_test": 2238,
+          "wheeze_auc": 0.6552,
+          "normal_recall": 0.7919,
+          "wheeze_recall": 0.4302,
+          "recall_val_thr": 0.8227,
+          "precision_val_thr": 0.2947,
+          "val_thr": 0.24,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 3,
+          "n_test": 2241,
+          "wheeze_auc": 0.6053,
+          "normal_recall": 0.7316,
+          "wheeze_recall": 0.4302,
+          "recall_val_thr": 0.5123,
+          "precision_val_thr": 0.3574,
+          "val_thr": 0.3,
+          "board_cough": 0.9143
+        },
+        {
+          "fold": 4,
+          "n_test": 2238,
+          "wheeze_auc": 0.6814,
+          "normal_recall": 0.7414,
+          "wheeze_recall": 0.4274,
+          "recall_val_thr": 0.8647,
+          "precision_val_thr": 0.3383,
+          "val_thr": 0.2,
+          "board_cough": 0.9143
+        }
+      ],
+      "per_fold_aucs": [
+        0.8006,
+        0.6327,
+        0.6552,
+        0.6053,
+        0.6814
+      ],
+      "aggregate": {
+        "wheeze_auc": {
+          "mean": 0.675,
+          "std": 0.0756
+        },
+        "normal_recall": {
+          "mean": 0.778,
+          "std": 0.0391
+        },
+        "precision_val_thr": {
+          "mean": 0.3333,
+          "std": 0.0468
+        },
+        "board_cough": {
+          "mean": 0.9029,
+          "std": 0.0157
+        }
+      },
+      "oof_pooled_auc": 0.6524,
+      "oof_patient_bootstrap_ci95": [
+        0.5787,
+        0.724
+      ]
+    },
+    "HistGBT_SpectralMFCC": {
+      "n_features": 141,
+      "approx_model_kb": 180.0,
+      "per_fold": [
+        {
+          "fold": 0,
+          "n_test": 2241,
+          "wheeze_auc": 0.7922,
+          "normal_recall": 0.8881,
+          "wheeze_recall": 0.4505,
+          "recall_val_thr": 0.495,
+          "precision_val_thr": 0.6073,
+          "val_thr": 0.43,
+          "board_cough": 0.8857
+        },
+        {
+          "fold": 1,
+          "n_test": 2238,
+          "wheeze_auc": 0.6583,
+          "normal_recall": 0.8836,
+          "wheeze_recall": 0.3663,
+          "recall_val_thr": 0.4686,
+          "precision_val_thr": 0.4189,
+          "val_thr": 0.28,
+          "board_cough": 0.8571
+        },
+        {
+          "fold": 2,
+          "n_test": 2238,
+          "wheeze_auc": 0.7863,
+          "normal_recall": 0.9153,
+          "wheeze_recall": 0.4614,
+          "recall_val_thr": 0.7209,
+          "precision_val_thr": 0.4922,
+          "val_thr": 0.15,
+          "board_cough": 0.8571
+        },
+        {
+          "fold": 3,
+          "n_test": 2241,
+          "wheeze_auc": 0.5377,
+          "normal_recall": 0.7384,
+          "wheeze_recall": 0.3054,
+          "recall_val_thr": 0.4269,
+          "precision_val_thr": 0.2912,
+          "val_thr": 0.29,
+          "board_cough": 0.8571
+        },
+        {
+          "fold": 4,
+          "n_test": 2238,
+          "wheeze_auc": 0.709,
+          "normal_recall": 0.9314,
+          "wheeze_recall": 0.2954,
+          "recall_val_thr": 0.6205,
+          "precision_val_thr": 0.4574,
+          "val_thr": 0.17,
+          "board_cough": 0.8857
+        }
+      ],
+      "per_fold_aucs": [
+        0.7922,
+        0.6583,
+        0.7863,
+        0.5377,
+        0.709
+      ],
+      "aggregate": {
+        "wheeze_auc": {
+          "mean": 0.6967,
+          "std": 0.1049
+        },
+        "normal_recall": {
+          "mean": 0.8714,
+          "std": 0.0769
+        },
+        "precision_val_thr": {
+          "mean": 0.4534,
+          "std": 0.1148
+        },
+        "board_cough": {
+          "mean": 0.8685,
+          "std": 0.0157
+        }
+      },
+      "oof_pooled_auc": 0.6971,
+      "oof_patient_bootstrap_ci95": [
+        0.631,
+        0.7655
+      ]
+    }
+  },
+  "dl_milestones_5fold_aucs": {
+    "Baseline DS-CNN (v9/v11)": [
+      0.7826,
+      0.6781,
+      0.6219,
+      0.6171,
+      0.7661
+    ],
+    "v12_reg": [
+      0.8505,
+      0.7339,
+      0.5843,
+      0.6196,
+      0.8075
+    ],
+    "v12_arch_final": [
+      0.832,
+      0.6955,
+      0.7875,
+      0.6392,
+      0.8184
+    ],
+    "v13_m1": [
+      0.8742,
+      0.7462,
+      0.7827,
+      0.634,
+      0.7878
+    ],
+    "v13_kd": [
+      0.8613,
+      0.8094,
+      0.7219,
+      0.6601,
+      0.809
+    ],
+    "v14_hflung (FP32)": [
+      0.8822,
+      0.8489,
+      0.7596,
+      0.6439,
+      0.7932
+    ],
+    "Teacher MobileNetV2 (9.4 MB)": [
+      0.9268,
+      0.7385,
+      0.8124,
+      0.7232,
+      0.7937
+    ],
+    "v15_qfriendly FP32": [
+      0.8828,
+      0.8305,
+      0.8267,
+      0.6805,
+      0.8723
+    ],
+    "v15_qfriendly QAT INT8 (Deploy)": [
+      0.8831,
+      0.8313,
+      0.8269,
+      0.6806,
+      0.872
+    ]
+  },
+  "oof_window_paired_tests": {
+    "HistGBT_SpectralMFCC_vs_LogReg_SpectralMFCC": {
+      "delong": {
+        "auc_a": 0.6971117424242425,
+        "auc_b": 0.6740583383386293,
+        "delta_auc": 0.023053404085613183,
+        "se": 0.005004886184576585,
+        "ci95": [
+          0.013244007417120991,
+          0.03286280075410537
+        ],
+        "z": 4.606179488487911,
+        "p_value": 4.101344170786483e-06
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 2811,
+        "a_wrong_b_right": 1250,
+        "chi2_cc": 599.2612656981039,
+        "p_exact": 9.522636994638826e-136
+      }
+    },
+    "HistGBT_SpectralMFCC_vs_LinearSVM_SpectralMFCC": {
+      "delong": {
+        "auc_a": 0.6971117424242425,
+        "auc_b": 0.6523576962076002,
+        "delta_auc": 0.04475404621664225,
+        "se": 0.005348761204503379,
+        "ci95": [
+          0.03427066689391055,
+          0.055237425539373955
+        ],
+        "z": 8.367179708632658,
+        "p_value": 5.901366023519412e-17
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 3414,
+        "a_wrong_b_right": 1321,
+        "chi2_cc": 924.2796198521647,
+        "p_exact": 4.107172578023848e-210
+      }
+    },
+    "LogReg_SpectralMFCC_vs_LinearSVM_SpectralMFCC": {
+      "delong": {
+        "auc_a": 0.6740583383386293,
+        "auc_b": 0.6523576962076002,
+        "delta_auc": 0.02170064213102907,
+        "se": 0.002460445580214466,
+        "ci95": [
+          0.01687825740788796,
+          0.026523026854170177
+        ],
+        "z": 8.819801708086356,
+        "p_value": 1.146625922174892e-18
+      },
+      "mcnemar": {
+        "a_right_b_wrong": 784,
+        "a_wrong_b_right": 252,
+        "chi2_cc": 272.1631274131274,
+        "p_exact": 4.765924872140747e-64
+      }
+    }
+  },
+  "v15_paired_5fold_tests": {
+    "LogReg_SpectralMFCC": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.67162,
+      "other_std": 0.0818948838450852,
+      "mean_delta": 0.14716,
+      "std_delta": 0.06139074034412681,
+      "cohens_dz": 2.397104175240308,
+      "t_stat": 5.360087884985897,
+      "t_pvalue": 0.00584597571166115,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "LinearSVM_SpectralMFCC": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.6750399999999999,
+      "other_std": 0.0755905615801338,
+      "mean_delta": 0.14374,
+      "std_delta": 0.06004500811891025,
+      "cohens_dz": 2.3938709395349607,
+      "t_stat": 5.352858150161461,
+      "t_pvalue": 0.005874370403833434,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "HistGBT_SpectralMFCC": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.6967,
+      "other_std": 0.10494672457966472,
+      "mean_delta": 0.12208000000000001,
+      "std_delta": 0.05547960886668185,
+      "cohens_dz": 2.2004481014521873,
+      "t_stat": 4.920351535807444,
+      "t_pvalue": 0.007927399629508636,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "Baseline DS-CNN (v9/v11)": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.69316,
+      "other_std": 0.07811797488414557,
+      "mean_delta": 0.12562,
+      "std_delta": 0.05463659030356852,
+      "cohens_dz": 2.299191792570469,
+      "t_stat": 5.141149141497165,
+      "t_pvalue": 0.006785881711575519,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "v12_reg": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.7191600000000001,
+      "other_std": 0.11551064020253717,
+      "mean_delta": 0.09961999999999997,
+      "std_delta": 0.08316370602612654,
+      "cohens_dz": 1.1978783144741476,
+      "t_stat": 2.678537339937064,
+      "t_pvalue": 0.05531260779738557,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "v12_arch_final": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.7545200000000001,
+      "other_std": 0.08359657289626171,
+      "mean_delta": 0.06426000000000001,
+      "std_delta": 0.040451798476705596,
+      "cohens_dz": 1.588557305727816,
+      "t_stat": 3.5521221217613124,
+      "t_pvalue": 0.023753289318989224,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "v13_m1": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.76498,
+      "other_std": 0.0869945515535312,
+      "mean_delta": 0.05380000000000003,
+      "std_delta": 0.03187420587246059,
+      "cohens_dz": 1.6878851888976278,
+      "t_stat": 3.774226020590169,
+      "t_pvalue": 0.019532978654021798,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "v13_kd": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.77234,
+      "other_std": 0.08027031207115118,
+      "mean_delta": 0.046439999999999995,
+      "std_delta": 0.037368877424937434,
+      "cohens_dz": 1.2427453860042665,
+      "t_stat": 2.778863161829756,
+      "t_pvalue": 0.04987646541913043,
+      "wilcoxon_pvalue": 0.0625,
+      "wins_folds": 5,
+      "n_folds": 5
+    },
+    "v14_hflung (FP32)": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.78556,
+      "other_std": 0.09240007034629354,
+      "mean_delta": 0.033219999999999986,
+      "std_delta": 0.04146790325058643,
+      "cohens_dz": 0.8011015121563977,
+      "t_stat": 1.791317438059579,
+      "t_pvalue": 0.14772383155510488,
+      "wilcoxon_pvalue": 0.1875,
+      "wins_folds": 4,
+      "n_folds": 5
+    },
+    "Teacher MobileNetV2 (9.4 MB)": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.79892,
+      "other_std": 0.08053935063060788,
+      "mean_delta": 0.01986000000000001,
+      "std_delta": 0.06462455415706943,
+      "cohens_dz": 0.30731353212480894,
+      "t_stat": 0.6871739482366381,
+      "t_pvalue": 0.5297420369628714,
+      "wilcoxon_pvalue": 0.625,
+      "wins_folds": 3,
+      "n_folds": 5
+    },
+    "v15_qfriendly FP32": {
+      "ref_mean": 0.81878,
+      "ref_std": 0.08106452368329811,
+      "other_mean": 0.81856,
+      "other_std": 0.0810619392810214,
+      "mean_delta": 0.00021999999999999797,
+      "std_delta": 0.00039623225512317595,
+      "cohens_dz": 0.5552299116375748,
+      "t_stat": 1.2415318255628187,
+      "t_pvalue": 0.2822379266039496,
+      "wilcoxon_pvalue": 0.375,
+      "wins_folds": 4,
+      "n_folds": 5
+    }
+  }
+}

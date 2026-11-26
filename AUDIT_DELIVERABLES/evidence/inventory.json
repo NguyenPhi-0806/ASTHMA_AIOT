@@ -1,0 +1,274 @@
+[
+ {
+  "kind": "model",
+  "path": "trainV9/asthma_v9_f32.tflite",
+  "exists": true,
+  "bytes": 104124,
+  "sha256": "b6da6ff70c4d5fccc0a483a1419f178b29755f57535eb32ac2b5c4e56b2f6d44",
+  "note": "model TFLite v9; nguon duy nhat cho firmware"
+ },
+ {
+  "kind": "model_header",
+  "path": "Train_last/esp32_headers/Asthma_Model.h",
+  "exists": true,
+  "bytes": 659850,
+  "sha256": "94eb73144676c796361fa4c2ae0fd8088bb69561207ff2eacd102f44e3471f9a",
+  "note": "mang C nhung vao firmware (payload byte-identical voi .tflite)"
+ },
+ {
+  "kind": "features",
+  "path": "trainV9/features.npz",
+  "exists": true,
+  "bytes": 137932345,
+  "sha256": "b785229511f6832c9431b654fba62ffa731c4b8fbb7d4e15b9e5b1f476c0ba90",
+  "note": "X float16 (11803,64,129) + y + split + source + patient"
+ },
+ {
+  "kind": "probs",
+  "path": "AUDIT_DELIVERABLES/evidence/probs.npz",
+  "exists": true,
+  "bytes": 1441662,
+  "sha256": "b6a0feffec1f6e34fc96bf34bc048a0d3afd3348841d66f75dc86833c1088c13",
+  "note": "xac suat tinh lai (pw, pc, P3) cho moi cua so"
+ },
+ {
+  "kind": "config_build",
+  "path": "Train_last/esp32_headers/ai_config.h",
+  "exists": true,
+  "bytes": 4467,
+  "sha256": "762ee9b349662a41ef9e6883536033a04cbe716c9fe1351c7aeae140b19aba2a",
+  "note": "ai_config.h THUC SU duoc build (Platt 0.7010/0.2379, T 0.3400/0.4650)"
+ },
+ {
+  "kind": "config_stale",
+  "path": "Final_Project_NCKH/AI_Model/ai_config.h",
+  "exists": true,
+  "bytes": 3434,
+  "sha256": "08d1810c1bf09c7019994486b2e89214774bb12d6fe7de0c59048d2cd2a48aad",
+  "note": "BAN CU v8.3 (Platt 0.6587/-1.3435) \u2014 KHONG duoc build nhung de nham"
+ },
+ {
+  "kind": "fw_dsp",
+  "path": "Final_Project_NCKH/Patient_Node/main/ai_dsp.h",
+  "exists": true,
+  "bytes": 14314,
+  "sha256": "3a3d2fb6dc76d782aa5796101ebe5dbdab531c904ac8c8cbc713b3d9eba4b0ca",
+  "note": "DSP tren thiet bi"
+ },
+ {
+  "kind": "fw_decide",
+  "path": "Final_Project_NCKH/Patient_Node/main/ai_decision.h",
+  "exists": true,
+  "bytes": 2033,
+  "sha256": "67d6401c48f43d0c0d270bfea02ad8e9d29ddd5240a9f25d804f274ba47d270c",
+  "note": "quyet dinh + debounce"
+ },
+ {
+  "kind": "fw_vad",
+  "path": "Final_Project_NCKH/Patient_Node/main/ai_vad.h",
+  "exists": true,
+  "bytes": 2946,
+  "sha256": "41ca430c1c4ada73013db099264892a29fd47f8afd5539cf2c71bc362edb6102",
+  "note": "VAD + vote3"
+ },
+ {
+  "kind": "fw_infer",
+  "path": "Final_Project_NCKH/Patient_Node/main/ai_infer.h",
+  "exists": true,
+  "bytes": 5606,
+  "sha256": "848ab42be637c3cbaa0caf572d85e23634490e005e8dfa876bd2d19aeda78985",
+  "note": "ghep gate->DSP->TFLM->decide, cooldown"
+ },
+ {
+  "kind": "fw_tflm",
+  "path": "Final_Project_NCKH/Patient_Node/main/ai_tflm.cpp",
+  "exists": true,
+  "bytes": 8643,
+  "sha256": "a008b30ae278c6fe814dfa7a15d31497035146cfb3493a0283635178f9cfab08",
+  "note": "chay TFLM + tron Platt voi softmax"
+ },
+ {
+  "kind": "fw_app",
+  "path": "Final_Project_NCKH/Patient_Node/main/app_state.h",
+  "exists": true,
+  "bytes": 6789,
+  "sha256": "1aabaafd8bc5187941949aa57597a6cf65ff27af3670ba06d30481ebceb3579c",
+  "note": "state machine CHECK/MONITOR"
+ },
+ {
+  "kind": "fw_main",
+  "path": "Final_Project_NCKH/Patient_Node/main/main.ino",
+  "exists": true,
+  "bytes": 15520,
+  "sha256": "767b627e27ce3a6283d6547d79b4c55f4aaad046840929a287fe640d0d02540c",
+  "note": "loop, serial command, banner"
+ },
+ {
+  "kind": "platformio",
+  "path": "Final_Project_NCKH/Patient_Node/platformio.ini",
+  "exists": true,
+  "bytes": 914,
+  "sha256": "ed9b43a1a735f755236390913575448932fa7bccd14389671043edb85d988082",
+  "note": "cau hinh build"
+ },
+ {
+  "kind": "train_script",
+  "path": "tools/train_v9_clean.py",
+  "exists": true,
+  "bytes": 23175,
+  "sha256": "97d1e70229056f3e399ab4919c0e995e4e88a107ce380f1850ceca607593b196",
+  "note": "script huan luyen v9 (tai lieu hoa pipeline + split)"
+ },
+ {
+  "kind": "dsp_golden_c",
+  "path": "tools/dsp_parity/golden_dump.c",
+  "exists": true,
+  "bytes": 5259,
+  "sha256": "39e02f7a01d635b7cafe761bb69263223f442020690a3581b714c26f14807f5f",
+  "note": "ban C++ doc lap dung de sinh mel dau vao"
+ },
+ {
+  "kind": "dsp_golden_bin",
+  "path": "tools/dsp_parity/golden_dump",
+  "exists": true,
+  "bytes": 21512,
+  "sha256": "f4d5af50f909da997021db890323d5d93f1b2bf2ed48a4130eea7154e66e99df",
+  "note": "binary da build (byte-identical voi build lai)"
+ },
+ {
+  "kind": "dsp_compare",
+  "path": "tools/dsp_parity/compare.py",
+  "exists": true,
+  "bytes": 5430,
+  "sha256": "3e2e1b34ac77af19f25ec62b682c22c6c8a3ad85914851ba1d6e6f11f8c068e0",
+  "note": "so sanh mel C++ tren board vs golden"
+ },
+ {
+  "kind": "replay_metrics",
+  "path": "bin/replay_v9_metrics.py",
+  "exists": true,
+  "bytes": 4877,
+  "sha256": "44c257e7c32c85ab0a3b6694a6039e5a3ae589650c9a37589aae5de7a963f398",
+  "note": "danh gia v9 tren features.npz (nguon cua 0.6771/0.5969/0.1646)"
+ },
+ {
+  "kind": "replay_metrics_json",
+  "path": "bin/replay_v9_metrics.json",
+  "exists": true,
+  "bytes": 3417,
+  "sha256": "227f3dba123a043057d3480322ab3234df96dea0f29d2047c389fc7cfe27e135",
+  "note": "ket qua danh gia"
+ },
+ {
+  "kind": "fpr_ci",
+  "path": "bin/fpr_patient_ci.py",
+  "exists": true,
+  "bytes": 9037,
+  "sha256": "4b1d91d07df41395bd8493a08f208736e133c8b86ff3fd261d2b3e1c7e11f2b1",
+  "note": "CI theo cum phien ghi (da sua 06/11/2026)"
+ },
+ {
+  "kind": "fw_equiv",
+  "path": "bin/firmware_equiv_metrics.py",
+  "exists": true,
+  "bytes": 5979,
+  "sha256": "97e766a72a9bb4210533818acde680bd4a685cc23fa48c6900df727d688ad684",
+  "note": "mo phong dung chuoi quyet dinh firmware"
+ },
+ {
+  "kind": "fw_equiv_json",
+  "path": "bin/firmware_equiv_metrics.json",
+  "exists": true,
+  "bytes": 3011,
+  "sha256": "50829cdce3ef96b5f30039ebea8bc2113b7925312f9598c74fe502dab9f6773b",
+  "note": "ket qua mo phong firmware"
+ },
+ {
+  "kind": "replay_board_script",
+  "path": "bin/replay_board.py",
+  "exists": true,
+  "bytes": 21510,
+  "sha256": "8b764f9f7e5caa8a28164b731b5373775e4f7c0af51a4e9d6c2d6ec8cc7043b7",
+  "note": "dieu khien board + replay qua loa (da sua cooldown)"
+ },
+ {
+  "kind": "replay_D20",
+  "path": "bin/replay_results_D20.csv",
+  "exists": true,
+  "bytes": 9567,
+  "sha256": "8957fb633b6c7b8505d596d629aa9bffc149d315c8f679da3d80079a0d939f8b",
+  "note": "76 dong? 38 dong replay qua loa, khoang cach 20 cm"
+ },
+ {
+  "kind": "replay_D5",
+  "path": "bin/replay_results_D5_vol15.csv",
+  "exists": true,
+  "bytes": 9549,
+  "sha256": "78c018d5009dff2d6cdf86fa89f2e470bb3a245ef6a34a9deadf1dc0f4aac8af",
+  "note": "38 dong replay, 5 cm, volume 15"
+ },
+ {
+  "kind": "audit_crosscheck",
+  "path": "bin/audit_crosscheck.py",
+  "exists": true,
+  "bytes": 6925,
+  "sha256": "1715fde5b3bfa9561deaa9b6d4a58a639a72d72b032c0b6d7bf9bccdc358a931",
+  "note": "doi chieu nghe mu (hien tu choi vi chua nghe)"
+ },
+ {
+  "kind": "manifest",
+  "path": "docs/release/model_manifest.json",
+  "exists": true,
+  "bytes": 2084,
+  "sha256": "05e34301de678ffc1601f3e26339af94f928704a2995f4a623ef2ab7c9e5b0c1",
+  "note": "manifest mo hinh; replay_board so boot log voi file nay"
+ },
+ {
+  "kind": "replay_manifest",
+  "path": "replay_clips/manifest.csv",
+  "exists": true,
+  "bytes": 7786,
+  "sha256": "dea41ffa95af7db08dedd42cedfa60245efd0d93d311b83814760e6b267080b4",
+  "note": "danh sach 40 clip replay"
+ },
+ {
+  "kind": "audit_blind_answers",
+  "path": "audit_blind/answers.csv",
+  "exists": true,
+  "bytes": 853,
+  "sha256": "0331ecb0b79568fea178db1f66f906d6d825d12e3228b08549f3c6220114dfa7",
+  "note": "60 dong, TAT CA de trong"
+ },
+ {
+  "kind": "audit_sets_p104",
+  "path": "audit_sets/p104/answers.csv",
+  "exists": true,
+  "bytes": 518,
+  "sha256": "046a339de596d464327846f6ad612c12fe8552cd8fd2532f7c8b21f120596248",
+  "note": "36 cua so, ma doan n/w/c/u"
+ },
+ {
+  "kind": "p104_key",
+  "path": "audit_sets/_dapan/order_p104.csv",
+  "exists": true,
+  "bytes": 2291,
+  "sha256": "a4e699415b20d0d074b84547defdfa2df7661f9d79a572a71aa649b18cc78f85",
+  "note": "dap an that cua p104"
+ },
+ {
+  "kind": "report_canonical_old",
+  "path": "REPORT_PACKAGE_ASTHMA_AI/02_SO_LIEU/BANG_SO_LIEU_CHUAN.md",
+  "exists": true,
+  "bytes": 6764,
+  "sha256": "0593b4e53732e4cfa77fdfc78af380a6bcd0ba551f31ad54aed91ced972dc438",
+  "note": "bang so lieu cu (co loi)"
+ },
+ {
+  "kind": "report_v9_verify",
+  "path": "report_build/KET_QUA_KIEM_CHUNG_v9.md",
+  "exists": true,
+  "bytes": 6485,
+  "sha256": "efd7d5c24feab20c2046b6ce21b9c213f37e5d083946e346535d6d44be8ccc72",
+  "note": "bao cao v9 (co so lieu khong tai lap)"
+ }
+]

@@ -1,0 +1,96 @@
+{
+ "platt": [
+  0.5485244078290751,
+  -0.9508764462298867
+ ],
+ "val_icbhi": {
+  "n": 2238,
+  "wheeze_auc": 0.6992,
+  "T0.1665": {
+   "recall": 0.8736,
+   "precision": 0.3006,
+   "n_flag": 1770
+  },
+  "T0.3132": {
+   "recall": 0.5369,
+   "precision": 0.4746,
+   "n_flag": 689
+  },
+  "normal_recall": 0.7477,
+  "wheeze_recall": 0.5567,
+  "head_flag_sigmoid": 689,
+  "head_flag_softmax": 740,
+  "head_mismatch": 63
+ },
+ "test_icbhi": {
+  "n": 2238,
+  "wheeze_auc": 0.6781,
+  "T0.1665": {
+   "recall": 0.9092,
+   "precision": 0.3085,
+   "n_flag": 1786
+  },
+  "T0.3132": {
+   "recall": 0.5215,
+   "precision": 0.4158,
+   "n_flag": 760
+  },
+  "normal_recall": 0.712,
+  "wheeze_recall": 0.538,
+  "head_flag_sigmoid": 760,
+  "head_flag_softmax": 796,
+  "head_mismatch": 44
+ },
+ "val_coughvid": {
+  "n": 73,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "cough_recall": 1.0,
+  "head_flag_sigmoid": 0,
+  "head_flag_softmax": 0,
+  "head_mismatch": 0
+ },
+ "test_coughvid": {
+  "n": 99,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 3
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "cough_recall": 0.9192,
+  "head_flag_sigmoid": 0,
+  "head_flag_softmax": 0,
+  "head_mismatch": 0
+ },
+ "test_board": {
+  "n": 69,
+  "T0.1665": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "T0.3132": {
+   "recall": 0.0,
+   "precision": 0.0,
+   "n_flag": 0
+  },
+  "normal_recall": 0.6765,
+  "cough_recall": 0.9143,
+  "head_flag_sigmoid": 0,
+  "head_flag_softmax": 0,
+  "head_mismatch": 0
+ }
+}

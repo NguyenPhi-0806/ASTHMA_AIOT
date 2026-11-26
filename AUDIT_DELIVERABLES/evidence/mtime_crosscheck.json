@@ -1,0 +1,185 @@
+{
+ "checked": 11,
+ "stale": 4,
+ "rows": [
+  {
+   "artifact": "bin/replay_v9_metrics.json",
+   "artifact_mtime": "2026-11-06T14:58:27",
+   "deps": [
+    {
+     "path": "bin/replay_v9_metrics.py",
+     "mtime": "2026-11-05T16:25:30",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "trainV9/asthma_v9_f32.tflite",
+     "mtime": "2026-11-03T20:00:48",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "trainV9/features.npz",
+     "mtime": "2026-11-03T19:09:22",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "bin/fpr_patient_ci.json",
+   "artifact_mtime": "2026-11-06T14:58:34",
+   "deps": [
+    {
+     "path": "bin/fpr_patient_ci.py",
+     "mtime": "2026-11-06T14:16:12",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "trainV9/asthma_v9_f32.tflite",
+     "mtime": "2026-11-03T20:00:48",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "trainV9/features.npz",
+     "mtime": "2026-11-03T19:09:22",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "bin/firmware_equiv_metrics.json",
+   "artifact_mtime": "2026-11-06T14:58:35",
+   "deps": [
+    {
+     "path": "bin/firmware_equiv_metrics.py",
+     "mtime": "2026-11-06T14:18:04",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "trainV9/asthma_v9_f32.tflite",
+     "mtime": "2026-11-03T20:00:48",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "bin/audit_crosscheck.json",
+   "artifact_mtime": "2026-11-06T14:46:18",
+   "deps": [
+    {
+     "path": "bin/audit_crosscheck.py",
+     "mtime": "2026-11-06T14:46:18",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "audit_blind/answers.csv",
+     "mtime": "2026-11-06T01:26:12",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "docs/release/model_manifest.json",
+   "artifact_mtime": "2026-11-06T10:39:56",
+   "deps": [
+    {
+     "path": "docs/release/make_manifest.py",
+     "mtime": "2026-11-05T21:22:50",
+     "newer_than_artifact": false
+    },
+    {
+     "path": "Train_last/esp32_headers/Asthma_Model.h",
+     "mtime": "2026-11-03T20:07:16",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "trainV9/asthma_v9_f32.tflite",
+   "artifact_mtime": "2026-11-03T20:00:48",
+   "deps": [
+    {
+     "path": "tools/train_v9_clean.py",
+     "mtime": "2026-11-03T23:57:08",
+     "newer_than_artifact": true
+    }
+   ],
+   "stale": true,
+   "stale_reason": "tools/train_v9_clean.py modified after the artefact was produced"
+  },
+  {
+   "artifact": "trainV9/features.npz",
+   "artifact_mtime": "2026-11-03T19:09:22",
+   "deps": [
+    {
+     "path": "tools/train_v9_clean.py",
+     "mtime": "2026-11-03T23:57:08",
+     "newer_than_artifact": true
+    }
+   ],
+   "stale": true,
+   "stale_reason": "tools/train_v9_clean.py modified after the artefact was produced"
+  },
+  {
+   "artifact": "Train_last/esp32_headers/Asthma_Model.h",
+   "artifact_mtime": "2026-11-03T20:07:16",
+   "deps": [
+    {
+     "path": "trainV9/asthma_v9_f32.tflite",
+     "mtime": "2026-11-03T20:00:48",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  },
+  {
+   "artifact": "bin/replay_results_D20.csv",
+   "artifact_mtime": "2026-11-05T22:41:04",
+   "deps": [
+    {
+     "path": "bin/replay_board.py",
+     "mtime": "2026-11-06T14:35:25",
+     "newer_than_artifact": true
+    }
+   ],
+   "stale": true,
+   "stale_reason": "bin/replay_board.py modified after the artefact was produced"
+  },
+  {
+   "artifact": "bin/replay_results_D5_vol15.csv",
+   "artifact_mtime": "2026-11-06T01:05:41",
+   "deps": [
+    {
+     "path": "bin/replay_board.py",
+     "mtime": "2026-11-06T14:35:25",
+     "newer_than_artifact": true
+    }
+   ],
+   "stale": true,
+   "stale_reason": "bin/replay_board.py modified after the artefact was produced"
+  },
+  {
+   "artifact": "Final_Project_NCKH/Patient_Node/main/ai_dsp.h",
+   "artifact_mtime": "2026-11-05T21:24:46",
+   "deps": [
+    {
+     "path": "tools/dsp_parity/golden_dump.c",
+     "mtime": "2026-11-05T21:12:40",
+     "newer_than_artifact": false
+    }
+   ],
+   "stale": false,
+   "stale_reason": null
+  }
+ ],
+ "note": "stale=True nghia la artifact CO THE khong con tai lap duoc tu code hien tai; phai chay lai truoc khi trich so."
+}

@@ -1,0 +1,15 @@
+{
+ "assumption": "moi clip deu la wheeze (best case), clip dai 6.5 s",
+ "n_clip": 38,
+ "before_fix": {
+  "recorded_alerts": 8,
+  "suppressed_by_cooldown": 30,
+  "recorded_recall": 0.2105
+ },
+ "after_fix": {
+  "recorded_alerts": 38,
+  "suppressed_by_cooldown": 0,
+  "recorded_recall": 1.0
+ },
+ "note": "Truoc khi sua, co 38 clip thi 30 bi cooldown nuot (8 clip moi 30 s duoc ghi); sau khi sua khong clip nao bi nuot. Day la mo phong, KHONG phai do tren board."
+}

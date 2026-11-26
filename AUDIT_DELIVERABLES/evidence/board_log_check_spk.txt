@@ -1,0 +1,33 @@
+[ 54748][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 57171][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[MIC] RMS=0.006 PEAK=765 OVR=0 RATE=15984 BLK=0.025 Z=104/128 (VAD>=0.020)
+[WIFI] Mat ket noi - reconnecting...
+[DSP] pcm+pad=12ms
+[DSP] gate=57ms
+[DSP] norm+sos+pre=92ms
+[ 59902][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[DSP] mel129frames=705ms
+[DSP]   trong mel: fft=169ms cum_mel=497ms
+[ 62325][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[Q] i=0 CODE=0 EV=0 PW=0.0126 PN=0.9841 PC=0.0014
+[DSP] pcm+pad=12ms
+[DSP] gate=57ms
+[DSP] norm+sos+pre=93ms
+[DSP] mel129frames=692ms
+[DSP]   trong mel: fft=157ms cum_mel=495ms
+[ 64747][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[Q] i=1 CODE=0 EV=0 PW=0.0126 PN=0.9841 PC=0.0014
+[DSP] pcm+pad=12ms
+[DSP] gate=57ms
+[DSP] norm+sos+pre=92ms
+[ 67170][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[DSP] mel129frames=703ms
+[DSP]   trong mel: fft=157ms cum_mel=505ms
+[ 69592][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[Q] i=2 CODE=0 EV=1 PW=0.0126 PN=0.9841 PC=0.0014
+[AI] EV=NORMAL CONF=98.4% LAT=2543ms ARENA=1063004 Q=0 D=0
+[TIM] blk_cham=10294ms ev=NORMAL
+[WIFI] Mat ket noi - reconnecting...
+[MIC] RMS=0.000 PEAK=0 OVR=1 RATE=16000 BLK=0.017 Z=104/128 (VAD>=0.020)
+[ 72269][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND
+[ 74693][W][WiFiGeneric.cpp:1062] _eventCallback(): Reason: 201 - NO_AP_FOUND

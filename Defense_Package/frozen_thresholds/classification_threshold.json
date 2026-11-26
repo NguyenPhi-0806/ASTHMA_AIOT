@@ -1,0 +1,81 @@
+{
+  "status": "FROZEN",
+  "frozen_at": "2026-11-21T03:03:28+07:00",
+  "model_id": "v15_qfriendly_qat_int8",
+  "model_sha256": "1dc2003930c8dfac3c9daba40031446c79947cd4145818d389cc666fb53bd362",
+  "platt_calibration": {
+    "a": 2.2071,
+    "b": -0.0797,
+    "fit_split": "val_icbhi (2,241 clean windows, 23 patients)"
+  },
+  "thresholds": {
+    "T_ALERT_suspected": 0.1665,
+    "T_CONFIRM_wheeze": 0.3132,
+    "equivalent_p_raw": {
+      "T_ALERT": 0.3332,
+      "T_CONFIRM": 0.4207
+    },
+    "uncertain_margin": 0.1
+  },
+  "temporal_policy": {
+    "debounce_wheeze": "2/3",
+    "vote_normal_cough": "majority 2/3",
+    "cooldown_wheeze_sec": 30,
+    "cooldown_suspected_sec": 15
+  },
+  "evidence": {
+    "5fold_icbhi_clean": {
+      "wheeze_auc": {
+        "mean": 0.8188,
+        "std": 0.0811
+      },
+      "delta_auc": {
+        "mean": 0.0002,
+        "std": 0.0004
+      },
+      "normal_recall": {
+        "mean": 0.8761,
+        "std": 0.0698
+      },
+      "wheeze_recall": {
+        "mean": 0.6038,
+        "std": 0.1531
+      },
+      "recall_T0.3132": {
+        "mean": 0.6655,
+        "std": 0.0961
+      },
+      "precision_T0.3132": {
+        "mean": 0.6571,
+        "std": 0.1557
+      },
+      "board_cough": {
+        "mean": 0.8857,
+        "std": 0.0404
+      }
+    },
+    "val_icbhi_final": {
+      "n": 2241,
+      "wheeze_auc": 0.9155,
+      "normal_recall": 0.9419,
+      "wheeze_recall": 0.7541,
+      "recall_T0.1665": 0.8564,
+      "precision_T0.1665": 0.6238,
+      "recall_T0.3132": 0.8069,
+      "precision_T0.3132": 0.7244,
+      "head_mismatch": 132
+    },
+    "test_board_69": {
+      "n": 69,
+      "normal_recall": 0.7059,
+      "cough_recall": 0.8571,
+      "n_flag_T0.1665": 1,
+      "n_flag_T0.3132": 1,
+      "head_mismatch": 1
+    },
+    "test_coughvid_99": {
+      "n": 99,
+      "cough_recall": 0.9697
+    }
+  }
+}

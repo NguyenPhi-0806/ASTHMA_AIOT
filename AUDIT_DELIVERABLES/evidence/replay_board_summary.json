@@ -1,0 +1,42 @@
+{
+ "warning": "Replay qua loa KHONG do duoc recall cua mo hinh. Do la phep do chuoi am hoc loa->khong khi->mic. Du lieu nay chi duoc dung de noi 'duong loa->mic khong truyen duoc wheeze o muc am luong da thu'.",
+ "runs": [
+  {
+   "file": "bin/replay_results_D20.csv",
+   "n_clips": 38,
+   "n_skipped": 0,
+   "n_flagged_too_quiet": 1,
+   "n_events_non_none": 0,
+   "n_pw_ge_alert": 0,
+   "n_pw_ge_confirm": 0,
+   "p_wheeze_min": 0.0089,
+   "p_wheeze_median": 0.0513,
+   "p_wheeze_max": 0.2593,
+   "p_wheeze_max_patient": "146",
+   "n_captured_at_clipping_level": 6,
+   "pcm_peak_max": 32768,
+   "quality_codes": {
+    "0": 38
+   }
+  },
+  {
+   "file": "bin/replay_results_D5_vol15.csv",
+   "n_clips": 38,
+   "n_skipped": 0,
+   "n_flagged_too_quiet": 1,
+   "n_events_non_none": 0,
+   "n_pw_ge_alert": 0,
+   "n_pw_ge_confirm": 0,
+   "p_wheeze_min": 0.0067,
+   "p_wheeze_median": 0.0482,
+   "p_wheeze_max": 0.3333,
+   "p_wheeze_max_patient": "201",
+   "n_captured_at_clipping_level": 0,
+   "pcm_peak_max": 3002,
+   "quality_codes": {
+    "0": 35,
+    "1": 3
+   }
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+split,source,n_windows,n_normal,n_cough,n_wheeze,n_patient_labels,zero_frac_pixels,mean_signal_std,median_window_mean,mean_signal,shape,float_encoding
+train,board,538,244,294,0,260,0.6085,0.3606,0.2222,0.2825,"(64,129)","float16 in [0,1] = (mel_db+80)/80"
+train,icbhi,7626,6033,0,1593,76,0.0381,0.1902,0.5767,0.5567,"(64,129)","float16 in [0,1] = (mel_db+80)/80"
+val,icbhi,942,645,0,297,18,0.0435,0.2061,0.5569,0.5199,"(64,129)","float16 in [0,1] = (mel_db+80)/80"
+test,board,69,35,34,0,65,0.5874,0.3584,0.1795,0.2911,"(64,129)","float16 in [0,1] = (mel_db+80)/80"
+test,icbhi,2628,1482,0,1146,24,0.0453,0.1976,0.5779,0.5527,"(64,129)","float16 in [0,1] = (mel_db+80)/80"

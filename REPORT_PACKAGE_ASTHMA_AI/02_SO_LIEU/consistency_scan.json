@@ -1,0 +1,98 @@
+[
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_head_rule/Normal/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm",
+  "class_index": 0,
+  "tp": 775,
+  "fp": 12,
+  "predicted": 787,
+  "true_precision": 0.9848
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_head_rule/Normal/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm_softmax_only",
+  "class_index": 0,
+  "tp": 775,
+  "fp": 12,
+  "predicted": 787,
+  "true_precision": 0.9848
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_head_rule/Wheeze/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm",
+  "class_index": 2,
+  "tp": 111,
+  "fp": 118,
+  "predicted": 229,
+  "true_precision": 0.4847
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_head_rule/Wheeze/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm_softmax_only",
+  "class_index": 2,
+  "tp": 111,
+  "fp": 118,
+  "predicted": 229,
+  "true_precision": 0.4847
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_softmax_only/Normal/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm",
+  "class_index": 0,
+  "tp": 775,
+  "fp": 12,
+  "predicted": 787,
+  "true_precision": 0.9848
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_softmax_only/Normal/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm_softmax_only",
+  "class_index": 0,
+  "tp": 775,
+  "fp": 12,
+  "predicted": 787,
+  "true_precision": 0.9848
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_softmax_only/Wheeze/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm",
+  "class_index": 2,
+  "tp": 111,
+  "fp": 118,
+  "predicted": 229,
+  "true_precision": 0.4847
+ },
+ {
+  "type": "A_precision_100_co_FP",
+  "file": "Train_last/models/v8/report_v8_ci.json",
+  "precision_path": "/internal/per_class_softmax_only/Wheeze/precision",
+  "value": 1.0,
+  "cm_key": "/internal/cm_softmax_only",
+  "class_index": 2,
+  "tp": 111,
+  "fp": 118,
+  "predicted": 229,
+  "true_precision": 0.4847
+ }
+]

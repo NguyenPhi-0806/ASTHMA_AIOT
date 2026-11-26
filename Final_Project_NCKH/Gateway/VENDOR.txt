@@ -1,0 +1,9 @@
+# Vendored copy — source of truth: ../firmware/main/secure_link.h + secure_link.cpp
+# Re-copy on ANY change to the source + run tests/test_gw_vendor.py.
+# Reason: PlatformIO allows a single src_dir per project; the Gateway lives in
+# its own project dir (own env esp32gw, plain ESP32) so the Node build stays untouched.
+
+SECURITY: src/config/secrets.h holds real WiFi/MQTT/PSK credentials. It is NOT
+safe to commit or share. Provision from src/config/secrets.h.example.
+The node's ../firmware/main/config/secrets.h currently carries real credentials
+in plaintext too — rotate them before any public push.

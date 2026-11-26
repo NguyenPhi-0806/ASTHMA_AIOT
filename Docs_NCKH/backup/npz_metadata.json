@@ -1,0 +1,258 @@
+{
+ "trainV8/features_v8.npz": {
+  "bytes": 160922169,
+  "keys": [
+   "X",
+   "y",
+   "groups",
+   "source"
+  ],
+  "X": {
+   "shape": [
+    12928,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    12928
+   ],
+   "dtype": "int8"
+  },
+  "groups": {
+   "shape": [
+    12928
+   ],
+   "dtype": "<U50"
+  },
+  "source": {
+   "shape": [
+    12928
+   ],
+   "dtype": "<U8"
+  },
+  "label_counts": {
+   "0": 9832,
+   "1": 1106,
+   "2": 1990
+  }
+ },
+ "trainV8/features_v82.npz": {
+  "bytes": 172970844,
+  "keys": [
+   "X",
+   "y",
+   "groups",
+   "source"
+  ],
+  "X": {
+   "shape": [
+    13864,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    13864
+   ],
+   "dtype": "int8"
+  },
+  "groups": {
+   "shape": [
+    13864
+   ],
+   "dtype": "<U50"
+  },
+  "source": {
+   "shape": [
+    13864
+   ],
+   "dtype": "<U8"
+  },
+  "label_counts": {
+   "0": 9832,
+   "1": 1106,
+   "2": 1990,
+   "3": 936
+  }
+ },
+ "trainV8/features_v8_indomain.npz": {
+  "bytes": 175136704,
+  "keys": [
+   "X",
+   "y",
+   "groups",
+   "source"
+  ],
+  "X": {
+   "shape": [
+    14432,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    14432
+   ],
+   "dtype": "int8"
+  },
+  "groups": {
+   "shape": [
+    14432
+   ],
+   "dtype": "<U50"
+  },
+  "source": {
+   "shape": [
+    14432
+   ],
+   "dtype": "<U11"
+  },
+  "label_counts": {
+   "0": 9994,
+   "1": 1436,
+   "2": 3002
+  }
+ },
+ "trainV8/features_v83_indomain.npz": {
+  "bytes": 186710588,
+  "keys": [
+   "X",
+   "y",
+   "groups",
+   "source"
+  ],
+  "X": {
+   "shape": [
+    15130,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    15130
+   ],
+   "dtype": "int8"
+  },
+  "groups": {
+   "shape": [
+    15130
+   ],
+   "dtype": "<U50"
+  },
+  "source": {
+   "shape": [
+    15130
+   ],
+   "dtype": "<U11"
+  },
+  "label_counts": {
+   "0": 9924,
+   "1": 1268,
+   "2": 3002,
+   "3": 936
+  }
+ },
+ "trainV8/features_v84_indomain.npz": {
+  "bytes": 187099864,
+  "keys": [
+   "X",
+   "y",
+   "groups",
+   "source"
+  ],
+  "X": {
+   "shape": [
+    15346,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    15346
+   ],
+   "dtype": "int8"
+  },
+  "groups": {
+   "shape": [
+    15346
+   ],
+   "dtype": "<U50"
+  },
+  "source": {
+   "shape": [
+    15346
+   ],
+   "dtype": "<U11"
+  },
+  "label_counts": {
+   "0": 9972,
+   "1": 1436,
+   "2": 3002,
+   "3": 936
+  }
+ },
+ "trainV10/features.npz": {
+  "bytes": 235528384,
+  "keys": [
+   "X",
+   "y",
+   "split",
+   "source",
+   "patient"
+  ],
+  "X": {
+   "shape": [
+    19642,
+    64,
+    129
+   ],
+   "dtype": "float16"
+  },
+  "y": {
+   "shape": [
+    19642
+   ],
+   "dtype": "int16"
+  },
+  "split": {
+   "shape": [
+    19642
+   ],
+   "dtype": "<U5"
+  },
+  "source": {
+   "shape": [
+    19642
+   ],
+   "dtype": "<U8"
+  },
+  "patient": {
+   "shape": [
+    19642
+   ],
+   "dtype": "<U30"
+  },
+  "n_patient": 1013,
+  "label_counts": {
+   "0": 15012,
+   "1": 1087,
+   "2": 3543
+  },
+  "split_counts": {
+   "test": 3601,
+   "train": 14092,
+   "val": 1949
+  }
+ }
+}
