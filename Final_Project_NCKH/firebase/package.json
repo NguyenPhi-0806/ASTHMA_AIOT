@@ -1,0 +1,18 @@
+{
+  "name": "asthma-aiot-firebase",
+  "description": "Firestore rules, indexes, Cloud Functions and tests for Asthma AIoT",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "npm run test:unit",
+    "test:unit": "node --test test/unit/*.test.js",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-asthma-aiot \"node --test test/rules/*.test.js\"",
+    "test:all": "npm run test:unit && npm run test:rules"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
+  }
+}

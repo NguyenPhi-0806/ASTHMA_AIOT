@@ -13,11 +13,15 @@
 #if NODE_ENABLE_BLYNK
 #include "cloud/blynk_manager.h"
 #endif
-#if NODE_ENABLE_SUPABASE
-#include "cloud/supabase_uploader.h"
+#if NODE_ENABLE_FIREBASE
+#include "cloud/firebase_auth.h"
+#include "cloud/firebase_uploader.h"
 #endif
 #if NODE_NEED_WIFI_STA
 #include "network/wifi_manager.h"
+#endif
+#if NODE_ENABLE_BLE_PROV
+#include "network/ble_provision.h"
 #endif
 #include "sensors/inmp441_sensor.h"
 #include "sensors/max30102_sensor.h"
@@ -49,6 +53,19 @@ static int16_t waveBuf[128];
 static float g_blkRmsMax = 0.0f;  // RMS khoi 100ms lon nhat trong 2s (so voi nguong VAD)
 static int16_t *waveBig = nullptr;  // ~0.5s (16KB PSRAM) de ve song envelope tran man hinh
 static int g_waveZero = 0;  // so mau gan 0 trong khung song gan nhat (debug khe song)
+
+// Thong ke 1 phien MONITOR -> 1 ban tom tat len Firestore khi dung phien.
+static struct {
+  bool active;
+  uint32_t start_ms;
+  uint16_t n_normal, n_cough, n_suspected, n_wheeze, n_bad;
+} s_mon = {false, 0, 0, 0, 0, 0, 0};
+static const char *g_lastResult = "-";  // ket qua AI gan nhat (OLED/Blynk)
+static float g_lastPw = 0.0f;
+
+#define PAIR_HOLD_MS 3000UL       // giu SLEEP 3s o IDLE -> che do ghep noi app
+#define RESET_HOLD_MS 10000UL     // giu SLEEP 10s o IDLE -> factory reset (WiFi/lien ket/Blynk)
+#define PAIR_TIMEOUT_MS 180000UL  // che do ghep noi tu tat sau 3 phut
 
 // ---- DEBUG TAM THOI (AI_DEBUG_PROBES, mac dinh TAT) ----------------------------
 // Muc dich: tach nguyen nhan "ho nhe -> bao WHEEZE 97%" (2026-11-03).
@@ -286,6 +303,20 @@ static void handle_event(ai_event_t e) {
                   secure_queue_count(), secure_queue_dropped());
   }
 
+  g_lastResult = ev_name(e);
+  g_lastPw = (e == AI_EV_BAD_AUDIO) ? 0.0f : pw;
+  // Dem cho ban tom tat phien MONITOR (ke ca su kien khong gui di).
+  if (!from_check && s_mon.active) {
+    switch (e) {
+      case AI_EV_NORMAL: s_mon.n_normal++; break;
+      case AI_EV_COUGH: s_mon.n_cough++; break;
+      case AI_EV_SUSPECTED_WHEEZE: s_mon.n_suspected++; break;
+      case AI_EV_WHEEZE: s_mon.n_wheeze++; break;
+      case AI_EV_BAD_AUDIO: s_mon.n_bad++; break;
+      default: break;
+    }
+  }
+
   // Gui tat ca su kien hop le + BAD_AUDIO/UNCERTAIN de Gateway/Dashboard theo doi
   // chat luong am thanh (audio_quality_pct). Rate-limit BAD_AUDIO/UNCERTAIN o MONITOR (10s).
   static unsigned long s_lastDiagSendMs = 0;
@@ -328,25 +359,201 @@ static void handle_event(ai_event_t e) {
     s_seq_prefs.putUInt("seq", g_seq);
     secure_queue_push(&pkt);
   }
-#if NODE_ENABLE_SUPABASE
-  // Kenh cloud tuy chon (opt-in): khong upload WAV cho BAD_AUDIO.
-  if (supabase_isEnabled() && e != AI_EV_BAD_AUDIO && e != AI_EV_UNCERTAIN) {
-    char node_hex[13];
-    snprintf(node_hex, sizeof(node_hex), "%02x%02x%02x%02x%02x%02x",
-             p.rfu[0], p.rfu[1], p.rfu[2], p.rfu[3], p.rfu[4], p.rfu[5]);
-    const int16_t *pcm5s = nullptr;
-    if (from_check && g_app->diag_buf && g_app->diag_fill == AI_TOTAL_SAMPLES) {
-      pcm5s = g_app->diag_buf;
-    } else if (!from_check) {
-      pcm5s = g_app->vad.cap;
-    }
-    supabase_enqueue(node_hex, g_seq, p.event, ev_name(e), p.conf,
-                     pn, pc, pw, hr_val, spo2_pct, from_check, pcm5s, AI_TOTAL_SAMPLES);
-  }
+#if NODE_ENABLE_FIREBASE
+  // Firestore: chi canh bao MONITOR (WHEEZE/SUSPECTED) + moi ket qua CHECK (loc trong
+  // fb_should_upload). KHONG gui audio. Task nen tu gui lai khi co mang.
+  fb_enqueue_ai_event((int)e, from_check, pn, pc, pw, (int)p.conf, hr_val, spo2_pct, g_seq,
+                      (int)bad_q);
 #else
   (void)hr_val;
   (void)spo2_pct;
 #endif
+}
+
+static const char *mode_name(app_state_t st) {
+  switch (st) {
+    case APP_CHECK_REC: return "CHECK";
+    case APP_MONITOR: return "MONITOR";
+    default: return "IDLE";
+  }
+}
+
+// Dung phien MONITOR -> 1 ban tom tat (bo qua phien < 60s khong co su kien nao).
+static void monitor_session_end(uint32_t now) {
+  if (!s_mon.active) return;
+  s_mon.active = false;
+  uint32_t dur = (now - s_mon.start_ms) / 1000UL;
+  uint32_t n_all = (uint32_t)s_mon.n_normal + s_mon.n_cough + s_mon.n_suspected +
+                   s_mon.n_wheeze + s_mon.n_bad;
+  Serial.printf("[MON] Ket thuc phien %lus: N=%u C=%u S=%u W=%u BAD=%u\n", (unsigned long)dur,
+                s_mon.n_normal, s_mon.n_cough, s_mon.n_suspected, s_mon.n_wheeze, s_mon.n_bad);
+#if NODE_ENABLE_FIREBASE
+  if (dur >= 60 || n_all > 0)
+    fb_enqueue_summary(g_seq, dur, s_mon.n_normal, s_mon.n_cough, s_mon.n_suspected,
+                       s_mon.n_wheeze, s_mon.n_bad);
+#else
+  (void)n_all;
+#endif
+}
+
+static void monitor_session_begin(uint32_t now) {
+  memset(&s_mon, 0, sizeof(s_mon));
+  s_mon.active = true;
+  s_mon.start_ms = now;
+}
+
+// ---------------------------------------------------------------------------------
+// Ghep noi voi app Flutter qua Bluetooth (hop dong: network/ble_prov_proto.h)
+#if NODE_ENABLE_BLE_PROV
+static bool s_pairLinkedPending = false;  // da lien ket xong, cho app doc STATUS roi tat BLE
+static uint32_t s_pairLinkedMs = 0;
+
+static void pairing_info_json(char *out, size_t cap) {
+  uint8_t m[6];
+  WiFi.macAddress(m);
+  char mac[13];
+  snprintf(mac, sizeof(mac), "%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
+#if NODE_ENABLE_FIREBASE
+  ble_prov_info_json(out, cap, mac, NODE_FW_VERSION, NODE_MODEL_ID, wifi_hasCredentials(),
+                     fb_ownerUid()[0] != '\0', fb_auth_uid());
+#else
+  ble_prov_info_json(out, cap, mac, NODE_FW_VERSION, NODE_MODEL_ID, wifi_hasCredentials(), false, "");
+#endif
+}
+
+static void pairing_start(void) {
+  if (g_app && g_app->state != APP_IDLE) app_ctx_reset(g_app);
+  char info[256];
+  pairing_info_json(info, sizeof(info));
+  ble_prov_start(PAIR_TIMEOUT_MS, info);
+  s_pairLinkedPending = false;
+  char line[24];
+  snprintf(line, sizeof(line), "%s", ble_prov_name());
+  oled_showMessage("KET NOI APP", line);
+#if NODE_ENABLE_BLYNK
+  blynk_setStatus("GHEP NOI", g_lastResult, g_lastPw * 100.0f, -1.0f);
+#endif
+}
+
+static void pairing_stop(const char *why) {
+  if (!ble_prov_active()) return;
+  ble_prov_stop();
+  Serial.printf("[PAIR] Ket thuc che do ghep noi (%s)\n", why);
+  if (g_ai_ok) oled_showReady();
+  else oled_showError("AI OFFLINE");
+}
+
+// Xu ly CONFIG app vua ghi. CHAN toi ~30s (WiFi + HTTPS) - chi xay ra khi dang IDLE ghep noi.
+static void pairing_handle_config(const char *raw) {
+  ble_prov_config_t cfg;
+  const char *perr = ble_prov_parse_config(raw, &cfg);
+  if (perr[0]) {
+    ble_prov_set_status("error", "", "", perr);
+    return;
+  }
+  ble_prov_extend(PAIR_TIMEOUT_MS);
+
+  // 1) WiFi
+  if (cfg.ssid[0]) {
+    wifi_setCredentials(cfg.ssid, cfg.pass, true);
+  } else if (!wifi_hasCredentials()) {
+    ble_prov_set_status("wifi_fail", "", "", "no_ap");
+    return;
+  }
+  memset(cfg.pass, 0, sizeof(cfg.pass));
+  ble_prov_set_status("wifi_connecting", "", "", "");
+  oled_showMessage("KET NOI WIFI", wifi_getSSID());
+  uint8_t reason = 0;
+  if (!wifi_connectBlocking(20000, &reason)) {
+    const char *we = ble_prov_wifi_err(reason);
+    Serial.printf("[PAIR] WiFi that bai reason=%u -> %s\n", (unsigned)reason, we);
+    ble_prov_set_status("wifi_fail", "", "", we);
+    oled_showMessage("WIFI LOI", strcmp(we, "wrong_password") == 0 ? "Sai mat khau" : "Khong thay mang");
+    return;
+  }
+  String ip = wifi_getIP();
+  ble_prov_set_status("wifi_ok", "", ip.c_str(), "");
+  secure_espnow_resync();  // ESP-NOW theo kenh AP moi
+
+#if NODE_ENABLE_BLYNK
+  if (cfg.blynk[0]) blynk_setToken(cfg.blynk);
+#endif
+
+#if NODE_ENABLE_FIREBASE
+  // 2) Danh tinh thiet bi (anonymous) + 3) lien ket tai khoan
+  oled_showMessage("KET NOI APP", "Dang ky thiet bi");
+  char err[24] = {0};
+  if (!fb_ensure_identity(err, sizeof(err))) {
+    Serial.printf("[PAIR] Dang ky thiet bi that bai: %s\n", err);
+    ble_prov_set_status("auth_fail", "", ip.c_str(), "auth");
+    oled_showMessage("LIEN KET LOI", err);
+    return;
+  }
+  ble_prov_set_status("auth_ok", fb_auth_uid(), ip.c_str(), "");
+  oled_showMessage("KET NOI APP", "Dang lien ket...");
+  ble_prov_set_status("linking", fb_auth_uid(), ip.c_str(), "");
+  if (!fb_link_owner(cfg.owner, cfg.name, err, sizeof(err))) {
+    Serial.printf("[PAIR] Lien ket that bai: %s\n", err);
+    ble_prov_set_status("error", fb_auth_uid(), ip.c_str(), "firestore");
+    oled_showMessage("LIEN KET LOI", err);
+    return;
+  }
+  ble_prov_set_status("linked", fb_auth_uid(), ip.c_str(), "");
+  char info[256];
+  pairing_info_json(info, sizeof(info));
+  ble_prov_set_info(info);
+  fb_set_mode("IDLE");
+#else
+  ble_prov_set_status("linked", "", ip.c_str(), "");
+#endif
+  oled_showMessage("DA KET NOI APP", wifi_getSSID());
+  s_pairLinkedPending = true;
+  s_pairLinkedMs = millis();
+}
+
+static void pairing_poll(void) {
+  if (!ble_prov_active()) return;
+  static char raw[600];
+  if (ble_prov_take_config(raw, sizeof(raw))) {
+    pairing_handle_config(raw);
+    memset(raw, 0, sizeof(raw));
+  }
+  // Da lien ket: cho app doc STATUS "linked" ~8s (hoac app tu ngat) roi tat BLE tra RAM.
+  if (s_pairLinkedPending &&
+      (millis() - s_pairLinkedMs > 8000UL || (!ble_prov_connected() && millis() - s_pairLinkedMs > 1500UL))) {
+    s_pairLinkedPending = false;
+    pairing_stop("da lien ket");
+  } else if (ble_prov_expired()) {
+    pairing_stop("het 3 phut");
+  }
+}
+#endif
+
+static bool pairing_active(void) {
+#if NODE_ENABLE_BLE_PROV
+  return ble_prov_active();
+#else
+  return false;
+#endif
+}
+
+static void factory_reset(void) {
+  Serial.println("[RESET] Xoa WiFi + lien ket tai khoan + Blynk token -> khoi dong lai");
+  oled_showMessage("FACTORY RESET", "Dang xoa...");
+#if NODE_ENABLE_BLE_PROV
+  if (ble_prov_active()) ble_prov_stop();
+#endif
+#if NODE_NEED_WIFI_STA
+  wifi_clearCredentials();
+#endif
+#if NODE_ENABLE_FIREBASE
+  fb_forget();
+#endif
+#if NODE_ENABLE_BLYNK
+  blynk_forget();
+#endif
+  delay(1500);
+  ESP.restart();
 }
 
 // Hardware Light Sleep that su (tiet kiem pin ban dem): tat mic, LED MAX30102, OLED;
@@ -354,6 +561,9 @@ static void handle_event(ai_event_t e) {
 static void enter_light_sleep(void) {
   Serial.println("[PWR] Vao hardware Light Sleep (bam CHECK/MONITOR de thuc day)...");
   oled_showMessage("SLEEP", "Nhan CHECK/MON");
+#if NODE_ENABLE_FIREBASE
+  fb_set_mode("SLEEP");  // best-effort: task nen co ~0.4s de bao lastSeen truoc khi ngu
+#endif
   delay(400);
   inmp441_setActive(false);
   if (g_max_ok) max30102_sleep(true);
@@ -369,6 +579,9 @@ static void enter_light_sleep(void) {
   oled_setPower(true);
   if (g_max_ok) max30102_sleep(false);
   oled_showReady();
+#if NODE_ENABLE_FIREBASE
+  fb_set_mode("IDLE");
+#endif
   Serial.println("[PWR] Da thuc day tu Light Sleep.");
 }
 
@@ -378,9 +591,9 @@ void setup() {
   delay(1000);
   // Doc tu ai_config.h + model_data_len, KHONG viet cung: truoc day dong nay
   // ghi "v8.1" du da nap v8.3, lam doc log bi hieu nham.
-  Serial.printf("ASTHMA AIoT - Patient Node v3.1 (model %d bytes, Platt %.4f/%.4f, "
+  Serial.printf("ASTHMA AIoT - Patient Node v%s (model %d bytes, Platt %.4f/%.4f, "
                 "T %.4f/%.4f)\n",
-                ai_tflm_model_bytes(), (double)AI_PLATT_A, (double)AI_PLATT_B,
+                NODE_FW_VERSION, ai_tflm_model_bytes(), (double)AI_PLATT_A, (double)AI_PLATT_B,
                 (double)AI_WHEEZE_T_ALERT, (double)AI_WHEEZE_T_CONFIRM);
 
   pinMode(BTN_CHECK, INPUT_PULLUP);
@@ -407,17 +620,18 @@ void setup() {
   }
 
 #if NODE_NEED_WIFI_STA
+  // Khong chan: chi bat dau ket noi bang WiFi da nap qua app (NVS) hoac secrets.h.
   bool wifiOk = wifi_init();
 #else
   bool wifiOk = false;
-  Serial.printf("[NET] Edge-First mode: pure ESP-NOW ch=%d (WiFi STA/Blynk/Supabase OFF)\n",
+  Serial.printf("[NET] Edge-First mode: pure ESP-NOW ch=%d (WiFi/BLE/Firebase/Blynk OFF)\n",
                 (int)WIFI_CHANNEL);
 #endif
 #if NODE_ENABLE_BLYNK
   blynk_init();
 #endif
-#if NODE_ENABLE_SUPABASE
-  supabase_init();
+#if NODE_ENABLE_FIREBASE
+  fb_init();
 #endif
 
   // AES key + ESP-NOW (khong chan boot neu Gateway chua co).
@@ -456,7 +670,7 @@ void setup() {
   g_prev_state = APP_IDLE;
 
   Serial.printf("[SYSTEM] Heap: %u WiFi: %s\n",
-                (unsigned)ESP.getFreeHeap(), wifiOk ? "OK" : "OFFLINE");
+                (unsigned)ESP.getFreeHeap(), wifiOk ? "DANG KET NOI" : "CHUA CAU HINH/OFF");
   // ai_dsp_init() bat buoc o day (truoc kia chi lenh serial 'infer' goi,
   // nen CHECK/MONITOR luon BAD_AUDIO do ai_sig_buf NULL).
   bool dsp_ok = (ai_dsp_init() != 0);
@@ -483,9 +697,25 @@ void setup() {
 #if AI_DEBUG_PROBES
   Serial.println("[CMD] dbgprobe = chay model tren nhieu trang KHONG bat mic (AI_DEBUG_PROBES)");
 #endif
+#if NODE_ENABLE_BLE_PROV
+  Serial.println("[CMD] pair = bat ghep noi app (= giu SLEEP 3s) | factoryreset (= giu SLEEP 10s)");
+#endif
+#if NODE_ENABLE_FIREBASE
+  Serial.println("[CMD] fbstatus = trang thai Firebase | fbtest = gui canh bao WHEEZE GIA de thu thong bao");
+#endif
   if (g_ai_ok) {
     oled_showReady();
   }  // AI hong: giu banner AI OFFLINE, khong gia vo Ready
+#if NODE_ENABLE_BLE_PROV
+  // Lan dau (chua co WiFi) hoac chua lien ket tai khoan -> tu vao che do ghep noi 3 phut.
+  {
+    bool need_pair = !wifi_hasCredentials();
+#if NODE_ENABLE_FIREBASE
+    need_pair = need_pair || (fb_isEnabled() && !fb_isLinked());
+#endif
+    if (need_pair) pairing_start();
+  }
+#endif
   Serial.printf("[SYSTEM] CPU=%uMHz\n", (unsigned)getCpuFrequencyMhz());
   // Drain I2S o core 1: loop core 0 co the bi chan 3.7s luc DSP+AI chay ma
   // audio van duoc hut deu vao ring (DMA chi giu 256ms nen phai hut lien tuc).
@@ -556,6 +786,22 @@ void loop() {
                    (size_t)AI_TOTAL_SAMPLES * sizeof(int16_t));
       Serial.println("\n[DUMP] end");
     }
+#if NODE_ENABLE_BLE_PROV
+    else if (cmd == "pair") pairing_start();
+#endif
+    else if (cmd == "factoryreset") factory_reset();
+#if NODE_ENABLE_FIREBASE
+    else if (cmd == "fbtest") {
+      bool q = fb_enqueue_test(g_seq);
+      Serial.printf("[FB] fbtest: %s (can da ghep noi + co WiFi)\n", q ? "da xep hang" : "KHONG xep duoc");
+    }
+    else if (cmd == "fbstatus") {
+      Serial.printf("[FB] enabled=%d linked=%d device=%s owner=%s name=%s ok=%lu last_err=%s wifi=%d ssid=%s\n",
+                    (int)fb_isEnabled(), (int)fb_isLinked(), fb_auth_uid(), fb_ownerUid(),
+                    fb_deviceName(), (unsigned long)fb_okCount(), fb_lastError(),
+                    (int)wifi_isConnected(), wifi_getSSID());
+    }
+#endif
 #if NODE_ENABLE_WAV_RECORDER
     else wavRecorderHandleCommand(cmd);
 #endif
@@ -563,12 +809,65 @@ void loop() {
   static unsigned long lastChSync = 0;   // dong bo kenh ESP-NOW theo STA
   static unsigned long lastActiveMs = 0;  // tu-STOP MONITOR sau 30ph khong event
 
-  // Nhan nut SLEEP khi DA o trang thai IDLE -> vao hardware Light Sleep tiet kiem pin.
-  if (btn.sleep && !g_app->prev_btn.sleep && g_app->state == APP_IDLE) {
-    g_app->prev_btn.sleep = true;
-    enter_light_sleep();
-    return;
+  // Nut SLEEP bat dau nhan khi dang IDLE:
+  //   nha < 3s  -> hardware Light Sleep (nhu cu) / huy che do ghep noi neu dang bat
+  //   giu >= 3s -> che do ghep noi app (Bluetooth)
+  //   giu >= 10s -> factory reset (xoa WiFi, lien ket tai khoan, Blynk token)
+  // Trong CHECK/MONITOR, SLEEP van la STOP qua app_state_update (khong doi).
+  {
+    static bool s_sleepPrevRaw = false;
+    static uint32_t s_sleepDownMs = 0;  // 0 = khong theo doi lan nhan nay
+    static uint8_t s_sleepStage = 0;    // 1 = da qua 3s, 2 = da qua 10s
+    bool raw = (digitalRead(BTN_SLEEP) == LOW);
+    if (raw && !s_sleepPrevRaw && g_app->state == APP_IDLE) {
+      s_sleepDownMs = now ? now : 1;
+      s_sleepStage = 0;
+    }
+    s_sleepPrevRaw = raw;
+    if (s_sleepDownMs) {
+      btn.sleep = false;  // chi quyet dinh khi nha nut
+      uint32_t held = now - s_sleepDownMs;
+      if (raw) {
+        if (held >= RESET_HOLD_MS && s_sleepStage < 2) {
+          s_sleepStage = 2;
+          oled_showMessage("NHA NUT DE", "FACTORY RESET");
+        } else if (held >= PAIR_HOLD_MS && s_sleepStage < 1) {
+          s_sleepStage = 1;
+#if NODE_ENABLE_BLE_PROV
+          oled_showMessage("NHA NUT DE", "KET NOI APP");
+#endif
+        }
+      } else {
+        uint8_t st = s_sleepStage;
+        s_sleepDownMs = 0;
+        s_sleepStage = 0;
+        if (st == 2) factory_reset();  // khoi dong lai, khong tra ve
+#if NODE_ENABLE_BLE_PROV
+        if (st == 1) {
+          pairing_start();
+          return;
+        }
+#endif
+        if (st == 0 && held >= 30) {
+          if (pairing_active()) {
+#if NODE_ENABLE_BLE_PROV
+            pairing_stop("nguoi dung huy");
+#endif
+          } else {
+            g_app->prev_btn.sleep = true;
+            enter_light_sleep();
+          }
+          return;
+        }
+      }
+    }
   }
+#if NODE_ENABLE_BLE_PROV
+  // Bam CHECK/MONITOR luc dang ghep noi: uu tien do, tat Bluetooth.
+  if ((btn.check || btn.monitor) && ble_prov_active() && g_app->state == APP_IDLE)
+    pairing_stop("nguoi dung bam do");
+  pairing_poll();
+#endif
 
   // Bat mic CHI khi dang CHECK / MONITOR (hoac dang ghi/stream o che do dev);
   // ve IDLE -> tat mic de tiet kiem nang luong.
@@ -644,6 +943,11 @@ void loop() {
         oled_showError("AI OFFLINE");
       }
     }
+    if (g_prev_state == APP_MONITOR) monitor_session_end(now);
+    if (g_app->state == APP_MONITOR) monitor_session_begin(now);
+#if NODE_ENABLE_FIREBASE
+    fb_set_mode(mode_name(g_app->state));
+#endif
     g_prev_state = g_app->state;
     g_prevWin = -1;   // doi trang thai: ve lai tien trinh tu dau
   }
@@ -698,14 +1002,33 @@ void loop() {
 
 #if NODE_NEED_WIFI_STA
   wifi_update();
+  {
+    // Vua co WiFi: dong bo ngay kenh ESP-NOW theo AP (khong cho chu ky 60s).
+    static bool s_wasConn = false;
+    bool c = wifi_isConnected();
+    if (c && !s_wasConn) {
+      Serial.printf("[WIFI] OK - IP: %s, RSSI: %d dBm\n", wifi_getIP().c_str(), (int)wifi_getRSSI());
+      secure_espnow_resync();
+    }
+    s_wasConn = c;
+  }
 #endif
 #if NODE_ENABLE_BLYNK
   blynk_setHealth(g_max_ok ? max30102_getAverageBPM() : 0, g_max_ok && max30102_hasFinger(),
                   inmp441_getRMS(), inmp441_getMeasuredRate());
+  {
+    char modebuf[24];
+    if (pairing_active()) snprintf(modebuf, sizeof(modebuf), "GHEP NOI");
+    else if (g_app->state == APP_CHECK_REC)
+      snprintf(modebuf, sizeof(modebuf), "CHECK %d/%d", (int)g_app->check_win_done, (int)APP_CHECK_WIN);
+    else snprintf(modebuf, sizeof(modebuf), "%s", mode_name(g_app->state));
+    blynk_setStatus(modebuf, g_lastResult, g_lastPw * 100.0f,
+                    g_max_ok && max30102_hasSpO2() ? max30102_getSpO2() : -1.0f);
+  }
   blynk_update();
 #endif
 
-  if (g_app->state == APP_IDLE && millis() - s_lastResultMs >= RESULT_HOLD_MS &&
+  if (g_app->state == APP_IDLE && !pairing_active() && millis() - s_lastResultMs >= RESULT_HOLD_MS &&
       millis() - lastDisplayUpdate >= DISPLAY_INTERVAL) {
     lastDisplayUpdate = millis();
     int waveLen = inmp441_readRaw(waveBig, 8192);

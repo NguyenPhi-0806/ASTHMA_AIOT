@@ -1,0 +1,201 @@
+rules_version = '2';
+
+// Asthma AIoT — Firestore security rules.
+//
+// Data contract (shared by the Flutter app, the ESP32-S3 firmware and the
+// Cloud Function — do not change field names / paths without updating all three):
+//
+//   users/{uid}                          profile of a signed-in (Email/Password) user
+//   users/{uid}/fcmTokens/{token}        FCM registration tokens of that user's phones
+//   users/{uid}/devices/{deviceUid}      the user's confirmation that a device is theirs
+//   devices/{deviceUid}                  written ONLY by the ESP32-S3 itself (anonymous auth,
+//                                        its anonymous uid == deviceUid)
+//   devices/{deviceUid}/events/{eventId} abnormal / user-relevant events (no audio),
+//                                        append-only, written ONLY by the device
+//
+// Every path not matched below is denied (Firestore default).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // The ESP32-S3 signs in anonymously over REST; its anonymous uid is its deviceUid.
+    // An Email/Password user can never pass this check, even with a matching uid.
+    function isDevice(deviceUid) {
+      return signedIn()
+        && request.auth.uid == deviceUid
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function deviceOwner(deviceUid) {
+      return get(/databases/$(database)/documents/devices/$(deviceUid)).data.ownerUid;
+    }
+
+    // Optional field helpers: the field is absent, or present with the right type.
+    function optString(d, k)   { return !(k in d) || d[k] is string; }
+    function optTimestamp(d, k){ return !(k in d) || d[k] is timestamp; }
+    function optBool(d, k)     { return !(k in d) || d[k] is bool; }
+    // Absent, null, or a number (used for optional sensor values).
+    function optNullableNumber(d, k) { return d.get(k, null) == null || d[k] is number; }
+
+    function isProb(v)  { return v is number && v >= 0 && v <= 1; }
+    function optProb(d, k) { return !(k in d) || isProb(d[k]); }
+    function isCount(v) { return v is int && v >= 0; }
+
+    function eventTypes() {
+      return ['WHEEZE', 'SUSPECTED', 'NORMAL', 'COUGH', 'UNCERTAIN', 'BAD_AUDIO', 'MONITOR_SUMMARY'];
+    }
+
+    // ------------------------------------------------------------ validators
+
+    // users/{uid}
+    function validProfile(d) {
+      return d.keys().hasOnly(['displayName', 'email', 'phone', 'birthYear',
+                               'emergencyContact', 'notifyEnabled', 'createdAt'])
+        && d.displayName is string
+        && d.displayName.size() > 0
+        && d.displayName.size() <= 200
+        && (d.get('email', null) == null || d.email is string)
+        && (d.get('phone', null) == null || d.phone is string)
+        && (d.get('birthYear', null) == null
+            || (d.birthYear is int && d.birthYear >= 1900 && d.birthYear <= 2100))
+        && (d.get('emergencyContact', null) == null
+            || d.emergencyContact is string || d.emergencyContact is map)
+        && optBool(d, 'notifyEnabled')
+        && optTimestamp(d, 'createdAt');
+    }
+
+    // users/{uid}/devices/{deviceUid}
+    function validLink(d) {
+      return d.keys().hasOnly(['name', 'mac', 'linkedAt'])
+        && optString(d, 'name')
+        && optString(d, 'mac')
+        && optTimestamp(d, 'linkedAt');
+    }
+
+    // devices/{deviceUid}.lastEvent
+    function validLastEvent(m) {
+      return m is map
+        && m.keys().hasOnly(['type', 'at', 'pWheeze'])
+        && (!('type' in m) || m.type in eventTypes())
+        && optTimestamp(m, 'at')
+        && (m.get('pWheeze', null) == null || isProb(m.pWheeze));
+    }
+
+    // devices/{deviceUid}
+    function validDevice(d) {
+      return d.keys().hasOnly(['ownerUid', 'mac', 'name', 'fw', 'modelId', 'mode',
+                               'lastSeen', 'rssi', 'lastEvent'])
+        && d.ownerUid is string
+        && optString(d, 'mac')
+        && optString(d, 'name')
+        && optString(d, 'fw')
+        && optString(d, 'modelId')
+        && (!('mode' in d) || d.mode in ['IDLE', 'CHECK', 'MONITOR', 'SLEEP'])
+        && optTimestamp(d, 'lastSeen')
+        && (!('rssi' in d) || d.rssi is int)
+        && (!('lastEvent' in d) || validLastEvent(d.lastEvent));
+    }
+
+    // devices/{deviceUid}/events/{eventId}
+    //   required always      : ownerUid, type, severity, source, seq, createdAt
+    //   required for the classification types (WHEEZE, SUSPECTED, NORMAL, COUGH,
+    //   UNCERTAIN)           : pWheeze, pNormal, pCough, conf
+    //   required for MONITOR_SUMMARY: durationSec, nNormal, nCough, nSuspected, nWheeze, nBad
+    //   optional             : hr, spo2 (number or null), test (bool), badReason (string),
+    //                          fw (string, firmware version — the ESP32-S3 adds it to each event)
+    function validEvent(d) {
+      return d.keys().hasOnly(['ownerUid', 'type', 'severity', 'source',
+                               'pWheeze', 'pNormal', 'pCough', 'conf',
+                               'hr', 'spo2', 'seq', 'createdAt', 'test', 'badReason', 'fw',
+                               'durationSec', 'nNormal', 'nCough', 'nSuspected',
+                               'nWheeze', 'nBad'])
+        && d.keys().hasAll(['ownerUid', 'type', 'severity', 'source', 'seq', 'createdAt'])
+        && d.ownerUid is string
+        && d.type in eventTypes()
+        && d.severity in ['high', 'watch', 'info']
+        && d.source in ['CHECK', 'MONITOR']
+        && d.seq is int
+        && d.createdAt is timestamp
+        && optProb(d, 'pWheeze')
+        && optProb(d, 'pNormal')
+        && optProb(d, 'pCough')
+        && (!('conf' in d) || (d.conf is int && d.conf >= 0 && d.conf <= 100))
+        && optNullableNumber(d, 'hr')
+        && optNullableNumber(d, 'spo2')
+        && optBool(d, 'test')
+        && optString(d, 'badReason')
+        && optString(d, 'fw')
+        && (d.type in ['BAD_AUDIO', 'MONITOR_SUMMARY']
+            || d.keys().hasAll(['pWheeze', 'pNormal', 'pCough', 'conf']))
+        && (d.type != 'MONITOR_SUMMARY' || validSummary(d))
+        && (d.type == 'MONITOR_SUMMARY'
+            || !d.keys().hasAny(['durationSec', 'nNormal', 'nCough', 'nSuspected',
+                                 'nWheeze', 'nBad']));
+    }
+
+    function validSummary(d) {
+      return d.keys().hasAll(['durationSec', 'nNormal', 'nCough', 'nSuspected', 'nWheeze', 'nBad'])
+        && d.durationSec is number && d.durationSec >= 0
+        && isCount(d.nNormal)
+        && isCount(d.nCough)
+        && isCount(d.nSuspected)
+        && isCount(d.nWheeze)
+        && isCount(d.nBad);
+    }
+
+    // ------------------------------------------------------------------ users
+
+    match /users/{uid} {
+      allow read: if isUser(uid);
+      allow create, update: if isUser(uid) && validProfile(request.resource.data);
+      allow delete: if false;
+
+      match /fcmTokens/{token} {
+        allow read, write: if isUser(uid);
+      }
+
+      // The app confirms a link only after the device itself has claimed this
+      // user as its owner (devices/{deviceUid}.ownerUid == uid).
+      match /devices/{deviceUid} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && deviceOwner(deviceUid) == uid
+          && validLink(request.resource.data);
+      }
+    }
+
+    // ---------------------------------------------------------------- devices
+
+    match /devices/{deviceUid} {
+      allow read: if isDevice(deviceUid)
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if isDevice(deviceUid) && validDevice(request.resource.data);
+      allow delete: if false;
+
+      // Append-only. Reads are granted by the collection-group rule below.
+      match /events/{eventId} {
+        allow create: if isDevice(deviceUid)
+          && request.resource.data.ownerUid == deviceOwner(deviceUid)
+          && validEvent(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    // Collection-group read: lets the app run
+    //   collectionGroup('events').where('ownerUid', '==', uid).orderBy('createdAt', 'desc')
+    // (and plain document reads of devices/{d}/events/{e}) for its own events only.
+    match /{path=**}/events/{eventId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}
