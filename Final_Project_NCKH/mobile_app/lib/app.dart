@@ -9,6 +9,7 @@ import 'router.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/push_service.dart';
+import 'services/realtime_alert_service.dart';
 import 'ui/theme.dart';
 
 const List<LocalizationsDelegate<dynamic>> _l10n = [
@@ -25,16 +26,25 @@ class AsthmaApp extends StatefulWidget {
 }
 
 class _AsthmaAppState extends State<AsthmaApp> {
-  late final FirestoreService _db = FirestoreService(FirebaseFirestore.instance);
+  late final FirestoreService _db = FirestoreService(
+    FirebaseFirestore.instance,
+  );
   late final AuthService _auth = AuthService(FirebaseAuth.instance, _db);
   late final PushService _push = PushService(_db);
+  // Thông báo khi có sự kiện mới, nghe thẳng Firestore realtime (không cần
+  // Cloud Function). Chạy khi app còn sống (đang mở / ở nền).
+  late final RealtimeAlertService _realtime = RealtimeAlertService(
+    _db,
+    showEventNotification,
+  );
   late final GoRouter _router = buildRouter(_auth);
   String? _registeredUid;
 
   @override
   void initState() {
     super.initState();
-    _push.onOpenTarget = (t) => _router.push('/event/${t.deviceId}/${t.eventId}');
+    _push.onOpenTarget = (t) =>
+        _router.push('/event/${t.deviceId}/${t.eventId}');
     _push.initialize();
     _auth.addListener(_onAuthChanged);
     _onAuthChanged();
@@ -44,13 +54,19 @@ class _AsthmaAppState extends State<AsthmaApp> {
     final uid = _auth.uid;
     if (uid == _registeredUid) return;
     _registeredUid = uid;
-    if (uid != null) _push.register(uid);
+    if (uid != null) {
+      _push.register(uid);
+      _realtime.start(uid);
+    } else {
+      _realtime.stop();
+    }
   }
 
   @override
   void dispose() {
     _auth.removeListener(_onAuthChanged);
     _auth.dispose();
+    _realtime.stop();
     _push.dispose();
     _router.dispose();
     super.dispose();

@@ -11,7 +11,8 @@ rules_version = '2';
 //   devices/{deviceUid}                  written ONLY by the ESP32-S3 itself (anonymous auth,
 //                                        its anonymous uid == deviceUid)
 //   devices/{deviceUid}/events/{eventId} abnormal / user-relevant events (no audio),
-//                                        append-only, written ONLY by the device
+//                                        append-only, written ONLY by the device:
+//                                        AI results + room environment / battery events
 //
 // Every path not matched below is denied (Firestore default).
 
@@ -52,7 +53,13 @@ service cloud.firestore {
     function isCount(v) { return v is int && v >= 0; }
 
     function eventTypes() {
-      return ['WHEEZE', 'SUSPECTED', 'NORMAL', 'COUGH', 'UNCERTAIN', 'BAD_AUDIO', 'MONITOR_SUMMARY'];
+      return ['WHEEZE', 'SUSPECTED', 'NORMAL', 'COUGH', 'UNCERTAIN', 'BAD_AUDIO', 'MONITOR_SUMMARY',
+              'ENV_ALERT', 'ENV_REPORT', 'BATTERY_LOW'];
+    }
+
+    // Environment / battery events (source 'ENV'): no AI probabilities.
+    function envEventTypes() {
+      return ['ENV_ALERT', 'ENV_REPORT', 'BATTERY_LOW'];
     }
 
     // ------------------------------------------------------------ validators
@@ -91,10 +98,34 @@ service cloud.firestore {
         && (m.get('pWheeze', null) == null || isProb(m.pWheeze));
     }
 
+    // Room environment from the BME280 + GP2Y1014 dust sensor (devices/{d}.env, events/{e}.env):
+    //   t  °C   (-40..85)   rh %  (0..100)   p hPa (300..1100)
+    //   pm25 µg/m³ (0..1000, estimate)        at timestamp (device doc only)
+    function optRange(m, k, lo, hi) {
+      return !(k in m) || (m[k] is number && m[k] >= lo && m[k] <= hi);
+    }
+    function validEnv(m) {
+      return m is map
+        && m.keys().hasOnly(['t', 'rh', 'p', 'pm25', 'at'])
+        && optRange(m, 't', -40, 85)
+        && optRange(m, 'rh', 0, 100)
+        && optRange(m, 'p', 300, 1100)
+        && optRange(m, 'pm25', 0, 1000)
+        && optTimestamp(m, 'at');
+    }
+
+    // 18650 battery while the device runs on it: v volts (2.5..4.5), pct int 0..100.
+    function validBattery(m) {
+      return m is map
+        && m.keys().hasOnly(['v', 'pct'])
+        && optRange(m, 'v', 2.5, 4.5)
+        && (!('pct' in m) || (m.pct is int && m.pct >= 0 && m.pct <= 100));
+    }
+
     // devices/{deviceUid}
     function validDevice(d) {
       return d.keys().hasOnly(['ownerUid', 'mac', 'name', 'fw', 'modelId', 'mode',
-                               'lastSeen', 'rssi', 'lastEvent'])
+                               'lastSeen', 'rssi', 'lastEvent', 'env', 'battery'])
         && d.ownerUid is string
         && optString(d, 'mac')
         && optString(d, 'name')
@@ -103,7 +134,9 @@ service cloud.firestore {
         && (!('mode' in d) || d.mode in ['IDLE', 'CHECK', 'MONITOR', 'SLEEP'])
         && optTimestamp(d, 'lastSeen')
         && (!('rssi' in d) || d.rssi is int)
-        && (!('lastEvent' in d) || validLastEvent(d.lastEvent));
+        && (!('lastEvent' in d) || validLastEvent(d.lastEvent))
+        && (!('env' in d) || validEnv(d.env))
+        && (!('battery' in d) || validBattery(d.battery));
     }
 
     // devices/{deviceUid}/events/{eventId}
@@ -112,18 +145,24 @@ service cloud.firestore {
     //   UNCERTAIN)           : pWheeze, pNormal, pCough, conf
     //   required for MONITOR_SUMMARY: durationSec, nNormal, nCough, nSuspected, nWheeze, nBad
     //   optional             : hr, spo2 (number or null), test (bool), badReason (string),
-    //                          fw (string, firmware version — the ESP32-S3 adds it to each event)
+    //                          fw (string, firmware version — the ESP32-S3 adds it to each event),
+    //                          env (map {t, rh, p, pm25}: room environment when it happened)
+    //   environment / battery types (ENV_ALERT, ENV_REPORT, BATTERY_LOW), source 'ENV':
+    //                          reasons (string, e.g. "PM25_HIGH,HUMID_HIGH"), dp3h (hPa change
+    //                          over 3 h), battery {v, pct}; no AI probabilities required
     function validEvent(d) {
       return d.keys().hasOnly(['ownerUid', 'type', 'severity', 'source',
                                'pWheeze', 'pNormal', 'pCough', 'conf',
                                'hr', 'spo2', 'seq', 'createdAt', 'test', 'badReason', 'fw',
+                               'env', 'reasons', 'dp3h', 'battery',
                                'durationSec', 'nNormal', 'nCough', 'nSuspected',
                                'nWheeze', 'nBad'])
         && d.keys().hasAll(['ownerUid', 'type', 'severity', 'source', 'seq', 'createdAt'])
         && d.ownerUid is string
         && d.type in eventTypes()
         && d.severity in ['high', 'watch', 'info']
-        && d.source in ['CHECK', 'MONITOR']
+        && d.source in ['CHECK', 'MONITOR', 'ENV']
+        && ((d.source == 'ENV') == (d.type in envEventTypes()))
         && d.seq is int
         && d.createdAt is timestamp
         && optProb(d, 'pWheeze')
@@ -135,7 +174,13 @@ service cloud.firestore {
         && optBool(d, 'test')
         && optString(d, 'badReason')
         && optString(d, 'fw')
-        && (d.type in ['BAD_AUDIO', 'MONITOR_SUMMARY']
+        && (!('env' in d) || validEnv(d.env))
+        && (!('reasons' in d) || (d.reasons is string && d.reasons.size() <= 200))
+        && (!('dp3h' in d) || (d.dp3h is number && d.dp3h >= -100 && d.dp3h <= 100))
+        && (!('battery' in d) || validBattery(d.battery))
+        && (d.type in envEventTypes()
+            || !d.keys().hasAny(['reasons', 'dp3h', 'battery']))
+        && (d.type in ['BAD_AUDIO', 'MONITOR_SUMMARY'] || d.type in envEventTypes()
             || d.keys().hasAll(['pWheeze', 'pNormal', 'pCough', 'conf']))
         && (d.type != 'MONITOR_SUMMARY' || validSummary(d))
         && (d.type == 'MONITOR_SUMMARY'

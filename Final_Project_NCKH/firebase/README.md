@@ -31,7 +31,7 @@ Thư mục này chứa toàn bộ phần Firebase của hệ thống mới (thay
 | `users/{uid}` | chính user (`auth.uid == uid`), tạo + sửa, **không xoá** | chính user | `displayName` (string, bắt buộc, 1–200 ký tự), `email` (string), `phone` (string/null), `birthYear` (int 1900–2100/null), `emergencyContact` (string, map hoặc null), `notifyEnabled` (bool), `createdAt` (timestamp) |
 | `users/{uid}/fcmTokens/{token}` | chính user | chính user | tuỳ app (không kiểm tra), id document = FCM token |
 | `users/{uid}/devices/{deviceUid}` | chính user, **chỉ khi** `devices/{deviceUid}.ownerUid == uid` | chính user (đọc + xoá) | `name` (string), `mac` (string), `linkedAt` (timestamp) |
-| `devices/{deviceUid}` | **chỉ thiết bị**: đăng nhập *ẩn danh* và `auth.uid == deviceUid`; **không xoá** | thiết bị đó, hoặc user có `uid == ownerUid` | `ownerUid` (string, bắt buộc), `mac`, `name`, `fw`, `modelId` (string), `mode` (`IDLE`/`CHECK`/`MONITOR`/`SLEEP`), `lastSeen` (timestamp), `rssi` (int), `lastEvent` (map `{type, at, pWheeze}`) |
+| `devices/{deviceUid}` | **chỉ thiết bị**: đăng nhập *ẩn danh* và `auth.uid == deviceUid`; **không xoá** | thiết bị đó, hoặc user có `uid == ownerUid` | `ownerUid` (string, bắt buộc), `mac`, `name`, `fw`, `modelId` (string), `mode` (`IDLE`/`CHECK`/`MONITOR`/`SLEEP`), `lastSeen` (timestamp), `rssi` (int), `lastEvent` (map `{type, at, pWheeze}`), `env` (map `{t, rh, p, at}`: nhiệt độ °C −40..85, độ ẩm % 0..100, áp suất hPa 300..1100 từ BME280, `at` = thời điểm server nhận) |
 | `devices/{deviceUid}/events/{eventId}` | **chỉ thiết bị** (như trên), chỉ **tạo mới**; `ownerUid` phải bằng `devices/{deviceUid}.ownerUid`; **không sửa, không xoá** | user có `uid == ownerUid` (qua rule collection-group) | xem bên dưới |
 
 Trường của **event** (không bao giờ có audio):
@@ -40,6 +40,7 @@ Trường của **event** (không bao giờ có audio):
 - Bắt buộc với `WHEEZE`/`SUSPECTED`/`NORMAL`/`COUGH`/`UNCERTAIN`: `pWheeze`, `pNormal`, `pCough` (số 0..1), `conf` (int 0..100). Với `BAD_AUDIO` và `MONITOR_SUMMARY` các trường này là tuỳ chọn.
 - Bắt buộc với `MONITOR_SUMMARY` (và chỉ được có ở loại này): `durationSec` (số ≥ 0), `nNormal`, `nCough`, `nSuspected`, `nWheeze`, `nBad` (int ≥ 0).
 - Tuỳ chọn: `hr`, `spo2` (số hoặc null), `test` (bool), `badReason` (string), `fw` (string, phiên bản firmware; firmware hiện gửi kèm mỗi event nên rules cho phép thêm trường này).
+- Tuỳ chọn: `env` (map `{t, rh, p}`, cùng miền đo như `devices/{deviceUid}.env`): môi trường trong phòng lúc xảy ra sự kiện (firmware 3.3+, khi có BME280).
 - Trường lạ (không có trong danh sách) đều bị từ chối.
 
 ### Luồng ghép nối

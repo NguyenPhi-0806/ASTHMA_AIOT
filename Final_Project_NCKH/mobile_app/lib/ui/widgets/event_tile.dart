@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../models/asthma_event.dart';
+import '../../models/env_reading.dart';
 import '../event_style.dart';
 import 'common.dart';
 
@@ -23,6 +24,13 @@ class EventTile extends StatelessWidget {
       final w = event.nWheeze ?? 0;
       final s = event.nSuspected ?? 0;
       parts.add('$w khò khè, $s nghi ngờ');
+    } else if (event.type == EventType.batteryLow) {
+      parts.add('Pin ${formatBattery(event.battery)}');
+    } else if (event.isEnvironment) {
+      final why = describeEnvReasons(event.reasons);
+      if (why.isNotEmpty) parts.add(why);
+      final pm = event.env?.pm25;
+      if (pm != null) parts.add('PM2.5 ${formatPm25(pm)}');
     } else if (event.pWheeze != null) {
       parts.add('pWheeze ${formatPercent(event.pWheeze)}');
     }
@@ -55,8 +63,8 @@ class EventTile extends StatelessWidget {
         ],
       ),
       subtitle: Text(_subtitle()),
-      trailing: event.severity == Severity.info ||
-              event.severity == Severity.unknown
+      trailing:
+          event.severity == Severity.info || event.severity == Severity.unknown
           ? const Icon(Icons.chevron_right)
           : ColorChip(
               label: severityLabel(event.severity),

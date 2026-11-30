@@ -13,6 +13,10 @@
 //   - NODE_ENABLE_BLYNK=1         : trang thai realtime len app Blynk.
 //   - NODE_ENABLE_WAV_RECORDER=1  : dev-only TCP WAV streamer de thu dataset (mac dinh tat).
 //
+// Cam bien them (can thu vien trong lib_deps cua env):
+//   - NODE_ENABLE_BME280=1        : nhiet do / do am / ap suat phong (I2C chung OLED), gui kem
+//                                   heartbeat + moi su kien len Firestore (devices/{D}.env).
+//
 // Override via platformio.ini build_flags (-DNODE_ENABLE_FIREBASE=0 ...).
 
 #ifndef NODE_ENABLE_BLYNK
@@ -31,6 +35,10 @@
 #define NODE_ENABLE_WAV_RECORDER 0
 #endif
 
+#ifndef NODE_ENABLE_BME280
+#define NODE_ENABLE_BME280 0
+#endif
+
 // Node only connects WiFi STA when at least one cloud/TCP feature is ON.
 // When 0: pure ESP-NOW on fixed WIFI_CHANNEL -> zero AP scan, zero channel drift.
 #define NODE_NEED_WIFI_STA \
@@ -38,7 +46,7 @@
    (NODE_ENABLE_WAV_RECORDER))
 
 // Phien ban firmware hien thi tren app / Firestore.
-#define NODE_FW_VERSION "3.2"
+#define NODE_FW_VERSION "3.3"
 #define NODE_MODEL_ID "v15_qfriendly_qat_int8"
 
 #endif  // NODE_FEATURES_H

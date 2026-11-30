@@ -13,6 +13,10 @@
  *   - Neu mat ket noi/tac > 5 giay -> huy, PC luu file *_partial.
  */
 
+#include "node_features.h"
+// Cong cu thu dataset (dev-only): chi bien dich khi bat NODE_ENABLE_WAV_RECORDER=1.
+#if NODE_ENABLE_WAV_RECORDER
+
 #include "wav_recorder.h"
 #include "sensors/inmp441_sensor.h"
 #include "ai_dsp.h"
@@ -680,3 +684,5 @@ void wavRecorderUpdate()
     inmp441_clearAutoCapture();
   }
 }
+
+#endif  // NODE_ENABLE_WAV_RECORDER

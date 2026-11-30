@@ -1,4 +1,5 @@
 import '../core/parse.dart';
+import 'env_reading.dart';
 
 /// `devices/{deviceUid}/events/{id}.type`
 enum EventType {
@@ -9,6 +10,15 @@ enum EventType {
   uncertain('UNCERTAIN'),
   badAudio('BAD_AUDIO'),
   monitorSummary('MONITOR_SUMMARY'),
+
+  /// Môi trường trong phòng bất lợi / thời tiết chuyển xấu (firmware 3.4+).
+  envAlert('ENV_ALERT'),
+
+  /// Báo cáo môi trường định kỳ.
+  envReport('ENV_REPORT'),
+
+  /// Pin thiết bị sắp hết.
+  batteryLow('BATTERY_LOW'),
   unknown('');
 
   const EventType(this.wire);
@@ -42,10 +52,13 @@ enum Severity {
   }
 }
 
-/// `source: CHECK|MONITOR`
+/// `source: CHECK|MONITOR|ENV`
 enum EventSource {
   check('CHECK'),
   monitor('MONITOR'),
+
+  /// Sự kiện môi trường / pin (không có xác suất AI).
+  env('ENV'),
   unknown('');
 
   const EventSource(this.wire);
@@ -87,6 +100,10 @@ class AsthmaEvent {
     this.nWheeze,
     this.nBad,
     this.fw,
+    this.env,
+    this.reasons = const [],
+    this.dp3h,
+    this.battery,
   });
 
   final String id;
@@ -116,9 +133,27 @@ class AsthmaEvent {
   /// Phiên bản firmware ghi sự kiện (tuỳ chọn).
   final String? fw;
 
+  /// Môi trường trong phòng lúc xảy ra sự kiện (BME280, firmware 3.3+).
+  final EnvReading? env;
+
+  /// Mã lý do của ENV_ALERT / ENV_REPORT, ví dụ `['PM25_HIGH', 'HUMID_HIGH']`.
+  final List<String> reasons;
+
+  /// Áp suất thay đổi trong 3 giờ (hPa, âm = giảm).
+  final double? dp3h;
+
+  /// Pin lúc xảy ra sự kiện môi trường / pin yếu.
+  final BatteryInfo? battery;
+
   bool get isAlert => severity == Severity.high || severity == Severity.watch;
 
   bool get isSummary => type == EventType.monitorSummary;
+
+  /// Sự kiện môi trường / pin (không có kết quả phân tích âm thanh).
+  bool get isEnvironment =>
+      type == EventType.envAlert ||
+      type == EventType.envReport ||
+      type == EventType.batteryLow;
 
   factory AsthmaEvent.fromMap(
     String id,
@@ -150,6 +185,19 @@ class AsthmaEvent {
       nWheeze: asInt(m['nWheeze']),
       nBad: asInt(m['nBad']),
       fw: asString(m['fw']),
+      env: EnvReading.fromMap(asMap(m['env'])),
+      reasons: _splitReasons(m['reasons']),
+      dp3h: asDouble(m['dp3h']),
+      battery: BatteryInfo.fromMap(asMap(m['battery'])),
     );
   }
+}
+
+List<String> _splitReasons(Object? v) {
+  final s = asString(v);
+  if (s == null || s.trim().isEmpty) return const [];
+  return [
+    for (final r in s.split(','))
+      if (r.trim().isNotEmpty) r.trim().toUpperCase(),
+  ];
 }

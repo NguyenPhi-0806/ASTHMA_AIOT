@@ -101,8 +101,15 @@ bool inmp441_init()
   Serial.println("[INMP441] Initializing...");
   if (captureBuffer == nullptr)
   {
+    // 48000 mau x 2 byte = 96 KB. heap_caps_malloc(MALLOC_CAP_8BIT) uu tien RAM TRONG,
+    // nen truoc day buffer nay chiem ~96 KB RAM trong -> TLS (mbedTLS chi dung RAM trong)
+    // thieu bo nho luc ghep noi ("SSL - Memory allocation failed"). CPU chi copy mau vao
+    // day (khong phai DMA) nen dat o PSRAM; thieu PSRAM moi lui ve RAM thuong.
     captureBuffer = (int16_t *)heap_caps_malloc(
-        INMP441_RECORD_TARGET_SAMPLES * sizeof(int16_t), MALLOC_CAP_8BIT);
+        INMP441_RECORD_TARGET_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (captureBuffer == nullptr)
+      captureBuffer = (int16_t *)heap_caps_malloc(
+          INMP441_RECORD_TARGET_SAMPLES * sizeof(int16_t), MALLOC_CAP_8BIT);
     if (captureBuffer == nullptr)
     {
       Serial.println("[INMP441] Khong cap phat duoc captureBuffer!");
@@ -138,6 +145,10 @@ bool inmp441_init()
   };
 
   i2s_pin_config_t pin_config = {
+
+      // INMP441 khong can MCLK. Truong nay dung DAU struct; bo trong -> = 0 ->
+      // driver dua xung MCLK ra GPIO0 (nut BOOT) -> nut BOOT khong doc duoc.
+      .mck_io_num = I2S_PIN_NO_CHANGE,
 
       .bck_io_num = I2S_SCK,
 

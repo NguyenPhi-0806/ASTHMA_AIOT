@@ -3,7 +3,8 @@
 // Kenh Firestore cua Patient Node (thay Supabase). KHONG upload audio.
 //  - Task nen (core 0) + hang doi 8 su kien: loop() khong bao gio bi chan boi HTTPS.
 //  - Chi ghi su kien nguoi dung can xem (xem fb_should_upload trong fb_payload.h).
-//  - Heartbeat devices/{D} (lastSeen, mode, rssi) khi khoi dong, khi doi che do, moi 15 phut.
+//  - Heartbeat devices/{D} (lastSeen, mode, rssi, env, battery) khi khoi dong, khi doi che do,
+//    moi 5 phut.
 //  - Chi hoat dong khi thiet bi da GHEP NOI (co danh tinh anonymous + ownerUid).
 #include <Arduino.h>
 
@@ -25,6 +26,17 @@ bool fb_enqueue_test(uint32_t seq);
 
 // "IDLE" | "CHECK" | "MONITOR" | "SLEEP" -> ghi heartbeat khi doi.
 void fb_set_mode(const char *mode);
+
+// So do moi truong moi nhat (BME280 + bui PM2.5) -> gui kem heartbeat (devices/{D}.env) va
+// moi su kien. *_ok=false hoac ngoai mien do -> bo phan do.
+void fb_set_env(bool bme_ok, float t_c, float rh, float p_hpa, bool pm_ok, float pm25);
+// Pin moi nhat -> heartbeat devices/{D}.battery + su kien moi truong. on_battery=false -> khong gui.
+void fb_set_battery(bool on_battery, float v, int pct);
+
+// Su kien moi truong / pin: type "ENV_ALERT" | "ENV_REPORT" | "BATTERY_LOW",
+// severity "high" | "watch" | "info", reasons "PM25_HIGH,..." (env_alert.h).
+bool fb_enqueue_env_event(const char *type, const char *severity, const char *reasons,
+                          bool has_dp3h, float dp3h, uint32_t seq);
 
 // Dam bao thiet bi co danh tinh anonymous (dang ky neu chua co). CHAN vai giay.
 bool fb_ensure_identity(char *err, size_t errcap);

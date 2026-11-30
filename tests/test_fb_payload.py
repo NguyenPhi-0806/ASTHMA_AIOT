@@ -103,6 +103,43 @@ def test_device_commits(out):
     hb = json.loads(out["dev_heartbeat"])["writes"][0]
     assert "ownerUid" not in _fields(hb)  # heartbeat khong bao gio doi chu so huu
     assert hb["updateMask"]["fieldPaths"] == ["mac", "fw", "modelId", "mode"]
+    assert "env" not in _fields(hb)  # khong co BME280 -> khong dung toi env
+
+
+def test_heartbeat_with_env(out):
+    hb = json.loads(out["dev_heartbeat_env"])["writes"][0]
+    env = _fields(hb)["env"]["mapValue"]["fields"]
+    assert env == {"t": {"doubleValue": pytest.approx(27.3)},
+                   "rh": {"doubleValue": pytest.approx(65.0)},
+                   "p": {"doubleValue": pytest.approx(1008.0)}}
+    # Ghi tung field con -> khong xoa field env khac (vd pm25 sau nay); "at" do server dat.
+    assert hb["updateMask"]["fieldPaths"] == ["mac", "fw", "modelId", "mode", "rssi",
+                                              "env.t", "env.rh", "env.p"]
+    assert hb["updateTransforms"] == [
+        {"fieldPath": "lastSeen", "setToServerValue": "REQUEST_TIME"},
+        {"fieldPath": "env.at", "setToServerValue": "REQUEST_TIME"}]
+    # So vo ly (day I2C long) -> bo env, heartbeat van di
+    bad = json.loads(out["dev_heartbeat_badenv"])["writes"][0]
+    assert "env" not in _fields(bad)
+    assert not any(p.startswith("env") for p in bad["updateMask"]["fieldPaths"])
+    assert bad["updateTransforms"] == [{"fieldPath": "lastSeen", "setToServerValue": "REQUEST_TIME"}]
+
+
+def test_event_with_env(out):
+    ev_w, dev_w = json.loads(out["ev_wheeze_env"])["writes"]
+    f = _fields(ev_w)
+    assert f["env"]["mapValue"]["fields"]["t"]["doubleValue"] == pytest.approx(27.3)
+    assert set(f["env"]["mapValue"]["fields"]) == {"t", "rh", "p"}
+    assert f["source"]["stringValue"] == "CHECK" and f["fw"]["stringValue"] == "3.3"
+    # su kien khong co env (BME280 hong) -> khong co field env
+    assert "env" not in _fields(json.loads(out["ev_wheeze"])["writes"][0])
+    assert "env" not in _fields(dev_w)  # lastEvent khong mang env
+
+
+def test_env_ranges_and_rounding(out):
+    # bien BME280 hop le; ngoai mien / NaN -> false va valid=0
+    assert out["env_ranges"] == "1,1,0,0,0,0,0,0"
+    assert out["env_round"] == "-5.3,30.0,1013.3"
 
 
 def test_overflow_and_missing_owner_never_emit_partial_json(out):
@@ -139,3 +176,54 @@ def test_ble_status_info_contract(out):
     assert json.loads(out["info"]) == {"mac": "80b54ee80bcc", "fw": "3.2", "model": "v15",
                                        "has_wifi": True, "owner_set": False, "device_uid": "DEV123abc"}
     assert out["wifi_err"] == "wrong_password,wrong_password,no_ap,timeout,timeout"
+
+
+def test_heartbeat_with_pm25_and_battery(out):
+    hb = json.loads(out["dev_heartbeat_pm_batt"])["writes"][0]
+    f = _fields(hb)
+    assert f["env"]["mapValue"]["fields"]["pm25"] == {"doubleValue": pytest.approx(42.4)}
+    assert f["battery"]["mapValue"]["fields"] == {"v": {"doubleValue": pytest.approx(3.88)},
+                                                  "pct": {"integerValue": "63"}}
+    mask = hb["updateMask"]["fieldPaths"]
+    assert {"env.t", "env.rh", "env.p", "env.pm25", "battery.v", "battery.pct"} <= set(mask)
+    assert "battery" not in mask and "env" not in mask  # ghi tung field con
+    # BME280 hong, van co bui: chi ghi env.pm25, khong xoa t/rh/p cu
+    only = json.loads(out["dev_heartbeat_pm_only"])["writes"][0]
+    assert set(_fields(only)["env"]["mapValue"]["fields"]) == {"pm25"}
+    assert [p for p in only["updateMask"]["fieldPaths"] if p.startswith("env")] == ["env.pm25"]
+    assert "battery" not in _fields(only)
+
+
+def test_env_alert_event(out):
+    assert out["ev_env_alert_docid"] == "v000000007700000abc"
+    ev_w, dev_w = json.loads(out["ev_env_alert"])["writes"]
+    f = _fields(ev_w)
+    assert set(f) == {"ownerUid", "type", "severity", "source", "seq", "fw", "env", "reasons",
+                      "dp3h", "battery"}
+    assert f["type"] == {"stringValue": "ENV_ALERT"}
+    assert f["severity"] == {"stringValue": "high"}
+    assert f["source"] == {"stringValue": "ENV"}
+    assert f["reasons"] == {"stringValue": "PM25_HIGH,HUMID_HIGH"}
+    assert f["dp3h"]["doubleValue"] == pytest.approx(-3.5)
+    assert set(f["env"]["mapValue"]["fields"]) == {"t", "rh", "p", "pm25"}
+    assert ev_w["currentDocument"] == {"exists": False}
+    # Ghi 2 chi cham lastSeen, KHONG doi lastEvent (giu ket qua AI gan nhat tren app)
+    assert "update" not in dev_w
+    assert dev_w["transform"]["document"].endswith("/documents/devices/DEV123abc")
+    assert dev_w["transform"]["fieldTransforms"] == [
+        {"fieldPath": "lastSeen", "setToServerValue": "REQUEST_TIME"}]
+
+
+def test_env_report_and_battery_low_events(out):
+    rep = _fields(json.loads(out["ev_env_report"])["writes"][0])
+    assert set(rep) == {"ownerUid", "type", "severity", "source", "seq", "fw"}
+    assert rep["type"] == {"stringValue": "ENV_REPORT"}
+    assert rep["severity"] == {"stringValue": "info"}
+    low = _fields(json.loads(out["ev_battery_low"])["writes"][0])
+    assert low["type"] == {"stringValue": "BATTERY_LOW"}
+    assert low["severity"] == {"stringValue": "watch"}
+    assert "dp3h" not in low  # 500 hPa vo ly -> bo
+
+
+def test_battery_and_pm_ranges(out):
+    assert out["batt_pm_ranges"] == "1,1,0,0,0|1,0,0"

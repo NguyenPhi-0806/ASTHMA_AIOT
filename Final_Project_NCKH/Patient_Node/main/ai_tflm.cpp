@@ -68,24 +68,6 @@ static void ai_tflm_f32_real(const float *in, float *prob_out) {
     prob_out[2] = pw;
 }
 
-// DEBUG: doc p_wheeze tho + softmax[0], KHONG qua Platt (chi de so nguyen nhan).
-bool ai_tflm_run_float_raw(const float *in, float *raw_wheeze, float *sm_normal) {
-    *raw_wheeze = -1.0f;
-    *sm_normal = -1.0f;
-#if AI_USE_FLOAT_MODEL
-    if (!s_interp || !s_in || !s_out || !s_out_wz) return false;
-    memcpy(s_in->data.f, in, sizeof(float) * AI_N_MELS * 129);
-    if (s_interp->Invoke() != kTfLiteOk) return false;
-    float pw = s_out_wz->data.f[0];
-    *raw_wheeze = pw < 0.0f ? 0.0f : (pw > 1.0f ? 1.0f : pw);
-    *sm_normal = s_out->data.f[0];
-    return true;
-#else
-    (void)in;
-    return false;
-#endif
-}
-
 #if !AI_USE_FLOAT_MODEL
 static void ai_tflm_int8_real(const int8_t *in, float *prob_out) {
     // model 2 dau ra chi deploy float32 -> int8 duong nay khong ho tro

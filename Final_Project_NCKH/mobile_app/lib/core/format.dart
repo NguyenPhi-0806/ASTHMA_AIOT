@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../models/env_reading.dart';
+
 /// Xác suất có thể là 0..1 (chuẩn) hoặc 0..100; trả về phần trăm 0..100.
 double? probabilityToPercent(double? v) {
   if (v == null) return null;
@@ -50,3 +52,34 @@ String formatDuration(int? seconds) {
   if (m > 0) return s > 0 ? '$m phút $s giây' : '$m phút';
   return '$s giây';
 }
+
+String formatTemp(double? c) => c == null ? '—' : '${c.toStringAsFixed(1)} °C';
+
+String formatHumidity(double? rh) => rh == null ? '—' : '${rh.round()}%';
+
+String formatPressure(double? p) => p == null ? '—' : '${p.round()} hPa';
+
+/// Bụi mịn PM2.5 (ước tính): "~12 µg/m³".
+String formatPm25(double? v) => v == null ? '—' : '~${v.round()} µg/m³';
+
+/// "78% (3.92 V)" / "78%" / "—".
+String formatBattery(BatteryInfo? b) {
+  if (b == null) return '—';
+  final pct = b.percent;
+  final v = b.volts;
+  if (pct == null) return v == null ? '—' : '${v.toStringAsFixed(2)} V';
+  return v == null ? '$pct%' : '$pct% (${v.toStringAsFixed(2)} V)';
+}
+
+/// Áp suất thay đổi 3 giờ: "-3.5 hPa / 3 giờ".
+String formatPressureTrend(double? dp) => dp == null
+    ? '—'
+    : '${dp > 0 ? '+' : ''}${dp.toStringAsFixed(1)} hPa / 3 giờ';
+
+/// "27.3 °C · 65% · 1008 hPa · PM2.5 ~12 µg/m³" (bỏ trường không có).
+String formatEnvShort(EnvReading e) => [
+  if (e.tempC != null) formatTemp(e.tempC),
+  if (e.humidity != null) formatHumidity(e.humidity),
+  if (e.pressureHpa != null) formatPressure(e.pressureHpa),
+  if (e.pm25 != null) 'PM2.5 ${formatPm25(e.pm25)}',
+].join(' · ');

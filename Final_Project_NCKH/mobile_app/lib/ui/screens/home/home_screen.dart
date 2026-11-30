@@ -148,6 +148,27 @@ class DeviceCard extends StatelessWidget {
                       'Lần cuối: ${formatRelative(status.lastSeen)}',
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (status.env != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.thermostat,
+                            size: 16,
+                            color: status.env!.isFresh()
+                                ? theme.colorScheme.primary
+                                : theme.disabledColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              formatEnvShort(status.env!),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (last != null) ...[
                       const SizedBox(height: 8),
                       Row(

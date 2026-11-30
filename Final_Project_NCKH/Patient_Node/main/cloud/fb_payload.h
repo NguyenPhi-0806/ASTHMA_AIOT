@@ -5,11 +5,15 @@
 //
 // Hop dong du lieu (khop firestore.rules + app Flutter):
 //   devices/{deviceUid}                 thiet bi tu ghi: ownerUid, mac, name, fw, modelId, mode,
-//                                       lastSeen(server), rssi, lastEvent{type, at, pWheeze}
+//                                       lastSeen(server), rssi, lastEvent{type, at, pWheeze},
+//                                       env{t, rh, p, pm25, at(server)} (BME280 + GP2Y, neu co),
+//                                       battery{v, pct} (khi dang chay pin)
 //   devices/{deviceUid}/events/{docId}  thiet bi tao, KHONG sua: ownerUid, type, severity, source,
 //                                       pWheeze, pNormal, pCough, conf, seq, createdAt(server),
-//                                       hr?, spo2?, test?, badReason?, fw,
+//                                       hr?, spo2?, test?, badReason?, fw, env?{t, rh, p, pm25},
 //                                       MONITOR_SUMMARY: durationSec, nNormal..nBad
+//                                       ENV_ALERT / ENV_REPORT / BATTERY_LOW (source "ENV"):
+//                                       reasons?, dp3h?, battery?{v, pct}, env? (khong co pWheeze..)
 // KHONG bao gio co audio.
 #include <stdarg.h>
 #include <stdbool.h>
@@ -65,6 +69,64 @@ static inline const char *fb_bad_reason_name(int code) {
   }
 }
 
+// Moi truong trong phong: BME280 (valid) + bui PM2.5 GP2Y1014 (pm_valid).
+// Ca 2 false -> khong ghi field "env".
+typedef struct {
+  bool valid;
+  float t_c;    // nhiet do (do C)
+  float rh;     // do am tuong doi (%)
+  float p_hpa;  // ap suat (hPa)
+  bool pm_valid;
+  float pm25;   // bui min PM2.5 uoc tinh (ug/m3)
+} fb_env_t;
+
+// Pin 18650 (chi gui khi dang chay pin).
+typedef struct {
+  bool valid;
+  float v;  // V
+  int pct;  // 0..100
+} fb_batt_t;
+
+static inline float fb_round1(float v) {
+  return (float)(long)(v * 10.0f + (v >= 0.0f ? 0.5f : -0.5f)) / 10.0f;
+}
+
+// Mien do cua BME280 (khop validEnv trong firestore.rules), lam tron 0.1.
+// Ngoai mien / NaN -> false va *e bi xoa (valid=false).
+static inline bool fb_env_set(fb_env_t *e, float t_c, float rh, float p_hpa) {
+  memset(e, 0, sizeof(*e));
+  if (!(t_c >= -40.0f && t_c <= 85.0f)) return false;  // !(>=) bat ca NaN
+  if (!(rh >= 0.0f && rh <= 100.0f)) return false;
+  if (!(p_hpa >= 300.0f && p_hpa <= 1100.0f)) return false;
+  e->t_c = fb_round1(t_c);
+  e->rh = fb_round1(rh);
+  e->p_hpa = fb_round1(p_hpa);
+  e->valid = true;
+  return true;
+}
+
+// Them PM2.5 vao env (goi SAU fb_env_set vi ham do xoa ca struct). Mien 0..1000 ug/m3.
+static inline bool fb_env_set_pm(fb_env_t *e, bool ok, float pm25) {
+  e->pm_valid = false;
+  e->pm25 = 0.0f;
+  if (!ok || !(pm25 >= 0.0f && pm25 <= 1000.0f)) return false;
+  e->pm25 = fb_round1(pm25);
+  e->pm_valid = true;
+  return true;
+}
+
+static inline bool fb_env_any(const fb_env_t *e) { return e && (e->valid || e->pm_valid); }
+
+// Mien khop validBattery trong firestore.rules.
+static inline bool fb_batt_set(fb_batt_t *b, float v, int pct) {
+  memset(b, 0, sizeof(*b));
+  if (!(v >= 2.5f && v <= 4.5f) || pct < 0 || pct > 100) return false;
+  b->v = (float)(long)(v * 100.0f + 0.5f) / 100.0f;
+  b->pct = pct;
+  b->valid = true;
+  return true;
+}
+
 typedef struct {
   char doc_id[32];
   char type[20];
@@ -82,6 +144,13 @@ typedef struct {
   bool summary;        // MONITOR_SUMMARY
   uint32_t duration_sec;
   uint16_t n_normal, n_cough, n_suspected, n_wheeze, n_bad;
+  fb_env_t env;        // moi truong luc xay ra su kien (valid=false -> khong ghi)
+  // Su kien moi truong / pin (ENV_ALERT, ENV_REPORT, BATTERY_LOW): khong co xac suat AI.
+  bool env_kind;
+  char reasons[96];    // "PM25_HIGH,HUMID_HIGH" (env_alert.h)
+  bool has_dp3h;
+  float dp3h;          // hPa thay doi trong 3 gio (am = giam)
+  fb_batt_t batt;
 } fb_event_t;
 
 static inline float fb_clamp01(float v) {
@@ -137,6 +206,26 @@ static inline void fb_event_summary(fb_event_t *e, uint32_t seq, uint32_t nonce,
   // p_wheeze tom tat = ty le phieu khokhe trong phien (de app ve xu huong)
   uint32_t n_valid = (uint32_t)n_normal + n_cough + n_suspected + n_wheeze;
   e->p_wheeze = n_valid ? fb_clamp01(((float)n_wheeze + 0.5f * (float)n_suspected) / (float)n_valid) : 0.0f;
+}
+
+// Su kien moi truong / pin. type: "ENV_ALERT" | "ENV_REPORT" | "BATTERY_LOW";
+// severity: "high" | "watch" | "info". Doc id "v<seq><nonce>" duy nhat.
+static inline void fb_event_env(fb_event_t *e, const char *type, const char *severity, uint32_t seq,
+                                uint32_t nonce, const char *reasons, bool has_dp3h, float dp3h) {
+  memset(e, 0, sizeof(*e));
+  snprintf(e->doc_id, sizeof(e->doc_id), "v%010lu%08lx", (unsigned long)seq, (unsigned long)nonce);
+  fb_copy(e->type, sizeof(e->type), type);
+  fb_copy(e->severity, sizeof(e->severity), severity);
+  fb_copy(e->source, sizeof(e->source), "ENV");
+  fb_copy(e->reasons, sizeof(e->reasons), reasons);
+  e->env_kind = true;
+  e->seq = seq;
+  e->hr = 0;
+  e->spo2 = -1.0f;
+  if (has_dp3h && dp3h >= -100.0f && dp3h <= 100.0f) {
+    e->has_dp3h = true;
+    e->dp3h = fb_round1(dp3h);
+  }
 }
 
 // ---------------------------------------------------------------------------------
@@ -222,6 +311,29 @@ static inline void fb_field_bool(fb_buf_t *b, bool *first, const char *key, bool
   fb_field_key(b, first, key);
   fb_printf(b, "{\"booleanValue\":%s}", v ? "true" : "false");
 }
+// "env":{"mapValue":{"fields":{"t":..,"rh":..,"p":..,"pm25":..}}} ("at" do server dat).
+static inline void fb_field_env(fb_buf_t *b, bool *first, const fb_env_t *e) {
+  fb_field_key(b, first, "env");
+  fb_puts(b, "{\"mapValue\":{\"fields\":{");
+  bool g = true;
+  if (e->valid) {
+    fb_field_dbl(b, &g, "t", e->t_c);
+    fb_field_dbl(b, &g, "rh", e->rh);
+    fb_field_dbl(b, &g, "p", e->p_hpa);
+  }
+  if (e->pm_valid) fb_field_dbl(b, &g, "pm25", e->pm25);
+  fb_puts(b, "}}}");
+}
+
+// "battery":{"mapValue":{"fields":{"v":..,"pct":..}}}
+static inline void fb_field_batt(fb_buf_t *b, bool *first, const fb_batt_t *bt) {
+  fb_field_key(b, first, "battery");
+  fb_puts(b, "{\"mapValue\":{\"fields\":{");
+  bool g = true;
+  fb_field_dbl(b, &g, "v", bt->v);
+  fb_field_int(b, &g, "pct", bt->pct);
+  fb_puts(b, "}}}");
+}
 
 static inline void fb_doc_name(fb_buf_t *b, const char *project, const char *path_fmt, const char *a,
                                const char *c) {
@@ -253,16 +365,24 @@ static inline size_t fb_build_event_commit(char *out, size_t cap, const char *pr
   fb_field_str(&b, &f, "type", e->type);
   fb_field_str(&b, &f, "severity", e->severity);
   fb_field_str(&b, &f, "source", e->source);
-  fb_field_dbl(&b, &f, "pWheeze", e->p_wheeze);
-  fb_field_dbl(&b, &f, "pNormal", e->p_normal);
-  fb_field_dbl(&b, &f, "pCough", e->p_cough);
-  fb_field_int(&b, &f, "conf", e->conf);
+  if (!e->env_kind) {
+    fb_field_dbl(&b, &f, "pWheeze", e->p_wheeze);
+    fb_field_dbl(&b, &f, "pNormal", e->p_normal);
+    fb_field_dbl(&b, &f, "pCough", e->p_cough);
+    fb_field_int(&b, &f, "conf", e->conf);
+  }
   fb_field_int(&b, &f, "seq", (long)e->seq);
   if (fw && fw[0]) fb_field_str(&b, &f, "fw", fw);
   if (e->hr > 0) fb_field_int(&b, &f, "hr", e->hr);
   if (e->spo2 >= 0.0f) fb_field_dbl(&b, &f, "spo2", e->spo2);
   if (e->test) fb_field_bool(&b, &f, "test", true);
   if (e->bad_reason[0]) fb_field_str(&b, &f, "badReason", e->bad_reason);
+  if (fb_env_any(&e->env)) fb_field_env(&b, &f, &e->env);
+  if (e->env_kind) {
+    if (e->reasons[0]) fb_field_str(&b, &f, "reasons", e->reasons);
+    if (e->has_dp3h) fb_field_dbl(&b, &f, "dp3h", e->dp3h);
+    if (e->batt.valid) fb_field_batt(&b, &f, &e->batt);
+  }
   if (e->summary) {
     fb_field_int(&b, &f, "durationSec", (long)e->duration_sec);
     fb_field_int(&b, &f, "nNormal", e->n_normal);
@@ -273,6 +393,17 @@ static inline size_t fb_build_event_commit(char *out, size_t cap, const char *pr
   }
   fb_puts(&b, "}},\"currentDocument\":{\"exists\":false},"
               "\"updateTransforms\":[{\"fieldPath\":\"createdAt\",\"setToServerValue\":\"REQUEST_TIME\"}]},");
+  if (e->env_kind) {
+    // Ghi 2 (moi truong / pin): chi cham lastSeen, giu nguyen lastEvent = ket qua AI gan nhat.
+    fb_puts(&b, "{\"transform\":{\"document\":");
+    fb_doc_name(&b, project, "devices/%s%s", device_uid, "");
+    fb_puts(&b, ",\"fieldTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}]}}]}");
+    if (b.overflow) {
+      out[0] = '\0';
+      return 0;
+    }
+    return b.n;
+  }
   // Ghi 2: devices/{D}
   fb_puts(&b, "{\"update\":{\"name\":");
   fb_doc_name(&b, project, "devices/%s%s", device_uid, "");
@@ -299,9 +430,12 @@ typedef struct {
   const char *model;
   const char *mode;       // IDLE | CHECK | MONITOR | SLEEP
   int rssi;               // 0 = khong co
+  const fb_env_t *env;    // NULL / khong co gi hop le = khong doi env
+  const fb_batt_t *batt;  // NULL / valid=false = khong doi battery
 } fb_device_t;
 
 // Upsert devices/{D} (updateMask -> chi ghi cac field neu ra; tao moi neu chua co).
+// env/battery ghi tung field con (env.t.., battery.v.. + env.at server) de khong xoa field khac.
 static inline size_t fb_build_device_commit(char *out, size_t cap, const char *project,
                                             const char *device_uid, const fb_device_t *d) {
   if (!project || !project[0] || !device_uid || !device_uid[0] || !d) {
@@ -311,8 +445,10 @@ static inline size_t fb_build_device_commit(char *out, size_t cap, const char *p
   fb_buf_t b;
   fb_buf_init(&b, out, cap);
   bool f = true;
-  const char *mask[8];
+  const char *mask[16];
   int nm = 0;
+  bool env = fb_env_any(d->env);
+  bool batt = d->batt && d->batt->valid;
   fb_puts(&b, "{\"writes\":[{\"update\":{\"name\":");
   fb_doc_name(&b, project, "devices/%s%s", device_uid, "");
   fb_puts(&b, ",\"fields\":{");
@@ -323,12 +459,28 @@ static inline size_t fb_build_device_commit(char *out, size_t cap, const char *p
   if (d->model) { fb_field_str(&b, &f, "modelId", d->model); mask[nm++] = "modelId"; }
   if (d->mode) { fb_field_str(&b, &f, "mode", d->mode); mask[nm++] = "mode"; }
   if (d->rssi != 0) { fb_field_int(&b, &f, "rssi", d->rssi); mask[nm++] = "rssi"; }
+  if (env) {
+    fb_field_env(&b, &f, d->env);
+    if (d->env->valid) {
+      mask[nm++] = "env.t";
+      mask[nm++] = "env.rh";
+      mask[nm++] = "env.p";
+    }
+    if (d->env->pm_valid) mask[nm++] = "env.pm25";
+  }
+  if (batt) {
+    fb_field_batt(&b, &f, d->batt);
+    mask[nm++] = "battery.v";
+    mask[nm++] = "battery.pct";
+  }
   fb_puts(&b, "}},\"updateMask\":{\"fieldPaths\":[");
   for (int i = 0; i < nm; i++) {
     if (i) fb_putc(&b, ',');
     fb_put_jstr(&b, mask[i]);
   }
-  fb_puts(&b, "]},\"updateTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}]}]}");
+  fb_puts(&b, "]},\"updateTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}");
+  if (env) fb_puts(&b, ",{\"fieldPath\":\"env.at\",\"setToServerValue\":\"REQUEST_TIME\"}");
+  fb_puts(&b, "]}]}");
   if (b.overflow) {
     out[0] = '\0';
     return 0;

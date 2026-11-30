@@ -2,6 +2,8 @@
 
 const {
   MAX_TOKENS_PER_MULTICAST,
+  REPORT_TYPE,
+  isQuietHour,
   shouldNotify,
   resolveDeviceName,
   buildAlertMessage,
@@ -19,10 +21,16 @@ function nonEmptyString(v) {
  * Firestore (`db`) and Messaging (`messaging`) are injected so this can be
  * unit-tested with fakes; index.js passes the real firebase-admin instances.
  *
+ * `now` (injectable for tests) decides the night quiet hours for ENV_REPORT.
+ *
  * @returns {Promise<{status: 'skipped'|'sent'|'failed', reason?: string, sent?: number, failed?: number, removedTokens?: number}>}
  */
-async function handleEventCreated({ db, messaging, logger = console, deviceId, eventId, event }) {
+async function handleEventCreated({
+  db, messaging, logger = console, deviceId, eventId, event, now = new Date(),
+}) {
   if (!shouldNotify(event)) return { status: 'skipped', reason: 'severity' };
+  // Periodic reports are kept in the app history but not pushed at night (22:00-06:00 VN).
+  if (event.type === REPORT_TYPE && isQuietHour(now)) return { status: 'skipped', reason: 'quiet-hours' };
 
   const owner = event.ownerUid;
   if (!nonEmptyString(owner)) return { status: 'skipped', reason: 'no-owner' };
