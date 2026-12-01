@@ -266,7 +266,7 @@ class _EnvEventCard extends StatelessWidget {
     final e = event;
     final env = e.env;
     final why = describeEnvReasons(e.reasons);
-    final advice = env == null ? const <String>[] : envAdvice(env);
+    final advice = envAdvice(env ?? const EnvReading(), reasons: e.reasons);
     final title = switch (e.type) {
       EventType.batteryLow => 'Pin thiết bị',
       EventType.envReport => 'Môi trường trong phòng',

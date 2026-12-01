@@ -92,46 +92,94 @@ String describeEnvReasons(List<String> reasons) {
   return text[0].toUpperCase() + text.substring(1);
 }
 
-/// Gợi ý theo ngưỡng tham khảo cho người bị hen (không phải chẩn đoán):
-/// độ ẩm trong nhà nên 30–60%, nhiệt độ phòng không dưới 18 °C, PM2.5 dưới
-/// 35 µg/m³.
-List<String> envAdvice(EnvReading e) {
+// Ngưỡng cảnh báo — PHẢI khớp firmware `Patient_Node/main/env_alert.h`
+// (ENV_*_WATCH / ENV_*_HIGH). Lời khuyên trong app chỉ hiện khi số đo vượt
+// đúng ngưỡng mà thiết bị dùng để gửi ENV_ALERT, tránh báo lệch nhau.
+const double kPm25Watch = 35.5; // µg/m³ — mức "kém" cho nhóm nhạy cảm
+const double kPm25High = 55.5; // µg/m³ — mức "xấu"
+const double kHumidHighWatch = 70; // %
+const double kHumidHighHigh = 85; // %
+const double kHumidLowWatch = 30; // %
+const double kTempHighWatch = 32; // °C
+const double kTempHighHigh = 37; // °C
+const double kTempLowWatch = 18; // °C
+const double kTempLowHigh = 12; // °C
+
+/// Gợi ý cho người bị hen theo cùng ngưỡng với firmware (không phải chẩn đoán).
+/// [reasons]: mã lý do của sự kiện (`TEMP_SWING`, `PRESSURE_DROP` chỉ biết được
+/// từ lịch sử số đo trên thiết bị, không suy ra từ một lần đo).
+List<String> envAdvice(EnvReading e, {Iterable<String> reasons = const []}) {
   final out = <String>[];
   final rh = e.humidity;
   final t = e.tempC;
   final pm = e.pm25;
+  final why = reasons.toSet();
   if (pm != null) {
-    if (pm >= 55.5) {
+    if (pm >= kPm25High) {
       out.add(
-        'Bụi mịn rất cao: đóng cửa sổ, bật máy lọc không khí, tránh vận động '
-        'mạnh và để thuốc cắt cơn trong tầm tay.',
+        'Bụi mịn rất cao (từ ${kPm25High.toStringAsFixed(1)} µg/m³): đóng cửa '
+        'sổ, bật máy lọc không khí, tránh vận động mạnh và để thuốc cắt cơn '
+        'trong tầm tay.',
       );
-    } else if (pm >= 35.5) {
-      out.add('Bụi mịn cao: nên đóng cửa sổ, bật máy lọc không khí nếu có.');
+    } else if (pm >= kPm25Watch) {
+      out.add(
+        'Bụi mịn cao (từ ${kPm25Watch.toStringAsFixed(1)} µg/m³): nên đóng cửa '
+        'sổ, bật máy lọc không khí nếu có.',
+      );
     }
   }
   if (rh != null) {
-    if (rh > 60) {
+    if (rh >= kHumidHighHigh) {
       out.add(
-        'Độ ẩm cao (trên 60%): dễ sinh nấm mốc, mạt bụi. Nên thông gió '
-        'hoặc bật hút ẩm.',
+        'Độ ẩm rất cao (từ ${kHumidHighHigh.round()}%): nấm mốc, mạt bụi phát '
+        'triển mạnh. Nên bật hút ẩm hoặc điều hoà chế độ khô.',
       );
-    } else if (rh < 30) {
+    } else if (rh >= kHumidHighWatch) {
       out.add(
-        'Không khí khô (dưới 30%): dễ kích ứng đường thở. Có thể dùng máy '
-        'tạo ẩm.',
+        'Độ ẩm cao (từ ${kHumidHighWatch.round()}%): dễ sinh nấm mốc, mạt bụi. '
+        'Nên thông gió hoặc bật hút ẩm.',
+      );
+    } else if (rh < kHumidLowWatch) {
+      out.add(
+        'Không khí khô (dưới ${kHumidLowWatch.round()}%): dễ kích ứng đường '
+        'thở. Có thể dùng máy tạo ẩm.',
       );
     }
   }
   if (t != null) {
-    if (t < 18) {
+    if (t < kTempLowHigh) {
       out.add(
-        'Phòng lạnh (dưới 18 °C): không khí lạnh có thể gây co thắt phế '
-        'quản. Nên giữ ấm.',
+        'Phòng rất lạnh (dưới ${kTempLowHigh.round()} °C): không khí lạnh dễ '
+        'gây co thắt phế quản. Cần sưởi ấm phòng và giữ ấm cổ, ngực.',
       );
-    } else if (t > 30) {
-      out.add('Phòng nóng (trên 30 °C): nên làm mát và uống đủ nước.');
+    } else if (t < kTempLowWatch) {
+      out.add(
+        'Phòng lạnh (dưới ${kTempLowWatch.round()} °C): không khí lạnh có thể '
+        'gây co thắt phế quản. Nên giữ ấm.',
+      );
+    } else if (t >= kTempHighHigh) {
+      out.add(
+        'Phòng rất nóng (từ ${kTempHighHigh.round()} °C): cần làm mát ngay, '
+        'uống đủ nước, tránh gắng sức.',
+      );
+    } else if (t >= kTempHighWatch) {
+      out.add(
+        'Phòng nóng (từ ${kTempHighWatch.round()} °C): nên làm mát và uống đủ '
+        'nước.',
+      );
     }
+  }
+  if (why.contains('TEMP_SWING')) {
+    out.add(
+      'Nhiệt độ thay đổi đột ngột (từ 5 °C trong 1 giờ): dễ khởi phát cơn hen. '
+      'Tránh ra vào chỗ nóng – lạnh liên tục, không để điều hoà thổi thẳng.',
+    );
+  }
+  if (why.contains('PRESSURE_DROP')) {
+    out.add(
+      'Áp suất giảm nhanh (từ 3 hPa trong 3 giờ): thời tiết sắp chuyển mưa, '
+      'giông. Nên đóng cửa, để thuốc cắt cơn trong tầm tay.',
+    );
   }
   return out;
 }

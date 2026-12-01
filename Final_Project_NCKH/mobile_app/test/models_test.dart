@@ -294,18 +294,43 @@ void main() {
       expect(formatEnvShort(const EnvReading(humidity: 40)), '40%');
     });
 
-    test('advice thresholds for asthma', () {
+    test('advice thresholds match firmware env_alert.h', () {
       expect(envAdvice(const EnvReading(tempC: 25, humidity: 45)), isEmpty);
-      expect(envAdvice(const EnvReading(humidity: 60)), isEmpty);
+      // Dưới ngưỡng cảnh báo của firmware -> không khuyên (tránh lệch với ENV_ALERT).
+      expect(envAdvice(const EnvReading(tempC: 31.9, humidity: 69.9)), isEmpty);
       expect(
-        envAdvice(const EnvReading(humidity: 60.1)).single,
-        contains('nấm mốc'),
+        envAdvice(const EnvReading(humidity: 70)).single,
+        allOf(contains('nấm mốc'), contains('70%')),
       );
-      expect(envAdvice(const EnvReading(humidity: 25)).single, contains('khô'));
-      expect(envAdvice(const EnvReading(tempC: 16)).single, contains('lạnh'));
-      expect(envAdvice(const EnvReading(tempC: 31)).single, contains('nóng'));
       expect(
-        envAdvice(const EnvReading(tempC: 16, humidity: 70)),
+        envAdvice(const EnvReading(humidity: 85)).single,
+        contains('rất cao'),
+      );
+      expect(envAdvice(const EnvReading(humidity: 29)).single, contains('khô'));
+      expect(envAdvice(const EnvReading(tempC: 16)).single, contains('lạnh'));
+      expect(
+        envAdvice(const EnvReading(tempC: 11)).single,
+        contains('rất lạnh'),
+      );
+      expect(envAdvice(const EnvReading(tempC: 32)).single, contains('32 °C'));
+      expect(
+        envAdvice(const EnvReading(tempC: 37)).single,
+        contains('rất nóng'),
+      );
+      expect(
+        envAdvice(const EnvReading(pm25: 35.5)).single,
+        contains('Bụi mịn'),
+      );
+      expect(envAdvice(const EnvReading(pm25: 60)).single, contains('rất cao'));
+      expect(
+        envAdvice(const EnvReading(tempC: 16, humidity: 75)),
+        hasLength(2),
+      );
+      expect(
+        envAdvice(
+          const EnvReading(),
+          reasons: const ['PRESSURE_DROP', 'TEMP_SWING'],
+        ),
         hasLength(2),
       );
     });
