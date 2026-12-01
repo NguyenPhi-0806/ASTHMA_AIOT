@@ -167,14 +167,9 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
             // Cach moi: 3 cua so khac nhau -> 3 xac suat that -> trung vi.
             // Nguong quyet dinh thuoc ve lop ung dung nay; ai_session_run giu
             // nguyen vai tro cua che do MONITOR lien tuc (cooldown + vote3).
-            float pw[APP_CHECK_WIN];
+            // Xac suat {normal, cough, wheeze} cua tung cua so hop le -> ai_check_decide.
+            float sm[APP_CHECK_WIN][3];
             int n_win = 0;
-            // Softmax THAT cua cua so cuoi cung phan tich duoc. Truoc 04/11/2026
-            // vong lap chi lay tmp.last_prob[WHEEZE] roi bo tmp -> session chinh
-            // khong bao gio duoc cap nhat softmax, nen NORMAL/COUGH van la 1/3
-            // (gia tri khoi tao cua ai_session_init) -> OLED/MQTT hien 33%/33%.
-            float last_sm[3] = {0.0f, 0.0f, 0.0f};
-            bool have_sm = false;
             ai_quality_t last_fail_q = AI_Q_TOO_QUIET;
             ai_quality_metrics_t last_fail_m;
             memset(&last_fail_m, 0, sizeof(last_fail_m));
@@ -195,14 +190,10 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
                 ai_session_t tmp;
                 ai_session_init(&tmp);
                 (void)ai_session_run_mel(&tmp, c->check_mel);
-                pw[n_win++] = tmp.last_prob[AI_CLASS_WHEEZE];
+                for (int k = 0; k < 3; k++) sm[n_win][k] = tmp.last_prob[k];
+                n_win++;
                 c->session.last_quality = AI_Q_OK;
                 c->session.last_qmetrics = qm;
-                // Giu softmax cua cua so MOI NHAT (khong phai trung vi: trung vi
-                // chi dung cho head wheeze — trung vi tung head thi tong 3 head
-                // khong con bang 1 va se sai nghia xac suat).
-                for (int k = 0; k < 3; k++) last_sm[k] = tmp.last_prob[k];
-                have_sm = true;
                 c->check_win_done = n_win;   // loop() dung so nay ve tien trinh
                 APP_YIELD();
             }
@@ -214,28 +205,17 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
                 c->last_event = AI_EV_BAD_AUDIO;
                 return AI_EV_BAD_AUDIO;
             }
-            // Sap xep chen cho trung vi (toi da 3 phan tu, khong can qsort)
-            for (int i = 1; i < n_win; i++) {
-                float t = pw[i];
-                int j = i - 1;
-                while (j >= 0 && pw[j] > t) { pw[j + 1] = pw[j]; j--; }
-                pw[j + 1] = t;
-            }
-            float med = pw[n_win / 2];
-            // last_prob = softmax THAT cua cua so cuoi, chi thay head WHEEZE bang
-            // med. NORMAL/COUGH la so model thuc su tinh ra, khong phai 1-med/0
-            // (ban cu) cung khong phai 1/3 (ban 04/11 de mac dinh).
-            if (have_sm) {
-                c->session.last_prob[AI_CLASS_NORMAL] = last_sm[AI_CLASS_NORMAL];
-                c->session.last_prob[AI_CLASS_COUGH]  = last_sm[AI_CLASS_COUGH];
-            }
-            c->session.last_prob[AI_CLASS_WHEEZE] = med;
-
-            // CHECK bao theo TRUNG VI: 1 cua so bao nham khong du de bao dong.
+            // Kho khe theo TRUNG VI p_wheeze (1 cua so bao nham khong du de bao
+            // dong); con lai so TRUNG BINH p_cough voi p_normal -> co the ra COUGH.
+            // last_prob = dung cac so dung de quyet dinh -> OLED/Firebase khop ket qua.
             ai_event_t e;
-            if (med >= AI_WHEEZE_T_CONFIRM)    e = AI_EV_WHEEZE;
-            else if (med >= AI_WHEEZE_T_ALERT) e = AI_EV_SUSPECTED_WHEEZE;
-            else                               e = AI_EV_NORMAL;
+            switch (ai_check_decide(sm, n_win, AI_WHEEZE_T_ALERT, AI_WHEEZE_T_CONFIRM,
+                                    c->session.last_prob)) {
+                case AI_OUT_WHEEZE:           e = AI_EV_WHEEZE; break;
+                case AI_OUT_SUSPECTED_WHEEZE: e = AI_EV_SUSPECTED_WHEEZE; break;
+                case AI_OUT_COUGH:            e = AI_EV_COUGH; break;
+                default:                      e = AI_EV_NORMAL; break;
+            }
             c->last_event = e;
             return e;
         }
