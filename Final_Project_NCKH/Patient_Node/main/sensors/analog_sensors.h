@@ -40,7 +40,8 @@ typedef struct {
   float vo_dark;   // V luc LED tat
   float baseline;  // V muc "khong khi sach" dang dung
   bool led_ok;     // Vo khi LED sang cao hon ro rang khi LED tat
-  bool saturated;  // Vo gan tran (co vat chan / khoi day dac)
+  bool saturated;  // Vo gan tran (co vat chan / khoi day dac / day long)
+  bool usable;     // DUOC PHEP dung de hien / bao dong: tin hieu tot lien tuc >= 1 phut
 } dust_info_t;
 
 dust_info_t dust_info(void);

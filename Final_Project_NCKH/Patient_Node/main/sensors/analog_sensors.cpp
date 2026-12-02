@@ -22,6 +22,10 @@ static const uint32_t DUST_PERIOD_MS = 10000;      // do 10 s/lan
 static const uint32_t DUST_WARMUP_MS = 60000;      // bo 1 phut dau (tu 220 uF, cam bien on dinh)
 static const float DUST_LED_MIN_DELTA_V = 0.03f;   // Vo sang - Vo tat
 static const float DUST_SAT_V = 3.4f;              // Vo ~3,5-3,7 V la tran
+// 01/12/2026: day long lam Vo cham tran -> so 604 / 643 ug/m3 va bao dong sai, xen ke luc
+// mat tin hieu. Nay chi dung so do sau 6 lan do tot LIEN TIEP (1 phut), bo so ngoai dai do.
+static const int DUST_OK_STREAK = 6;
+static const float DUST_PM_MAX = 500.0f;           // dai tuyen tinh cua GP2Y ~0,5 mg/m3
 // Muc "khong khi sach" bam theo Vo thap nhat da gap, va troi len rat cham (bu nhiet do,
 // ap nguon pin thay doi) de khong ket mai o 1 gia tri qua thap.
 static const float DUST_BASE_DRIFT_V_PER_H = 0.02f;
@@ -38,6 +42,7 @@ static float s_cal_base = -1.0f;  // muc sach do nguoi dung hieu chinh (pmcal), 
 static float s_base = -1.0f;      // muc sach dang dung, <0 = chua co
 static float s_pm_hist[3];
 static int s_pm_n = 0;
+static int s_dust_ok_n = 0;       // so lan do tot lien tiep
 
 static float read_mv_avg(int pin, int n) {
   uint32_t sum = 0;
@@ -182,11 +187,18 @@ static void dust_cycle(uint32_t now) {
     if (pm < 0.0f) pm = 0.0f;
     if (pm > 999.0f) pm = 999.0f;
   }
-  if (s_pm_n < 3) s_pm_hist[s_pm_n++] = pm;
-  else {
-    s_pm_hist[0] = s_pm_hist[1];
-    s_pm_hist[1] = s_pm_hist[2];
-    s_pm_hist[2] = pm;
+  const bool good = warm && led_ok && !sat && s_base >= 0.0f && pm <= DUST_PM_MAX;
+  if (good) {
+    if (s_dust_ok_n < DUST_OK_STREAK) s_dust_ok_n++;
+    if (s_pm_n < 3) s_pm_hist[s_pm_n++] = pm;
+    else {
+      s_pm_hist[0] = s_pm_hist[1];
+      s_pm_hist[1] = s_pm_hist[2];
+      s_pm_hist[2] = pm;
+    }
+  } else {
+    s_dust_ok_n = 0;  // 1 lan hong -> phai tot lai du 1 phut moi tin
+    s_pm_n = 0;
   }
 
   dust_info_t d;
@@ -197,6 +209,7 @@ static void dust_cycle(uint32_t now) {
   d.baseline = s_base;
   d.led_ok = led_ok;
   d.saturated = sat;
+  d.usable = s_dust_ok_n >= DUST_OK_STREAK;
   portENTER_CRITICAL(&s_mux);
   s_dust = d;
   portEXIT_CRITICAL(&s_mux);

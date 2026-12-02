@@ -23,6 +23,7 @@
 #if NODE_ENABLE_BLE_PROV
 #include "network/ble_provision.h"
 #endif
+#include "auto_listen.h"
 #include "env_alert.h"
 #include "sensors/analog_sensors.h"
 #include "sensors/bme280_sensor.h"
@@ -78,6 +79,20 @@ static const uint32_t ENV_FIRST_STEP_MS = 90000UL;  // cho bui (1 phut khoi dong
 #define PAIR_HOLD_MS 3000UL       // giu SLEEP 3s o IDLE -> che do ghep noi app
 #define RESET_HOLD_MS 10000UL     // giu SLEEP 10s o IDLE -> factory reset (WiFi/lien ket/Blynk)
 #define PAIR_TIMEOUT_MS 180000UL  // che do ghep noi tu tat sau 3 phut
+
+// Nghe tu dong: rang 60 s khong ai bam nut thi tu vao MONITOR (nghe lien tuc), cu 10 phut
+// tu do them 1 lan CHECK 10 s (bat tieng thuong nho hon nguong VAD). Chi bao nguoi dung khi
+// auto_listen.h xac nhan lap lai. Bam nut bat ky -> nhuong cho nguoi dung ngay.
+#define AUTO_RESUME_MS 60000UL
+#define AUTO_CHECK_EVERY_MS 600000UL
+#define AUTO_SUMMARY_EVERY_MS 7200000UL  // 2 gio nghe -> 1 ban tong ket
+static struct {
+  bool enabled;       // NVS "autolis" (lenh "auto on|off")
+  bool running;
+  uint32_t resume_ms, next_check_ms, tick_ms, listen_ms;
+  uint16_t n_normal, n_cough, n_suspected, n_wheeze, n_bad;
+} s_auto = {true, false, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static al_state_t s_al;
 
 static void audioTask(void *arg);  // dinh nghia duoi setup()
 static bool pairing_active(void);  // dinh nghia o phan ghep noi
@@ -184,6 +199,28 @@ static void handle_event(ai_event_t e) {
   const char *cls = "WZ";
   ai_quality_t bad_q = AI_Q_OK;
 
+  // Nghe tu dong: chi dem; toi nguong lap lai moi di tiep (OLED + gui app).
+  const bool in_auto = s_auto.running;
+  if (in_auto) {
+    al_kind_t k = AL_KIND_OTHER;
+    switch (e) {
+      case AI_EV_NORMAL: s_auto.n_normal++; break;
+      case AI_EV_COUGH: s_auto.n_cough++; k = AL_KIND_COUGH; break;
+      case AI_EV_SUSPECTED_WHEEZE: s_auto.n_suspected++; k = AL_KIND_SUSPECTED; break;
+      case AI_EV_WHEEZE: s_auto.n_wheeze++; k = AL_KIND_WHEEZE; break;
+      case AI_EV_BAD_AUDIO: s_auto.n_bad++; break;
+      default: break;
+    }
+    al_action_t act = al_feed(&s_al, k, millis());
+    Serial.printf("[AUTO] %s%s N=%.0f%% C=%.0f%% W=%.0f%% -> %s\n", ev_name(e),
+                  from_check ? " (do 10s)" : "", (double)(pn * 100.0f), (double)(pc * 100.0f),
+                  (double)(pw * 100.0f),
+                  act == AL_NONE ? "chua bao" : "BAO NGUOI DUNG");
+    if (act == AL_NONE) return;
+    e = act == AL_ALERT_WHEEZE ? AI_EV_WHEEZE
+        : act == AL_ALERT_SUSPECTED ? AI_EV_SUSPECTED_WHEEZE : AI_EV_COUGH;
+  }
+
   if (e == AI_EV_BAD_AUDIO) {
     bad_q = g_app->session.last_quality;
     const ai_quality_metrics_t &qm = g_app->session.last_qmetrics;
@@ -232,7 +269,7 @@ static void handle_event(ai_event_t e) {
   g_lastResult = ev_name(e);
   g_lastPw = (e == AI_EV_BAD_AUDIO) ? 0.0f : pw;
   // Dem cho ban tom tat phien MONITOR (ke ca su kien khong gui di).
-  if (!from_check && s_mon.active) {
+  if (!in_auto && !from_check && s_mon.active) {
     switch (e) {
       case AI_EV_NORMAL: s_mon.n_normal++; break;
       case AI_EV_COUGH: s_mon.n_cough++; break;
@@ -288,8 +325,11 @@ static void handle_event(ai_event_t e) {
 #if NODE_ENABLE_FIREBASE
   // Firestore: chi canh bao MONITOR (WHEEZE/SUSPECTED) + moi ket qua CHECK (loc trong
   // fb_should_upload). KHONG gui audio. Task nen tu gui lai khi co mang.
-  fb_enqueue_ai_event((int)e, from_check, pn, pc, pw, (int)p.conf, hr_val, spo2_pct, g_seq,
-                      (int)bad_q);
+  if (in_auto)
+    fb_enqueue_auto_alert((int)e, pn, pc, pw, (int)p.conf, hr_val, spo2_pct, g_seq);
+  else
+    fb_enqueue_ai_event((int)e, from_check, pn, pc, pw, (int)p.conf, hr_val, spo2_pct, g_seq,
+                        (int)bad_q);
 #else
   (void)hr_val;
   (void)spo2_pct;
@@ -320,6 +360,53 @@ static void monitor_session_end(uint32_t now) {
 #else
   (void)n_all;
 #endif
+}
+
+// ---- Nghe tu dong ---------------------------------------------------------------
+static void auto_stop(const char *why) {
+  if (!s_auto.running) return;
+  s_auto.running = false;
+  app_ctx_reset(g_app);
+  oled_setListening(false);
+  Serial.printf("[AUTO] Tam dung (%s)\n", why);
+}
+
+// Goi sau khi da doc nut + lenh serial, truoc khi xu ly nut.
+static void auto_poll(app_buttons_t *btn, bool any_btn, uint32_t now) {
+  if (any_btn || pairing_active()) {
+    s_auto.resume_ms = now + AUTO_RESUME_MS;
+    auto_stop(any_btn ? "nguoi dung bam nut" : "dang ghep noi app");
+    return;
+  }
+  if (s_auto.running) {
+    s_auto.listen_ms += now - s_auto.tick_ms;
+    s_auto.tick_ms = now;
+    if (g_app->state == APP_IDLE) {
+      btn->monitor = true;  // vua do xong 10 s -> nghe tiep
+    } else if (g_app->state == APP_MONITOR && (int32_t)(now - s_auto.next_check_ms) >= 0 &&
+               g_app->vad.cap_fill == 0) {
+      s_auto.next_check_ms = now + AUTO_CHECK_EVERY_MS;
+      btn->check = true;
+      Serial.println("[AUTO] Den gio do 10 s");
+    }
+#if NODE_ENABLE_FIREBASE
+    if (s_auto.listen_ms >= AUTO_SUMMARY_EVERY_MS) {
+      fb_enqueue_summary(g_seq, s_auto.listen_ms / 1000UL, s_auto.n_normal, s_auto.n_cough,
+                         s_auto.n_suspected, s_auto.n_wheeze, s_auto.n_bad);
+      s_auto.listen_ms = 0;
+      s_auto.n_normal = s_auto.n_cough = s_auto.n_suspected = s_auto.n_wheeze = s_auto.n_bad = 0;
+    }
+#endif
+    return;
+  }
+  if (!s_auto.enabled || !g_ai_ok || g_app->state != APP_IDLE) return;
+  if ((int32_t)(now - s_auto.resume_ms) < 0) return;
+  s_auto.running = true;
+  s_auto.tick_ms = now;
+  s_auto.next_check_ms = now + AUTO_CHECK_EVERY_MS;
+  btn->monitor = true;
+  oled_setListening(true);
+  Serial.println("[AUTO] Bat dau nghe tu dong");
 }
 
 static void monitor_session_begin(uint32_t now) {
@@ -517,7 +604,7 @@ static env_sample_t env_sample_now(void) {
   s.bme_ok = bme280_get(&s.t_c, &s.rh, &s.p_hpa);
   dust_info_t d = dust_info();
   // LED khong chop (thieu S8050 / sai chan) -> so bui vo nghia, khong dung.
-  s.pm_ok = d.valid && d.led_ok;
+  s.pm_ok = d.usable;  // tin hieu tot lien tuc >= 1 phut, khong cham tran
   s.pm25 = d.pm25;
   return s;
 }
@@ -545,7 +632,7 @@ static void env_print(void) {
   Serial.printf("[ENV] Bui: PM2.5~%.0f ug/m3 (%s) Vo=%.3fV tat=%.3fV muc sach=%.3fV LED=%s%s\n",
                 (double)d.pm25, d.valid ? "on dinh" : "dang khoi dong", (double)d.vo,
                 (double)d.vo_dark, (double)d.baseline, d.led_ok ? "chop" : "KHONG CHOP",
-                d.saturated ? " BAO HOA" : "");
+                d.usable ? " DUNG DUOC" : (d.saturated ? " BAO HOA (bo qua)" : " CHUA DUNG DUOC"));
   bat_state_t bs = bat_state();
   Serial.printf("[ENV] Pin: %.2fV %d%% (%s)\n", (double)bat_voltage(), bat_percent(),
                 bat_state_name(bs));
@@ -599,7 +686,7 @@ static void env_poll(void) {
     env_reasons_str(s_envLast.reasons, rs, sizeof(rs));
     if (act == ENV_ACT_ALERT) {
       env_send("ENV_ALERT", env_level_severity(s_envLast.level), rs, &s_envLast);
-      if (g_app && g_app->state == APP_IDLE && !pairing_active()) {
+      if (g_app && (g_app->state == APP_IDLE || s_auto.running) && !pairing_active()) {
         oled_showMessage(s_envLast.level >= ENV_LV_HIGH ? "CANH BAO" : "MOI TRUONG",
                          env_reason_oled(s_envLast.reasons));
         s_lastResultMs = millis();  // giu thong bao 5 s
@@ -610,7 +697,7 @@ static void env_poll(void) {
   }
   if (env_batlow_step(&s_batlow, bat_state() == BAT_OK, bat_percent())) {
     env_send("BATTERY_LOW", "watch", "", nullptr);
-    if (g_app && g_app->state == APP_IDLE && !pairing_active()) {
+    if (g_app && (g_app->state == APP_IDLE || s_auto.running) && !pairing_active()) {
       oled_showMessage("PIN YEU", "Cam sac");
       s_lastResultMs = millis();
     }
@@ -684,6 +771,9 @@ void setup() {
   g_seq = s_seq_prefs.getUInt("seq", 0);
   Serial.printf("[LINK] seq resume=%lu\n", (unsigned long)g_seq);
   env_monitor_set_report_min(&s_envmon, (long)s_seq_prefs.getUInt("envrep", ENV_REPORT_DEFAULT_MIN));
+  s_auto.enabled = s_seq_prefs.getBool("autolis", true);
+  s_auto.resume_ms = millis() + AUTO_RESUME_MS;
+  al_init(&s_al);
   Serial.printf("[ENV] Bao cao moi truong dinh ky moi %lu phut (lenh envcfg <phut> de doi)\n",
                 (unsigned long)(s_envmon.report_every_ms / 60000UL));
   int esprc = secure_espnow_init();
@@ -744,6 +834,7 @@ void setup() {
 #if NODE_ENABLE_FIREBASE
   Serial.println("[CMD] fbstatus = trang thai Firebase | fbtest = gui canh bao WHEEZE GIA de thu thong bao");
 #endif
+  Serial.println("[CMD] auto on|off = bat/tat nghe tu dong | auto = xem trang thai");
   Serial.println("[CMD] env = moi truong + bui + pin | envreport = gui bao cao ngay");
   Serial.println("[CMD] envcfg <phut> = chu ky bao cao (5..1440) | pmcal = lay khong khi hien tai lam muc sach");
   Serial.println("[CMD] batcal <V> = nhap ap pin do bang dong ho de hieu chinh");
@@ -813,6 +904,17 @@ void loop() {
     }
     else if (cmd == "gatewhy") ai_gatewhy_run();
     else if (cmd == "env") env_print();
+    else if (cmd == "auto" || cmd == "auto on" || cmd == "auto off") {
+      if (cmd != "auto") {
+        s_auto.enabled = (cmd == "auto on");
+        s_seq_prefs.putBool("autolis", s_auto.enabled);
+        if (!s_auto.enabled) auto_stop("lenh auto off");
+      }
+      Serial.printf("[AUTO] bat=%d dang_nghe=%d da_nghe=%lus N=%u C=%u S=%u W=%u BAD=%u\n",
+                    (int)s_auto.enabled, (int)s_auto.running,
+                    (unsigned long)(s_auto.listen_ms / 1000UL), s_auto.n_normal, s_auto.n_cough,
+                    s_auto.n_suspected, s_auto.n_wheeze, s_auto.n_bad);
+    }
     else if (cmd == "envreport") {
       env_monitor_request_report(&s_envmon);
       Serial.println("[ENV] Se gui bao cao moi truong o lan danh gia ke tiep");
@@ -870,6 +972,7 @@ void loop() {
     else wavRecorderHandleCommand(cmd);
 #endif
   }
+  auto_poll(&btn, btn.check || btn.monitor || btn.sleep || digitalRead(BTN_BOOT) == LOW, now);
   static unsigned long lastChSync = 0;   // dong bo kenh ESP-NOW theo STA
   static unsigned long lastActiveMs = 0;  // tu-STOP MONITOR sau 30ph khong event
 
@@ -1049,7 +1152,9 @@ void loop() {
   }
   if (g_app->state != g_prev_state) {
     lastActiveMs = now;  // (khai bao static phia duoi) reset timeout tu-STOP khi doi mode
-    if (g_app->state == APP_CHECK_REC) {
+    if (s_auto.running) {
+      // Nghe tu dong: giu nguyen man hinh thong so.
+    } else if (g_app->state == APP_CHECK_REC) {
       show_state(g_app->state);
     } else if (g_app->state == APP_MONITOR) {
       show_state(g_app->state);
@@ -1064,10 +1169,10 @@ void loop() {
         oled_showError("AI OFFLINE");
       }
     }
-    if (g_prev_state == APP_MONITOR) monitor_session_end(now);
-    if (g_app->state == APP_MONITOR) monitor_session_begin(now);
+    if (g_prev_state == APP_MONITOR && !s_auto.running) monitor_session_end(now);
+    if (g_app->state == APP_MONITOR && !s_auto.running) monitor_session_begin(now);
 #if NODE_ENABLE_FIREBASE
-    fb_set_mode(mode_name(g_app->state));
+    fb_set_mode(s_auto.running ? "MONITOR" : mode_name(g_app->state));
 #endif
     g_prev_state = g_app->state;
     g_prevWin = -1;   // doi trang thai: ve lai tien trinh tu dau
@@ -1076,7 +1181,7 @@ void loop() {
   // Tien trinh CHECK: moi cua so DSP+model mat ~2.5s, tong ~20s -> neu OLED chi
   // ghi "Dang thu 10s..." nguoi dung tuong may treo. Ve lai moi khi so cua so
   // xong doi (khoi doi trang thai o tren khong ghi de len tien trinh).
-  if (g_app->state == APP_CHECK_REC && g_app->check_win_done != g_prevWin) {
+  if (!s_auto.running && g_app->state == APP_CHECK_REC && g_app->check_win_done != g_prevWin) {
     char pbuf[24];
     snprintf(pbuf, sizeof(pbuf), "%d/%d cua so", (int)g_app->check_win_done,
              (int)APP_CHECK_WIN);
@@ -1115,7 +1220,7 @@ void loop() {
 
   // Tu STOP sau 30 phut MONITOR khong event: ve IDLE (tat mic)
   if (e != AI_EV_NONE) lastActiveMs = now;
-  if (g_app->state == APP_MONITOR && now - lastActiveMs >= 1800000UL) {
+  if (!s_auto.running && g_app->state == APP_MONITOR && now - lastActiveMs >= 1800000UL) {
     Serial.println("[APP] MONITOR 30ph khong event -> tu STOP (tat mic)");
     app_ctx_reset(g_app);
     lastActiveMs = now;
@@ -1149,13 +1254,15 @@ void loop() {
   blynk_update();
 #endif
 
-  if (g_app->state == APP_IDLE && !pairing_active() && millis() - s_lastResultMs >= RESULT_HOLD_MS &&
-      millis() - lastDisplayUpdate >= DISPLAY_INTERVAL) {
+  if ((g_app->state == APP_IDLE || (s_auto.running && g_app->state == APP_MONITOR)) &&
+      !pairing_active() && millis() - s_lastResultMs >= RESULT_HOLD_MS &&
+      millis() - lastDisplayUpdate >= (s_auto.running ? 2 * DISPLAY_INTERVAL : DISPLAY_INTERVAL)) {
     lastDisplayUpdate = millis();
     int waveLen = inmp441_readRaw(waveBig, 8192);
     float envT = 0.0f, envH = 0.0f, envP = 0.0f;
     bool envOk = bme280_get(&envT, &envH, &envP);
     dust_info_t dust = dust_info();
+    oled_setBattery((int)bat_state(), bat_voltage(), bat_percent());
     oled_update(g_max_ok ? max30102_getBPM() : 0,
                 g_max_ok ? max30102_getAverageBPM() : 0,
                 g_max_ok ? max30102_getIR() : 0,
@@ -1175,7 +1282,7 @@ void loop() {
 #endif
                 g_max_ok ? max30102_getSpO2() : -1.0f,
                 envOk, envT, envH, envP,
-                dust.valid && dust.led_ok ? (int)lroundf(dust.pm25) : -1, bat_percent());
+                dust.usable ? (int)lroundf(dust.pm25) : -1, bat_percent());
   }
 #if NODE_ENABLE_WAV_RECORDER
   wavRecorderUpdate();

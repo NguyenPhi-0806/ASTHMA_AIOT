@@ -226,6 +226,7 @@ static inline ai_event_t app_state_update(app_ctx_t *c, app_buttons_t b,
         if (accepted && edge.check) {
             c->state = APP_CHECK_REC;
             c->check_fill = 0;
+            c->check_win_done = 0;
             app_session_restart(c);
             ai_decision_reset();
             return AI_EV_NONE;

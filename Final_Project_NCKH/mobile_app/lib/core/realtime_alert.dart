@@ -97,6 +97,17 @@ LocalAlert? buildLocalAlert(
         urgent: false,
       );
     case EventType.cough:
+      // Nghe tự động (firmware 3.4+): thiết bị chỉ gửi COUGH mức "watch" khi đã
+      // nghe thấy ho ít nhất 5 lần trong 30 phút.
+      if (!fromCheck && e.severity == Severity.watch) {
+        return LocalAlert(
+          title: '${prefix}Ho nhiều',
+          body:
+              '$name: nghe thấy ho nhiều lần trong 30 phút qua — hãy theo dõi '
+              'nhịp thở, chạm để xem chi tiết',
+          urgent: true,
+        );
+      }
       if (!fromCheck) return null;
       final pc = e.pCough;
       return LocalAlert(
@@ -121,9 +132,13 @@ LocalAlert? buildLocalAlert(
         urgent: false,
       );
     case EventType.monitorSummary:
+      // Ban đêm chỉ báo tổng kết khi có tiếng bất thường.
+      final quiet =
+          (e.nWheeze ?? 0) + (e.nSuspected ?? 0) + (e.nCough ?? 0) == 0;
+      if (quiet && isQuietHour(now ?? DateTime.now())) return null;
       final mins = ((e.durationSec ?? 0) / 60).round();
       return LocalAlert(
-        title: '${prefix}Kết thúc phiên theo dõi',
+        title: '${prefix}Tổng kết theo dõi âm thanh',
         body:
             '$name: $mins phút — ${e.nWheeze ?? 0} khò khè, '
             '${e.nSuspected ?? 0} nghi ngờ, ${e.nCough ?? 0} ho',

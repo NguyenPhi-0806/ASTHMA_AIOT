@@ -690,6 +690,8 @@ Ngưỡng 35 µg/m³ gần với mốc bắt đầu mức "không tốt cho nhó
 
 | Hiện tượng | Nguyên nhân hay gặp | Cách xử lý |
 |---|---|---|
+| Bật công tắc: mạch sạc sáng nhưng OLED và ESP32 tối | Chỗ chờ diode 1N5819 đang hở (chưa có diode thì phải thay bằng dây cứng); hoặc mạch sạc đã ngắt ngõ ra; hoặc công tắc, dây chưa thông | Rút USB khỏi ESP32, bật công tắc, đo lần lượt: `OUT+`–`OUT−`, sau công tắc, rồi chân 5V–G của ESP32. Điểm đầu tiên không còn 3,3–4,2 V chính là chỗ hỏng |
+| Muốn xem % pin trên OLED khi vẫn cắm USB, công tắc TẮT | Cầu chia đang đo sau công tắc nên chỉ thấy khoảng 0–1,5 V | Dời đầu dây VBAT của cầu chia (j44) từ sau công tắc sang `OUT+` của mạch sạc. Giữ nguyên hai điện trở 100 kΩ và GND chung |
 | Nối xong ESP không lên, boost nóng | Áp boost quá cao, hoặc chập | Tắt ngay. Đo lại VOUT, kiểm tra chập |
 | ESP reset khi WiFi gửi hoặc quạt bật | Sụt áp | Thêm hoặc tăng tụ 470–1000 µF, dùng dây ngắn và to hơn, kiểm tra pin yếu |
 | Micro mất tín hiệu sau khi thêm PMS | Khởi tạo UART1 không chỉ định chân → chiếm GPIO15/16 | Ghi rõ RX = 18, TX = 21 hoặc không dùng TX |

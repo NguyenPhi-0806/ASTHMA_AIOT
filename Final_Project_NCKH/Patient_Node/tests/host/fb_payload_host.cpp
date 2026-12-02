@@ -148,6 +148,12 @@ int main() {
     fb_build_device_commit(buf, sizeof(buf), "demo-proj", "DEV123abc", &hpm);
     line("dev_heartbeat_pm_only", buf);
 
+    fb_batt_t no_bt;
+    memset(&no_bt, 0, sizeof(no_bt));
+    fb_device_t hnb = {NULL, NULL, "80b54ee80bcc", "3.4", "v15", "IDLE", 0, NULL, &no_bt};
+    fb_build_device_commit(buf, sizeof(buf), "demo-proj", "DEV123abc", &hnb);
+    line("dev_heartbeat_no_batt", buf);
+
     // 10) Su kien moi truong: canh bao (co dp3h, pin, env+pm) va bao cao dinh ky (toi thieu)
     fb_event_t ea;
     fb_event_env(&ea, "ENV_ALERT", "high", 77, 0xabcu, "PM25_HIGH,HUMID_HIGH", true, -3.46f);

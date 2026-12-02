@@ -147,7 +147,7 @@ static int write_device(const char *owner, const char *name, const char *mode, b
   fb_env_t env = env_now();
   d.env = fb_env_any(&env) ? &env : nullptr;
   fb_batt_t batt = batt_now();
-  d.batt = batt.valid ? &batt : nullptr;
+  d.batt = &batt;  // valid=false -> xoa so pin cu tren Firestore
   if (!fb_build_device_commit(s_body, sizeof(s_body), FIREBASE_PROJECT_ID, fb_auth_uid(), &d)) {
     fb_copy(s_last_err, sizeof(s_last_err), "payload");
     return FB_W_DROP;
@@ -297,6 +297,15 @@ bool fb_enqueue_ai_event(int ev, bool from_check, float p_normal, float p_cough,
   fb_event_t e;
   fb_event_from_ai(&e, ev, from_check, p_normal, p_cough, p_wheeze, conf, hr, spo2_pct, seq, bad_reason);
   e.env = env_now();  // moi truong luc xay ra su kien
+  return push(&e);
+}
+
+bool fb_enqueue_auto_alert(int ev, float p_normal, float p_cough, float p_wheeze, int conf, int hr,
+                           float spo2_pct, uint32_t seq) {
+  fb_event_t e;
+  fb_event_from_ai(&e, ev, false, p_normal, p_cough, p_wheeze, conf, hr, spo2_pct, seq, 0);
+  if (ev == FB_EV_COUGH) fb_copy(e.severity, sizeof(e.severity), "watch");
+  e.env = env_now();
   return push(&e);
 }
 

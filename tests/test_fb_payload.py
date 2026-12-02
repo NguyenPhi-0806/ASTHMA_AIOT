@@ -112,9 +112,9 @@ def test_heartbeat_with_env(out):
     assert env == {"t": {"doubleValue": pytest.approx(27.3)},
                    "rh": {"doubleValue": pytest.approx(65.0)},
                    "p": {"doubleValue": pytest.approx(1008.0)}}
-    # Ghi tung field con -> khong xoa field env khac (vd pm25 sau nay); "at" do server dat.
+    # Ghi tung field con; env.pm25 co trong mask nhung khong co gia tri -> xoa so bui cu.
     assert hb["updateMask"]["fieldPaths"] == ["mac", "fw", "modelId", "mode", "rssi",
-                                              "env.t", "env.rh", "env.p"]
+                                              "env.t", "env.rh", "env.p", "env.pm25"]
     assert hb["updateTransforms"] == [
         {"fieldPath": "lastSeen", "setToServerValue": "REQUEST_TIME"},
         {"fieldPath": "env.at", "setToServerValue": "REQUEST_TIME"}]
@@ -192,6 +192,11 @@ def test_heartbeat_with_pm25_and_battery(out):
     assert set(_fields(only)["env"]["mapValue"]["fields"]) == {"pm25"}
     assert [p for p in only["updateMask"]["fieldPaths"] if p.startswith("env")] == ["env.pm25"]
     assert "battery" not in _fields(only)
+    assert "battery" not in only["updateMask"]["fieldPaths"]  # NULL = khong dung toi
+    # Khong con thay pin -> xoa so pin cu
+    nobat = json.loads(out["dev_heartbeat_no_batt"])["writes"][0]
+    assert "battery" not in _fields(nobat)
+    assert "battery" in nobat["updateMask"]["fieldPaths"]
 
 
 def test_env_alert_event(out):

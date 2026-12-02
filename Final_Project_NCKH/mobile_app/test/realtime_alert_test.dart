@@ -87,8 +87,41 @@ void main() {
         }),
         deviceName: 'ESP',
       )!;
-      expect(a.title, 'Kết thúc phiên theo dõi');
+      expect(a.title, 'Tổng kết theo dõi âm thanh');
       expect(a.body, 'ESP: 30 phút — 2 khò khè, 1 nghi ngờ, 4 ho');
+    });
+
+    test('MONITOR_SUMMARY with nothing heard stays silent at night only', () {
+      final quiet = ev({
+        'type': 'MONITOR_SUMMARY',
+        'source': 'MONITOR',
+        'durationSec': 7200,
+        'nNormal': 9,
+      });
+      final heard = ev({
+        'type': 'MONITOR_SUMMARY',
+        'source': 'MONITOR',
+        'durationSec': 7200,
+        'nCough': 1,
+      });
+      final night = DateTime(2026, 12, 2, 2);
+      expect(buildLocalAlert(quiet, now: night), isNull);
+      expect(buildLocalAlert(heard, now: night), isNotNull);
+      expect(buildLocalAlert(quiet, now: DateTime(2026, 12, 2, 12)), isNotNull);
+    });
+
+    test('frequent cough from auto listening (watch) is urgent', () {
+      final a = buildLocalAlert(
+        ev({
+          'type': 'COUGH',
+          'source': 'MONITOR',
+          'severity': 'watch',
+          'pCough': 0.8,
+        }),
+        deviceName: 'ESP',
+      )!;
+      expect(a.title, 'Ho nhiều');
+      expect(a.urgent, isTrue);
     });
   });
 

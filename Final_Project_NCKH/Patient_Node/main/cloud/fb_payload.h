@@ -431,7 +431,7 @@ typedef struct {
   const char *mode;       // IDLE | CHECK | MONITOR | SLEEP
   int rssi;               // 0 = khong co
   const fb_env_t *env;    // NULL / khong co gi hop le = khong doi env
-  const fb_batt_t *batt;  // NULL / valid=false = khong doi battery
+  const fb_batt_t *batt;  // NULL = khong doi battery; valid=false = xoa battery cu
 } fb_device_t;
 
 // Upsert devices/{D} (updateMask -> chi ghi cac field neu ra; tao moi neu chua co).
@@ -466,12 +466,16 @@ static inline size_t fb_build_device_commit(char *out, size_t cap, const char *p
       mask[nm++] = "env.rh";
       mask[nm++] = "env.p";
     }
-    if (d->env->pm_valid) mask[nm++] = "env.pm25";
+    // Luon co trong mask: khong co so bui hop le thi XOA so cu tren Firestore (truoc day so cu
+    // con nguyen ma env.at lai moi -> app hien so bui cu nhu vua do).
+    mask[nm++] = "env.pm25";
   }
   if (batt) {
     fb_field_batt(&b, &f, d->batt);
     mask[nm++] = "battery.v";
     mask[nm++] = "battery.pct";
+  } else if (d->batt) {
+    mask[nm++] = "battery";  // khong con thay pin -> xoa so cu
   }
   fb_puts(&b, "}},\"updateMask\":{\"fieldPaths\":[");
   for (int i = 0; i < nm; i++) {

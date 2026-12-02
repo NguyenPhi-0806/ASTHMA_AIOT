@@ -21,6 +21,10 @@ bool fb_enqueue_ai_event(int ev, bool from_check, float p_normal, float p_cough,
                          int conf, int hr, float spo2_pct, uint32_t seq, int bad_reason);
 bool fb_enqueue_summary(uint32_t seq, uint32_t duration_sec, uint16_t n_normal, uint16_t n_cough,
                         uint16_t n_suspected, uint16_t n_wheeze, uint16_t n_bad);
+// Canh bao tu che do nghe tu dong (WHEEZE / SUSPECTED / COUGH), nguon "MONITOR". Da qua
+// auto_listen.h nen COUGH cung duoc gui (muc "watch") de app bao "ho nhieu".
+bool fb_enqueue_auto_alert(int ev, float p_normal, float p_cough, float p_wheeze, int conf, int hr,
+                           float spo2_pct, uint32_t seq);
 // Su kien WHEEZE GIA co test=true (lenh Serial "fbtest") de thu thong bao FCM.
 bool fb_enqueue_test(uint32_t seq);
 
