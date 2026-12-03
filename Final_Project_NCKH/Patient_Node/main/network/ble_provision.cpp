@@ -6,6 +6,7 @@
 
 #include <NimBLEDevice.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 
 static bool s_active = false;
 static volatile bool s_connected = false;
@@ -17,6 +18,16 @@ static NimBLECharacteristic *s_status = nullptr;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static char s_cfg[600];
 static volatile bool s_cfg_ready = false;
+
+// NimBLE-Arduino 1.4.x: NimBLECharacteristic::setValue(const T&) goi setValue<T>(),
+// nen voi `const char*` no ghi 4 BYTE CUA CON TRO (app doc INFO ra rac), con voi
+// `char[N]` no ghi ca N byte (rac sau '\0' -> app khong giai ma duoc STATUS).
+// Luon ghi chuoi bang (bytes, strlen).
+static void set_text(NimBLECharacteristic *c, const char *s) {
+  if (!c) return;
+  if (!s) s = "";
+  c->setValue((const uint8_t *)s, strlen(s));
+}
 
 class ProvServerCb : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer *srv) override {
@@ -67,10 +78,10 @@ bool ble_prov_start(uint32_t timeout_ms, const char *info_json) {
   cfg->setCallbacks(&s_config_cb);
   s_status = svc->createCharacteristic(BLE_PROV_STATUS_UUID,
                                        NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY, 256);
-  s_info->setValue(info_json ? info_json : "{}");
+  set_text(s_info, info_json ? info_json : "{}");
   char st[160];
   ble_prov_status_json(st, sizeof(st), "idle", "", "", "");
-  s_status->setValue(st);
+  set_text(s_status, st);
   svc->start();
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
@@ -83,6 +94,9 @@ bool ble_prov_start(uint32_t timeout_ms, const char *info_json) {
   s_active = true;
   s_deadline_ms = millis() + timeout_ms;
   Serial.printf("[BLE] Che do ghep noi: %s (%lus)\n", s_name, (unsigned long)(timeout_ms / 1000));
+  log_i("[BLE] heap sau khi bat BLE: trong=%u, khoi lon nhat=%u",
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   return true;
 }
 
@@ -122,13 +136,13 @@ void ble_prov_set_status(const char *state, const char *device_uid, const char *
   if (!s_active || !s_status) return;
   char st[200];
   if (!ble_prov_status_json(st, sizeof(st), state, device_uid, ip, err)) return;
-  s_status->setValue(st);
+  set_text(s_status, st);
   if (s_connected) s_status->notify();
   Serial.printf("[BLE] STATUS %s\n", st);
 }
 
 void ble_prov_set_info(const char *info_json) {
-  if (s_active && s_info && info_json) s_info->setValue(info_json);
+  if (s_active && s_info && info_json) set_text(s_info, info_json);
 }
 
 #endif  // NODE_ENABLE_BLE_PROV

@@ -13,6 +13,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../core/realtime_alert.dart';
 import '../firebase_options.dart';
 import '../models/asthma_event.dart';
 import '../ui/event_style.dart';
@@ -26,6 +27,18 @@ const AndroidNotificationChannel kAlertChannel = AndroidNotificationChannel(
   description: 'Thông báo khi thiết bị phát hiện khò khè / bất thường',
   importance: Importance.high,
 );
+
+/// Kênh riêng cho báo cáo môi trường định kỳ (ít gây phiền hơn cảnh báo),
+/// trùng `REPORT_CHANNEL_ID` của Cloud Function.
+const AndroidNotificationChannel kReportChannel = AndroidNotificationChannel(
+  'env_reports',
+  'Báo cáo môi trường',
+  description: 'Nhiệt độ, độ ẩm, bụi mịn trong phòng theo định kỳ',
+  importance: Importance.defaultImportance,
+);
+
+AndroidNotificationChannel _channelFor(EventType t) =>
+    t == EventType.envReport ? kReportChannel : kAlertChannel;
 
 /// Dữ liệu điều hướng trong data payload FCM: {deviceId, eventId, type}.
 class PushTarget {
@@ -51,11 +64,10 @@ class PushTarget {
   }
 }
 
-final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
+final FlutterLocalNotificationsPlugin _local =
+    FlutterLocalNotificationsPlugin();
 
-Future<void> _initLocal({
-  DidReceiveNotificationResponseCallback? onTap,
-}) async {
+Future<void> _initLocal({DidReceiveNotificationResponseCallback? onTap}) async {
   await _local.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -67,11 +79,12 @@ Future<void> _initLocal({
     ),
     onDidReceiveNotificationResponse: onTap,
   );
-  await _local
+  final android = _local
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
-      >()
-      ?.createNotificationChannel(kAlertChannel);
+      >();
+  await android?.createNotificationChannel(kAlertChannel);
+  await android?.createNotificationChannel(kReportChannel);
 }
 
 Future<void> _showLocal(RemoteMessage m) async {
@@ -85,22 +98,57 @@ Future<void> _showLocal(RemoteMessage m) async {
       m.notification?.body ??
       m.data['body']?.toString() ??
       'Thiết bị vừa ghi nhận một sự kiện cần chú ý. Chạm để xem chi tiết.';
+  final target = PushTarget.fromData(m.data);
   await _local.show(
-    id: m.messageId?.hashCode ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    // Cùng ID với thông báo realtime của cùng sự kiện -> không hiện 2 lần.
+    id: target != null
+        ? notificationIdFor(target.deviceId, target.eventId)
+        : (m.messageId?.hashCode ??
+              DateTime.now().millisecondsSinceEpoch ~/ 1000),
     title: title,
     body: body,
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
-        kAlertChannel.id,
-        kAlertChannel.name,
-        channelDescription: kAlertChannel.description,
-        importance: Importance.high,
-        priority: Priority.high,
+        _channelFor(type).id,
+        _channelFor(type).name,
+        channelDescription: _channelFor(type).description,
+        importance: _channelFor(type).importance,
+        priority: type == EventType.envReport
+            ? Priority.defaultPriority
+            : Priority.high,
         color: eventTypeColor(type),
         styleInformation: BigTextStyleInformation(body),
       ),
     ),
     payload: jsonEncode(m.data),
+  );
+}
+
+/// Thông báo cục bộ cho một sự kiện mới nhận qua Firestore realtime
+/// (dùng bởi RealtimeAlertService, không cần FCM / Cloud Function).
+Future<void> showEventNotification(AsthmaEvent e, LocalAlert alert) async {
+  await _local.show(
+    id: notificationIdFor(e.deviceId, e.id),
+    title: alert.title,
+    body: alert.body,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelFor(e.type).id,
+        _channelFor(e.type).name,
+        channelDescription: _channelFor(e.type).description,
+        importance: alert.urgent
+            ? Importance.high
+            : Importance.defaultImportance,
+        priority: alert.urgent ? Priority.high : Priority.defaultPriority,
+        color: eventTypeColor(e.type),
+        styleInformation: BigTextStyleInformation(alert.body),
+      ),
+    ),
+    payload: jsonEncode({
+      'deviceId': e.deviceId,
+      'eventId': e.id,
+      'type': e.rawType,
+    }),
   );
 }
 
@@ -173,17 +221,17 @@ class PushService {
       debugPrint('FCM register failed: $e');
     }
     _refreshSub ??= _fcm.onTokenRefresh.listen((t) async {
-          final u = _uid;
-          if (u == null) return;
-          final old = _token;
-          _token = t;
-          try {
-            await _db.saveFcmToken(u, t, _platform);
-            if (old != null && old != t) await _db.deleteFcmToken(u, old);
-          } catch (e) {
-            debugPrint('FCM token refresh save failed: $e');
-          }
-        });
+      final u = _uid;
+      if (u == null) return;
+      final old = _token;
+      _token = t;
+      try {
+        await _db.saveFcmToken(u, t, _platform);
+        if (old != null && old != t) await _db.deleteFcmToken(u, old);
+      } catch (e) {
+        debugPrint('FCM token refresh save failed: $e');
+      }
+    });
   }
 
   /// Xoá token của máy này khỏi tài khoản (gọi trước khi signOut).
@@ -219,7 +267,9 @@ class PushService {
       }
       final details = await _local.getNotificationAppLaunchDetails();
       if (details?.didNotificationLaunchApp ?? false) {
-        final lt = PushTarget.fromPayload(details!.notificationResponse?.payload);
+        final lt = PushTarget.fromPayload(
+          details!.notificationResponse?.payload,
+        );
         if (lt != null) _open(lt);
       }
     } catch (e) {

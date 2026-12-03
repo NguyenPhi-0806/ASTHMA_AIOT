@@ -62,10 +62,4 @@ bool ai_tflm_is_ready(void);  // s_interp != null
 bool ai_tflm_run_float(const float *in, float *prob_out);
 bool ai_tflm_run_int8(const int8_t *in, float *prob_out);
 
-// DEBUG (bat bang -DAI_DEBUG_PROBES=1, mac dinh TAT):
-// Tra p_wheeze THO (chua Platt) + softmax[0] cua head 3 lop, de doi chieu voi
-// nguong raw 0.40/0.70 ghi trong ai_config.h. raw thap ma cal cao => loi Platt/
-// nguong; raw cao => loi model/du lieu (khop dung trieu chung doan 2026-11-03).
-bool ai_tflm_run_float_raw(const float *in, float *raw_wheeze, float *sm_normal);
-
 #endif

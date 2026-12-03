@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/format.dart';
 import '../../../models/asthma_event.dart';
+import '../../../models/env_reading.dart';
 import '../../../services/firestore_service.dart';
 import '../../event_style.dart';
 import '../../widgets/common.dart';
@@ -107,45 +108,78 @@ class _EventBody extends StatelessWidget {
             ),
           ),
         ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Kết quả phân tích', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                if (!e.isSummary) ...[
-                  _ProbBar(
-                    label: 'Khò khè (pWheeze)',
-                    value: e.pWheeze,
-                    color: EventColors.wheeze,
-                  ),
-                  _ProbBar(
-                    label: 'Bình thường (pNormal)',
-                    value: e.pNormal,
-                    color: EventColors.normal,
-                  ),
-                  _ProbBar(
-                    label: 'Ho (pCough)',
-                    value: e.pCough,
-                    color: EventColors.cough,
-                  ),
+        if (e.isEnvironment) _EnvEventCard(event: e),
+        if (!e.isEnvironment)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kết quả phân tích', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
+                  if (!e.isSummary) ...[
+                    _ProbBar(
+                      label: 'Khò khè (pWheeze)',
+                      value: e.pWheeze,
+                      color: EventColors.wheeze,
+                    ),
+                    _ProbBar(
+                      label: 'Bình thường (pNormal)',
+                      value: e.pNormal,
+                      color: EventColors.normal,
+                    ),
+                    _ProbBar(
+                      label: 'Ho (pCough)',
+                      value: e.pCough,
+                      color: EventColors.cough,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (e.conf != null)
+                    InfoRow(
+                      label: 'Độ tin cậy',
+                      value: formatConfidence(e.conf),
+                    ),
+                  InfoRow(label: 'Nhịp tim (HR)', value: _num(e.hr, ' bpm')),
+                  InfoRow(label: 'SpO2', value: _num(e.spo2, '%')),
+                  InfoRow(label: 'Nguồn', value: sourceLabel(e.source)),
+                  if (e.badReason != null)
+                    InfoRow(label: 'Lý do âm thanh kém', value: e.badReason!),
+                  if (e.seq != null)
+                    InfoRow(label: 'Số thứ tự', value: '${e.seq}'),
+                  if (e.fw != null) InfoRow(label: 'Firmware', value: e.fw!),
                 ],
-                if (e.conf != null)
-                  InfoRow(label: 'Độ tin cậy', value: formatConfidence(e.conf)),
-                InfoRow(label: 'Nhịp tim (HR)', value: _num(e.hr, ' bpm')),
-                InfoRow(label: 'SpO2', value: _num(e.spo2, '%')),
-                InfoRow(label: 'Nguồn', value: sourceLabel(e.source)),
-                if (e.badReason != null)
-                  InfoRow(label: 'Lý do âm thanh kém', value: e.badReason!),
-                if (e.seq != null) InfoRow(label: 'Số thứ tự', value: '${e.seq}'),
-                if (e.fw != null) InfoRow(label: 'Firmware', value: e.fw!),
-              ],
+              ),
             ),
           ),
-        ),
+        if (e.env != null && !e.isEnvironment)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Môi trường lúc đo', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  InfoRow(label: 'Nhiệt độ', value: formatTemp(e.env!.tempC)),
+                  InfoRow(
+                    label: 'Độ ẩm',
+                    value: formatHumidity(e.env!.humidity),
+                  ),
+                  InfoRow(
+                    label: 'Áp suất',
+                    value: formatPressure(e.env!.pressureHpa),
+                  ),
+                  if (e.env!.pm25 != null)
+                    InfoRow(
+                      label: 'Bụi mịn PM2.5',
+                      value: formatPm25(e.env!.pm25),
+                    ),
+                ],
+              ),
+            ),
+          ),
         if (e.isSummary)
           Card(
             child: Padding(
@@ -216,6 +250,95 @@ class _ProbBar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Sự kiện môi trường / pin: lý do, số đo lúc đó và gợi ý cho người bị hen.
+class _EnvEventCard extends StatelessWidget {
+  const _EnvEventCard({required this.event});
+  final AsthmaEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final e = event;
+    final env = e.env;
+    final why = describeEnvReasons(e.reasons);
+    final advice = envAdvice(env ?? const EnvReading(), reasons: e.reasons);
+    final title = switch (e.type) {
+      EventType.batteryLow => 'Pin thiết bị',
+      EventType.envReport => 'Môi trường trong phòng',
+      _ => 'Môi trường bất lợi',
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (e.type != EventType.batteryLow)
+              InfoRow(label: 'Đánh giá', value: why.isEmpty ? 'Ổn định' : why),
+            if (env?.tempC != null)
+              InfoRow(label: 'Nhiệt độ', value: formatTemp(env!.tempC)),
+            if (env?.humidity != null)
+              InfoRow(label: 'Độ ẩm', value: formatHumidity(env!.humidity)),
+            if (env?.pressureHpa != null)
+              InfoRow(
+                label: 'Áp suất',
+                value: formatPressure(env!.pressureHpa),
+              ),
+            if (e.dp3h != null)
+              InfoRow(
+                label: 'Áp suất 3 giờ qua',
+                value: formatPressureTrend(e.dp3h),
+              ),
+            if (env?.pm25 != null)
+              InfoRow(label: 'Bụi mịn PM2.5', value: formatPm25(env!.pm25)),
+            if (e.battery != null)
+              InfoRow(label: 'Pin', value: formatBattery(e.battery)),
+            InfoRow(label: 'Nguồn', value: sourceLabel(e.source)),
+            if (e.fw != null) InfoRow(label: 'Firmware', value: e.fw!),
+            if (e.type == EventType.batteryLow)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Hãy cắm sạc cho thiết bị để việc theo dõi không bị gián đoạn.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            for (final a in advice)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: theme.colorScheme.tertiary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(a, style: theme.textTheme.bodySmall)),
+                  ],
+                ),
+              ),
+            if (env?.pm25 != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Số bụi PM2.5 là ước tính từ cảm biến quang học giá rẻ, '
+                  'dùng để theo dõi xu hướng.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

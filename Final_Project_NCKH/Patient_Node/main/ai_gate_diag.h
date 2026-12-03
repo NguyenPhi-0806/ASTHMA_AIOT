@@ -1,6 +1,5 @@
 // ai_gate_diag.h - Chan doan "vi sao gate/che do ra ket qua do" (03/11/2026).
-// Tach ra header rieng vi PlatformIO ghep main.ino va tu sinh prototype o vi tri
-// lam typedef bi chua dinh nghia khi build co -DAI_DEBUG_PROBES=1.
+// Tach ra header rieng de typedef co truoc prototype PlatformIO tu sinh cho main.ino.
 #ifndef AI_GATE_DIAG_H
 #define AI_GATE_DIAG_H
 

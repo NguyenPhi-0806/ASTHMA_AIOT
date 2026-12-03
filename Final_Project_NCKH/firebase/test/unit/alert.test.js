@@ -10,7 +10,11 @@ const {
   ANDROID_CHANNEL_ID,
   DEFAULT_DEVICE_NAME,
   FALLBACK_TITLE,
+  REPORT_CHANNEL_ID,
   shouldNotify,
+  isQuietHour,
+  describeReasons,
+  formatEnv,
   formatPercent,
   resolveDeviceName,
   buildAlertMessage,
@@ -184,5 +188,83 @@ describe('chunk', () => {
     assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
     assert.deepEqual(chunk([], 500), []);
     assert.throws(() => chunk([1], 0), RangeError);
+  });
+});
+
+// ------------------------------------------------- room environment / battery events
+
+const envAlert = {
+  ownerUid: 'U1', type: 'ENV_ALERT', severity: 'high', source: 'ENV',
+  reasons: 'PM25_HIGH,HUMID_HIGH', env: { t: 31.24, rh: 88.4, p: 1004.2, pm25: 61.5 },
+  battery: { v: 3.71, pct: 42 },
+};
+
+describe('environment events', () => {
+  it('notifies for ENV_ALERT / BATTERY_LOW by severity and always for ENV_REPORT', () => {
+    assert.equal(shouldNotify(envAlert), true);
+    assert.equal(shouldNotify({ type: 'BATTERY_LOW', severity: 'watch' }), true);
+    assert.equal(shouldNotify({ type: 'ENV_REPORT', severity: 'info' }), true);
+    assert.equal(shouldNotify({ type: 'NORMAL', severity: 'info' }), false);
+  });
+
+  it('describes reason codes in Vietnamese, ignoring unknown codes', () => {
+    assert.equal(describeReasons('PM25_HIGH,HUMID_HIGH'), 'Bụi mịn PM2.5 cao, độ ẩm cao');
+    assert.equal(describeReasons('PRESSURE_DROP'), 'Áp suất giảm nhanh, thời tiết chuyển xấu');
+    assert.equal(describeReasons('FOO,TEMP_LOW'), 'Phòng lạnh');
+    assert.equal(describeReasons(''), '');
+    assert.equal(describeReasons(undefined), '');
+  });
+
+  it('formats env + battery, skipping missing values', () => {
+    assert.equal(formatEnv(envAlert.env, envAlert.battery), '31.2°C · ẩm 88% · PM2.5 ~62 µg/m³ · pin 42%');
+    assert.equal(formatEnv({ pm25: 8 }), 'PM2.5 ~8 µg/m³');
+    assert.equal(formatEnv(undefined, undefined), '');
+  });
+
+  it('builds ENV_ALERT high / watch notifications on the alert channel', () => {
+    const msg = buildAlertMessage({ event: envAlert, deviceId: 'D1', eventId: 'v1', deviceName: 'Phòng ngủ', tokens: ['t'] });
+    assert.equal(msg.notification.title, '⚠️ Môi trường nguy cơ cao cho người hen');
+    assert.equal(msg.notification.body,
+      'Phòng ngủ: Bụi mịn PM2.5 cao, độ ẩm cao (31.2°C · ẩm 88% · PM2.5 ~62 µg/m³ · pin 42%) — mở app để xem lời khuyên');
+    assert.equal(msg.android.priority, 'high');
+    assert.equal(msg.android.notification.channelId, ANDROID_CHANNEL_ID);
+    assert.deepEqual(msg.data, { deviceId: 'D1', eventId: 'v1', type: 'ENV_ALERT' });
+    const watch = buildAlertMessage({ event: { ...envAlert, severity: 'watch', reasons: 'X' }, deviceId: 'D1', eventId: 'v2', tokens: ['t'] });
+    assert.equal(watch.notification.title, '🌫️ Môi trường trong phòng cần chú ý');
+    assert.match(watch.notification.body, /^Thiết bị: Môi trường bất lợi \(/);
+  });
+
+  it('builds the periodic report on the quieter report channel', () => {
+    const ok = buildAlertMessage({
+      event: { type: 'ENV_REPORT', severity: 'info', env: { t: 27, rh: 60, pm25: 12 }, battery: { pct: 78 } },
+      deviceId: 'D1', eventId: 'v3', deviceName: 'Phòng ngủ', tokens: ['t'],
+    });
+    assert.equal(ok.notification.title, '🌤️ Báo cáo môi trường trong phòng');
+    assert.equal(ok.notification.body, 'Phòng ngủ: 27.0°C · ẩm 60% · PM2.5 ~12 µg/m³ · pin 78% — môi trường ổn định');
+    assert.equal(ok.android.priority, 'normal');
+    assert.equal(ok.android.notification.channelId, REPORT_CHANNEL_ID);
+    const warn = buildAlertMessage({
+      event: { type: 'ENV_REPORT', severity: 'info', reasons: 'HUMID_HIGH' }, deviceId: 'D1', eventId: 'v4', tokens: ['t'],
+    });
+    assert.equal(warn.notification.body, 'Thiết bị: chưa có số đo — lưu ý độ ẩm cao');
+  });
+
+  it('builds the low-battery notification', () => {
+    const msg = buildAlertMessage({
+      event: { type: 'BATTERY_LOW', severity: 'watch', battery: { v: 3.418, pct: 9 } },
+      deviceId: 'D1', eventId: 'v5', deviceName: 'Phòng ngủ', tokens: ['t'],
+    });
+    assert.equal(msg.notification.title, '🔋 Pin thiết bị sắp hết');
+    assert.equal(msg.notification.body, 'Phòng ngủ: pin còn 9% (3.42 V) — hãy sạc thiết bị');
+    const bare = buildAlertMessage({ event: { type: 'BATTERY_LOW', severity: 'watch' }, deviceId: 'D1', eventId: 'v6', tokens: ['t'] });
+    assert.equal(bare.notification.body, 'Thiết bị: pin yếu — hãy sạc thiết bị');
+  });
+
+  it('quiet hours are 22:00-06:00 Vietnam time (UTC+7)', () => {
+    assert.equal(isQuietHour(new Date('2026-11-30T14:59:00Z')), false); // 21:59 VN
+    assert.equal(isQuietHour(new Date('2026-11-30T15:00:00Z')), true);  // 22:00 VN
+    assert.equal(isQuietHour(new Date('2026-11-30T22:59:00Z')), true);  // 05:59 VN
+    assert.equal(isQuietHour(new Date('2026-11-30T23:00:00Z')), false); // 06:00 VN
+    assert.equal(isQuietHour('not a date'), false);
   });
 });

@@ -30,11 +30,11 @@ class DefaultFirebaseOptions {
 
   // TODO: chạy `flutterfire configure --project <id>` để thay các giá trị này.
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'TODO-android-api-key',
-    appId: 'TODO-android-app-id',
-    messagingSenderId: 'TODO-sender-id',
-    projectId: 'TODO-project-id',
-    storageBucket: 'TODO-project-id.appspot.com',
+    apiKey: 'AIzaSyCRhLpfw0ypxt5Pcv4cHLw1g9EKaQCZZM8',
+    appId: '1:94024384791:android:f2607710e4cf5d59323752',
+    messagingSenderId: '94024384791',
+    projectId: 'asthma-aiot-0806',
+    storageBucket: 'asthma-aiot-0806.firebasestorage.app',
   );
 
   // TODO: chạy `flutterfire configure --project <id>` để thay các giá trị này.

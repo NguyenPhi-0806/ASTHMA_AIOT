@@ -55,7 +55,15 @@ bool oled_init() {
 // MESSAGE
 // =========================
 
+// Co chu 2 = 12 px/ky tu -> toi da 10 ky tu/dong tren man 128 px. Truoc day tieu de
+// dai hon (vd "KET NOI APP", "DANG PHAN TICH") bi ngat giua chu ("KET NOI AP" / "P")
+// va de len dong thong bao. Nay tach o dau cach thanh 2 dong chu lon, thong bao xuong duoi.
+#define OLED_TITLE_MAX 10
+
 void oled_showMessage(const char *title, const char *message) {
+
+  if (!title) title = "";
+  if (!message) message = "";
 
   display.clearDisplay();
 
@@ -63,13 +71,38 @@ void oled_showMessage(const char *title, const char *message) {
 
   display.setTextSize(2);
 
-  display.setCursor(0, 0);
+  size_t len = strlen(title);
+  int msg_y = 30;
 
-  display.println(title);
+  if (len <= OLED_TITLE_MAX) {
+    display.setCursor(0, 0);
+    display.print(title);
+  } else {
+    int split = -1;
+    for (int i = OLED_TITLE_MAX; i > 0; --i) {
+      if (title[i] == ' ') { split = i; break; }
+    }
+    if (split > 0 && len - (size_t)split - 1 <= OLED_TITLE_MAX) {
+      char line1[OLED_TITLE_MAX + 1];
+      memcpy(line1, title, (size_t)split);
+      line1[split] = '\0';
+      display.setCursor(0, 0);
+      display.print(line1);
+      display.setCursor(0, 17);
+      display.print(title + split + 1);
+      msg_y = 38;
+    } else {
+      // Khong tach dep duoc -> tieu de chu nho, van khong de len thong bao.
+      display.setTextSize(1);
+      display.setCursor(0, 4);
+      display.print(title);
+      msg_y = 20;
+    }
+  }
 
   display.setTextSize(1);
 
-  display.setCursor(0, 30);
+  display.setCursor(0, msg_y);
 
   display.println(message);
 
@@ -103,6 +136,44 @@ void oled_showError(const char *message) {
 // READY
 // =========================
 
+static bool s_maxOk = true;
+static bool s_bmeOk = false;
+
+void oled_setSensorStatus(bool maxOk, bool bmeOk) {
+  s_maxOk = maxOk;
+  s_bmeOk = bmeOk;
+}
+
+static int s_batSt = 0;
+static float s_batV = 0.0f;
+static int s_batPct = -1;
+static bool s_listening = false;
+
+void oled_setBattery(int st, float volts, int pct) {
+  s_batSt = st;
+  s_batV = volts;
+  s_batPct = pct;
+}
+
+void oled_setListening(bool on) { s_listening = on; }
+
+// Goc tren phai, x 98..127: [bieu tuong 9 px] 78%  |  USB  |  chua do: --
+static void drawBatteryTop() {
+  if (s_batSt == 2 && s_batPct >= 0) {
+    const int pct = s_batPct > 100 ? 100 : s_batPct;
+    display.drawRect(94, 1, 8, 6, SSD1306_WHITE);
+    display.drawFastVLine(102, 3, 2, SSD1306_WHITE);
+    const int w = (pct * 6 + 50) / 100;
+    if (w > 0) display.fillRect(95, 2, w, 4, SSD1306_WHITE);
+    display.setCursor(104, 0);
+    display.print(pct);
+    display.print("%");
+  } else {
+    display.setCursor(104, 0);
+    display.print(s_batSt == 1 ? "USB" : (s_batSt == 3 ? "PIN?" : "--"));
+  }
+}
+
 void oled_showReady() {
 
   display.clearDisplay();
@@ -119,7 +190,7 @@ void oled_showReady() {
 
   display.setCursor(0, 28);
 
-  display.println("MAX30102: OK");
+  display.println(s_maxOk ? "MAX30102: OK" : "MAX30102: --");
 
   display.setCursor(0, 40);
 
@@ -127,7 +198,7 @@ void oled_showReady() {
 
   display.setCursor(0, 52);
 
-  display.println("System running");
+  display.println(s_bmeOk ? "BME280  : OK" : "BME280  : --");
 
   display.display();
 }
@@ -208,7 +279,9 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
                  bool wifiConnected,
                  bool blynkConnected, unsigned long blynkRemainingSec,
                  bool blynkWindowValid,
-                 float spo2Pct) {
+                 float spo2Pct,
+                 bool envOk, float tempC, float humRh, float pressHpa,
+                 int pm25, int batPct) {
   (void)bpm;
   (void)irValue;
 
@@ -224,13 +297,16 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
 
   display.setCursor(0, 0);
 
-  display.println("ASTHMA AIoT");
+  // Dong mic (y 51) nhuong cho moi truong -> loi mic hien len tieu de.
+  if (s_listening && audioRate == 0) display.print("MIC LOI");
+  else if (s_listening) display.print("DANG NGHE");
+  else display.print(envOk && audioRate == 0 ? "ASTHMA" : "ASTHMA AIoT");
 
-  display.setCursor(86, 0);
+  display.setCursor(68, 0);
 
-  display.print("W:");
+  display.print(wifiConnected ? "W:OK" : "W:--");
 
-  display.print(wifiConnected ? "OK" : "RF");
+  drawBatteryTop();
 
   display.drawLine(0, 9, 127, 9, SSD1306_WHITE);
 
@@ -267,7 +343,21 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
   // INMP441
   // =========================
 
-  display.setCursor(0, 42);
+  display.setCursor(0, 41);
+
+  if (pm25 >= 0 || batPct >= 0) {
+
+    // Bui + pin (21 ky tu toi da): "PM2.5:125 PIN:100%"
+    char infoLine[24];
+    char pmStr[6], batStr[6];
+    if (pm25 >= 0) snprintf(pmStr, sizeof(pmStr), "%d", pm25 > 999 ? 999 : pm25);
+    else snprintf(pmStr, sizeof(pmStr), "--");
+    if (batPct >= 0) snprintf(batStr, sizeof(batStr), "%d%%", batPct);
+    else snprintf(batStr, sizeof(batStr), "--");
+    snprintf(infoLine, sizeof(infoLine), "PM2.5:%s PIN:%s", pmStr, batStr);
+    display.print(infoLine);
+
+  } else {
 
   display.print("RMS:");
 
@@ -277,7 +367,19 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
 
   display.print(peak);
 
-  display.setCursor(0, 51);
+  }
+
+  display.setCursor(0, 49);
+
+  if (envOk) {
+
+    // BME280: "T:27.3C H:65% P:1008" (20 ky tu = 120 px)
+    char envLine[24];
+    snprintf(envLine, sizeof(envLine), "T:%.1fC H:%d%% P:%d", (double)tempC,
+             (int)lroundf(humRh), (int)lroundf(pressHpa));
+    display.print(envLine);
+
+  } else {
 
   display.print("MIC: ");
 
@@ -296,11 +398,13 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
     }
   }
 
+  }  // envOk
+
   // =========================
   // STATUS (trai: finger, phai: Blynk)
   // =========================
 
-  display.setCursor(0, 59);
+  display.setCursor(0, 57);
 
   if (fingerDetected) {
 
@@ -311,12 +415,18 @@ void oled_update(float bpm, int averageBpm, long irValue, bool fingerDetected,
     display.print("NO FINGER");
   }
 
-  display.setCursor(70, 59);
+  // Khong dung Blynk: cho nay hien ap pin (V) de doi chieu voi dong ho do.
+  display.setCursor(68, 57);
 
   if (!blynkConnected) {
 
-    // Chua ket noi duoc Blynk cloud
-    display.print("B:--");
+    if (s_batSt == 2 || s_batSt == 3) {
+      display.print("PIN ");
+      display.print(s_batV, 2);
+      display.print("V");
+    } else {
+      display.print(s_batSt == 1 ? "NGUON USB" : "PIN --");
+    }
 
   } else if (!blynkWindowValid) {
 

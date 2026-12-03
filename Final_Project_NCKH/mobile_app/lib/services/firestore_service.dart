@@ -23,10 +23,9 @@ class FirestoreService {
 
   // ---------------------------------------------------------------- users --
 
-  Future<void> createProfile(UserProfile p) => _user(p.uid).set({
-    ...p.toCreateMap(),
-    'createdAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> createProfile(UserProfile p) => _user(
+    p.uid,
+  ).set({...p.toCreateMap(), 'createdAt': FieldValue.serverTimestamp()});
 
   Stream<UserProfile?> profile(String uid) => _user(uid).snapshots().map(
     (s) => s.exists ? UserProfile.fromMap(uid, s.data()!) : null,
@@ -56,9 +55,7 @@ class FirestoreService {
             .map((d) => LinkedDevice.fromMap(d.id, d.data()))
             .toList();
         final far = DateTime(9999);
-        list.sort(
-          (a, b) => (a.linkedAt ?? far).compareTo(b.linkedAt ?? far),
-        );
+        list.sort((a, b) => (a.linkedAt ?? far).compareTo(b.linkedAt ?? far));
         return list;
       });
 
@@ -66,9 +63,7 @@ class FirestoreService {
       _userDevices(uid)
           .doc(deviceUid)
           .snapshots()
-          .map(
-            (s) => s.exists ? LinkedDevice.fromMap(s.id, s.data()!) : null,
-          );
+          .map((s) => s.exists ? LinkedDevice.fromMap(s.id, s.data()!) : null);
 
   Future<void> linkDevice({
     required String uid,
@@ -109,6 +104,15 @@ class FirestoreService {
             .map((d) => AsthmaEvent.fromMap(d.id, deviceUid, d.data()))
             .toList(),
       );
+
+  /// Sự kiện mới nhất của tài khoản trên mọi thiết bị, để nghe realtime và
+  /// tự hiển thị thông báo (index collection group: ownerUid ASC, createdAt DESC).
+  Query<Map<String, dynamic>> recentEventsQuery(String uid, {int limit = 20}) =>
+      _db
+          .collectionGroup('events')
+          .where('ownerUid', isEqualTo: uid)
+          .orderBy('createdAt', descending: true)
+          .limit(limit);
 
   /// Cảnh báo trên mọi thiết bị (cần index collection group:
   /// events ownerUid ASC, severity ASC, createdAt DESC).

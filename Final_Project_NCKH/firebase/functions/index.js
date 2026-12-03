@@ -4,9 +4,10 @@
  * Asthma AIoT — Cloud Functions (2nd gen).
  *
  * notifyOnDeviceEvent: when an ESP32-S3 appends devices/{deviceId}/events/{eventId}
- * with severity 'high' or 'watch', push an FCM notification to every phone of the
- * owner (users/{owner}/fcmTokens), provided the owner has confirmed the device
- * (users/{owner}/devices/{deviceId} exists) and has not turned notifications off.
+ * with severity 'high' or 'watch' (wheeze, room-environment alert, low battery) or a
+ * periodic ENV_REPORT (not pushed 22:00-06:00 Vietnam time), push an FCM notification to
+ * every phone of the owner (users/{owner}/fcmTokens), provided the owner has confirmed
+ * the device (users/{owner}/devices/{deviceId} exists) and has not turned notifications off.
  */
 
 const { setGlobalOptions } = require('firebase-functions/v2');

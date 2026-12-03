@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/format.dart';
 import '../../../models/asthma_event.dart';
 import '../../../models/device.dart';
+import '../../../models/env_reading.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/firestore_service.dart';
 import '../../event_style.dart';
@@ -132,13 +133,25 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            InfoRow(label: 'Lần cuối hoạt động', value: formatRelative(s.lastSeen)),
+            InfoRow(
+              label: 'Lần cuối hoạt động',
+              value: formatRelative(s.lastSeen),
+            ),
             InfoRow(label: 'Chế độ', value: deviceModeLabel(s.mode)),
             if (s.rssi != null)
               InfoRow(label: 'Tín hiệu WiFi', value: '${s.rssi} dBm'),
             InfoRow(label: 'Firmware', value: s.fw ?? '—'),
             InfoRow(label: 'Mô hình AI', value: s.modelId ?? '—'),
             InfoRow(label: 'MAC', value: s.mac ?? '—'),
+            const Divider(height: 24),
+            _EnvSection(env: s.env),
+            const SizedBox(height: 8),
+            InfoRow(
+              label: 'Pin',
+              value: s.battery == null
+                  ? 'Đang cắm USB / chưa có số đo'
+                  : formatBattery(s.battery),
+            ),
             if (last != null) ...[
               const Divider(height: 24),
               Text('Sự kiện gần nhất', style: theme.textTheme.titleSmall),
@@ -167,6 +180,70 @@ class _StatusCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Nhiệt độ / độ ẩm / áp suất / bụi PM2.5 mới nhất + gợi ý cho người bị hen.
+class _EnvSection extends StatelessWidget {
+  const _EnvSection({required this.env});
+  final EnvReading? env;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final e = env;
+    final title = Text(
+      'Môi trường trong phòng',
+      style: theme.textTheme.titleSmall,
+    );
+    if (e == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          title,
+          const SizedBox(height: 4),
+          Text(
+            'Thiết bị chưa gửi nhiệt độ, độ ẩm, bụi (cần cảm biến BME280 / '
+            'GP2Y1014 và firmware 3.4 trở lên).',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
+    final advice = envAdvice(e);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title,
+        const SizedBox(height: 8),
+        InfoRow(label: 'Nhiệt độ', value: formatTemp(e.tempC)),
+        InfoRow(label: 'Độ ẩm', value: formatHumidity(e.humidity)),
+        InfoRow(label: 'Áp suất', value: formatPressure(e.pressureHpa)),
+        InfoRow(label: 'Bụi mịn PM2.5', value: formatPm25(e.pm25)),
+        InfoRow(
+          label: 'Cập nhật',
+          value: e.isFresh()
+              ? formatRelative(e.at)
+              : '${formatRelative(e.at)} (số đo cũ)',
+        ),
+        for (final a in advice)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: theme.colorScheme.tertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Text(a, style: theme.textTheme.bodySmall)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

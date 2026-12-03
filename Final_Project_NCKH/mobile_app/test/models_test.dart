@@ -2,6 +2,7 @@ import 'package:asthma_app/core/format.dart';
 import 'package:asthma_app/core/parse.dart';
 import 'package:asthma_app/models/asthma_event.dart';
 import 'package:asthma_app/models/device.dart';
+import 'package:asthma_app/models/env_reading.dart';
 import 'package:asthma_app/models/user_profile.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter_test/flutter_test.dart';
@@ -147,7 +148,10 @@ void main() {
       DeviceStatus at(Duration ago) => DeviceStatus.fromMap('d', {
         'lastSeen': Timestamp.fromDate(now.subtract(ago)),
       });
-      expect(at(const Duration(minutes: 19, seconds: 59)).isOnline(now), isTrue);
+      expect(
+        at(const Duration(minutes: 19, seconds: 59)).isOnline(now),
+        isTrue,
+      );
       expect(at(const Duration(minutes: 20)).isOnline(now), isFalse);
       expect(at(const Duration(hours: 2)).isOnline(now), isFalse);
       expect(DeviceStatus.fromMap('d', const {}).isOnline(now), isFalse);
@@ -219,8 +223,10 @@ void main() {
       expect(asDateTime(t0.millisecondsSinceEpoch ~/ 1000)!.toUtc(), t0);
       expect(asDateTime(t0.toIso8601String())!.toUtc(), t0);
       expect(asDateTime(Timestamp.fromDate(t0))!.toUtc(), t0);
-      expect(asDateTime({'_seconds': t0.millisecondsSinceEpoch ~/ 1000})!
-          .toUtc(), t0);
+      expect(
+        asDateTime({'_seconds': t0.millisecondsSinceEpoch ~/ 1000})!.toUtc(),
+        t0,
+      );
       expect(asDateTime('nope'), isNull);
     });
 
@@ -245,6 +251,175 @@ void main() {
       expect(formatDuration(45), '45 giây');
       expect(formatDuration(120), '2 phút');
       expect(formatDuration(3725), '1 giờ 2 phút');
+    });
+  });
+
+  group('EnvReading (BME280)', () {
+    test('device env with server timestamp', () {
+      final d = DeviceStatus.fromMap('dev1', {
+        'ownerUid': 'u1',
+        'env': {'t': 27.3, 'rh': 65, 'p': 1008.1, 'at': Timestamp.fromDate(t0)},
+      });
+      final e = d.env!;
+      expect(e.tempC, 27.3);
+      expect(e.humidity, 65.0);
+      expect(e.pressureHpa, closeTo(1008.1, 1e-9));
+      expect(e.at!.toUtc(), t0);
+      expect(e.isFresh(t0.add(const Duration(minutes: 19))), isTrue);
+      expect(e.isFresh(t0.add(const Duration(minutes: 21))), isFalse);
+      expect(formatEnvShort(e), '27.3 °C · 65% · 1008 hPa');
+    });
+
+    test('event env snapshot; old firmware has none', () {
+      final withEnv = AsthmaEvent.fromMap('e1', 'dev1', {
+        'type': 'WHEEZE',
+        'env': {'t': 18.5, 'rh': 72.4, 'p': 1003},
+      });
+      expect(withEnv.env!.humidity, 72.4);
+      expect(withEnv.env!.at, isNull);
+      expect(withEnv.env!.isFresh(), isFalse);
+      expect(AsthmaEvent.fromMap('e2', 'dev1', {'type': 'WHEEZE'}).env, isNull);
+      expect(
+        DeviceStatus.fromMap('d', {'env': <String, dynamic>{}}).env,
+        isNull,
+      );
+      expect(DeviceStatus.fromMap('d', {'env': 'rac'}).env, isNull);
+    });
+
+    test('formatters handle missing values', () {
+      expect(formatTemp(null), '—');
+      expect(formatTemp(-5.26), '-5.3 °C');
+      expect(formatHumidity(64.6), '65%');
+      expect(formatPressure(1013.25), '1013 hPa');
+      expect(formatEnvShort(const EnvReading(humidity: 40)), '40%');
+    });
+
+    test('advice thresholds match firmware env_alert.h', () {
+      expect(envAdvice(const EnvReading(tempC: 25, humidity: 45)), isEmpty);
+      // Dưới ngưỡng cảnh báo của firmware -> không khuyên (tránh lệch với ENV_ALERT).
+      expect(envAdvice(const EnvReading(tempC: 31.9, humidity: 69.9)), isEmpty);
+      expect(
+        envAdvice(const EnvReading(humidity: 70)).single,
+        allOf(contains('nấm mốc'), contains('70%')),
+      );
+      expect(
+        envAdvice(const EnvReading(humidity: 85)).single,
+        contains('rất cao'),
+      );
+      expect(envAdvice(const EnvReading(humidity: 29)).single, contains('khô'));
+      expect(envAdvice(const EnvReading(tempC: 16)).single, contains('lạnh'));
+      expect(
+        envAdvice(const EnvReading(tempC: 11)).single,
+        contains('rất lạnh'),
+      );
+      expect(envAdvice(const EnvReading(tempC: 32)).single, contains('32 °C'));
+      expect(
+        envAdvice(const EnvReading(tempC: 37)).single,
+        contains('rất nóng'),
+      );
+      expect(
+        envAdvice(const EnvReading(pm25: 35.5)).single,
+        contains('Bụi mịn'),
+      );
+      expect(envAdvice(const EnvReading(pm25: 60)).single, contains('rất cao'));
+      expect(
+        envAdvice(const EnvReading(tempC: 16, humidity: 75)),
+        hasLength(2),
+      );
+      expect(
+        envAdvice(
+          const EnvReading(),
+          reasons: const ['PRESSURE_DROP', 'TEMP_SWING'],
+        ),
+        hasLength(2),
+      );
+    });
+  });
+
+  group('Environment / battery (firmware 3.4)', () {
+    test('ENV_ALERT parses reasons, dp3h, pm25 and battery', () {
+      final e = AsthmaEvent.fromMap('v1', 'D1', {
+        'ownerUid': 'U1',
+        'type': 'ENV_ALERT',
+        'severity': 'high',
+        'source': 'ENV',
+        'seq': 21,
+        'reasons': 'PM25_HIGH, humid_high,',
+        'dp3h': -3.5,
+        'env': {'t': 31.2, 'rh': 88, 'p': 1004.2, 'pm25': 61.5},
+        'battery': {'v': 3.71, 'pct': 42},
+      });
+      expect(e.type, EventType.envAlert);
+      expect(e.source, EventSource.env);
+      expect(e.isEnvironment, isTrue);
+      expect(e.isAlert, isTrue);
+      expect(e.reasons, ['PM25_HIGH', 'HUMID_HIGH']);
+      expect(e.dp3h, -3.5);
+      expect(e.env!.pm25, 61.5);
+      expect(e.battery!.percent, 42);
+      expect(e.battery!.volts, 3.71);
+      expect(describeEnvReasons(e.reasons), 'Bụi mịn PM2.5 cao, độ ẩm cao');
+    });
+
+    test('ENV_REPORT / BATTERY_LOW parse without AI fields', () {
+      final r = AsthmaEvent.fromMap('v2', 'D1', {
+        'type': 'ENV_REPORT',
+        'severity': 'info',
+        'source': 'ENV',
+      });
+      expect(r.type, EventType.envReport);
+      expect(r.reasons, isEmpty);
+      expect(r.pWheeze, isNull);
+      final b = AsthmaEvent.fromMap('v3', 'D1', {
+        'type': 'BATTERY_LOW',
+        'severity': 'watch',
+        'source': 'ENV',
+        'battery': {'v': 3.42, 'pct': 9},
+      });
+      expect(b.type, EventType.batteryLow);
+      expect(b.battery!.isLow, isTrue);
+    });
+
+    test('DeviceStatus reads battery and env.pm25 (pm25-only env is kept)', () {
+      final d = DeviceStatus.fromMap('D1', {
+        'ownerUid': 'U1',
+        'env': {'pm25': 12},
+        'battery': {'v': 3.88, 'pct': 63},
+      });
+      expect(d.env!.pm25, 12);
+      expect(d.env!.tempC, isNull);
+      expect(d.battery!.percent, 63);
+      expect(DeviceStatus.fromMap('D1', {'ownerUid': 'U1'}).battery, isNull);
+      expect(BatteryInfo.fromMap({'foo': 1}), isNull);
+    });
+
+    test('format helpers', () {
+      expect(formatPm25(41.6), '~42 µg/m³');
+      expect(formatPm25(null), '—');
+      expect(
+        formatBattery(const BatteryInfo(volts: 3.876, percent: 63)),
+        '63% (3.88 V)',
+      );
+      expect(formatBattery(const BatteryInfo(percent: 5)), '5%');
+      expect(formatBattery(null), '—');
+      expect(formatPressureTrend(-3.46), '-3.5 hPa / 3 giờ');
+      expect(formatPressureTrend(1.0), '+1.0 hPa / 3 giờ');
+      expect(
+        formatEnvShort(const EnvReading(tempC: 27.3, humidity: 65, pm25: 12)),
+        '27.3 °C · 65% · PM2.5 ~12 µg/m³',
+      );
+    });
+
+    test('envAdvice warns about high PM2.5', () {
+      expect(envAdvice(const EnvReading(pm25: 20)), isEmpty);
+      expect(
+        envAdvice(const EnvReading(pm25: 40)).single,
+        contains('Bụi mịn cao'),
+      );
+      expect(
+        envAdvice(const EnvReading(pm25: 80)).single,
+        contains('Bụi mịn rất cao'),
+      );
     });
   });
 }

@@ -14,6 +14,7 @@
 #include "../config/secrets.h"
 #include "fb_payload.h"
 #include "google_roots.h"
+#include <esp_heap_caps.h>
 
 #ifndef FIREBASE_API_KEY
 #define FIREBASE_API_KEY ""
@@ -61,6 +62,11 @@ int fb_https_post(const char *url, const char *content_type, const char *body, c
   if (xSemaphoreTake(s_http_mtx, pdMS_TO_TICKS(30000)) != pdTRUE) return -12;
   int code = -13;
   {
+    // TLS can ~40KB RAM TRONG, khoi lien tuc >= ~17KB (mbedTLS khong dung PSRAM) -> log de chan doan.
+    log_i("[FB] heap truoc TLS: trong=%u, khoi lon nhat=%u, psram=%u",
+          (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+          (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+          (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     WiFiClientSecure client;
     client.setCACert(GOOGLE_ROOT_CA_PEM);
     HTTPClient http;
@@ -75,6 +81,7 @@ int fb_https_post(const char *url, const char *content_type, const char *body, c
         http.addHeader("Authorization", a);
       }
       code = http.POST((uint8_t *)body, strlen(body));
+      if (code < 0) log_e("[FB] HTTPS loi %d (%s)", code, http.errorToString(code).c_str());
       if (resp && code > 0) *resp = http.getString();
       http.end();
     }

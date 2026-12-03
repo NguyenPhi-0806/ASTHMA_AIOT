@@ -352,6 +352,38 @@ describe('devices/{deviceUid}/events/{eventId}', () => {
     }
   });
 
+  it('accepts environment / battery events (source ENV, no AI probabilities)', async () => {
+    const db = asDevice(D);
+    const base = { ownerUid: U, source: 'ENV', createdAt: Timestamp.now() };
+    await assertSucceeds(setDoc(doc(db, `devices/${D}/events/v1`), {
+      ...base, type: 'ENV_ALERT', severity: 'high', seq: 1, reasons: 'PM25_HIGH,HUMID_HIGH', dp3h: -3.5,
+      env: { t: 31.2, rh: 88, p: 1004.2, pm25: 61.5 }, battery: { v: 3.71, pct: 42 },
+    }));
+    await assertSucceeds(setDoc(doc(db, `devices/${D}/events/v2`), {
+      ...base, type: 'ENV_REPORT', severity: 'info', seq: 2, env: { pm25: 8 },
+    }));
+    await assertSucceeds(setDoc(doc(db, `devices/${D}/events/v3`), {
+      ...base, type: 'BATTERY_LOW', severity: 'watch', seq: 3, battery: { v: 3.42, pct: 9 },
+    }));
+  });
+
+  it('rejects malformed environment / battery events', async () => {
+    const db = asDevice(D);
+    const ref = doc(db, `devices/${D}/events/vbad`);
+    const ok = { ownerUid: U, type: 'ENV_ALERT', severity: 'watch', source: 'ENV', seq: 1, createdAt: Timestamp.now() };
+    await assertSucceeds(setDoc(doc(db, `devices/${D}/events/vok`), ok));
+    await assertFails(setDoc(ref, { ...ok, source: 'MONITOR' }));                  // ENV types need source ENV
+    await assertFails(setDoc(ref, wheezeEvent(U, { source: 'ENV' })));             // ...and only ENV types use it
+    await assertFails(setDoc(ref, wheezeEvent(U, { reasons: 'PM25_HIGH' })));      // env-only fields on AI events
+    await assertFails(setDoc(ref, { ...ok, reasons: 42 }));
+    await assertFails(setDoc(ref, { ...ok, reasons: 'x'.repeat(201) }));
+    await assertFails(setDoc(ref, { ...ok, dp3h: -150 }));
+    await assertFails(setDoc(ref, { ...ok, env: { pm25: 1200 } }));
+    await assertFails(setDoc(ref, { ...ok, battery: { v: 3.7, pct: 101 } }));
+    await assertFails(setDoc(ref, { ...ok, battery: { v: 5.1, pct: 50 } }));
+    await assertFails(setDoc(ref, { ...ok, battery: { v: 3.7, pct: 50, temp: 30 } }));
+  });
+
   it('device cannot write an event with a different ownerUid', async () => {
     await assertFails(setDoc(doc(asDevice(D), `devices/${D}/events/e1`), wheezeEvent(S)));
   });
@@ -497,17 +529,30 @@ describe('firmware REST commits', () => {
   const dbl = (v) => ({ doubleValue: v });
 
   // = fb_build_device_commit(): upsert with updateMask + lastSeen = REQUEST_TIME
-  function deviceCommit(deviceUid, { ownerUid, name, mode = 'IDLE', rssi = -60 } = {}) {
+  //   env (BME280): fields env {t, rh, p}, mask env.t/env.rh/env.p, transform env.at.
+  const envMap = (e) => ({ mapValue: { fields: Object.fromEntries(Object.entries(e).map(([k, v]) => [k, dbl(v)])) } });
+  function deviceCommit(deviceUid, { ownerUid, name, mode = 'IDLE', rssi = -60, env, battery } = {}) {
     const fields = {};
     if (ownerUid) fields.ownerUid = str(ownerUid);
     if (name) fields.name = str(name);
     Object.assign(fields, { mac: str('A0B1C2D3E4F5'), fw: str('v15_qfriendly'), modelId: str('v8_wheeze'), mode: str(mode) });
     if (rssi) fields.rssi = int(rssi);
+    const mask = Object.keys(fields);
+    const transforms = [{ fieldPath: 'lastSeen', setToServerValue: 'REQUEST_TIME' }];
+    if (env) {
+      fields.env = envMap(env);
+      mask.push(...Object.keys(env).map((k) => `env.${k}`));
+      transforms.push({ fieldPath: 'env.at', setToServerValue: 'REQUEST_TIME' });
+    }
+    if (battery) {
+      fields.battery = { mapValue: { fields: { v: dbl(battery.v), pct: int(battery.pct) } } };
+      mask.push('battery.v', 'battery.pct');
+    }
     return {
       writes: [{
         update: { name: docName(`devices/${deviceUid}`), fields },
-        updateMask: { fieldPaths: Object.keys(fields) },
-        updateTransforms: [{ fieldPath: 'lastSeen', setToServerValue: 'REQUEST_TIME' }],
+        updateMask: { fieldPaths: mask },
+        updateTransforms: transforms,
       }],
     };
   }
@@ -524,6 +569,7 @@ describe('firmware REST commits', () => {
     if (ev.spo2 !== undefined) fields.spo2 = dbl(ev.spo2);
     if (ev.test) fields.test = { booleanValue: true };
     if (ev.badReason) fields.badReason = str(ev.badReason);
+    if (ev.env) fields.env = envMap(ev.env);
     if (ev.summary) {
       Object.assign(fields, {
         durationSec: int(ev.summary.durationSec), nNormal: int(ev.summary.nNormal), nCough: int(ev.summary.nCough),
@@ -547,6 +593,34 @@ describe('firmware REST commits', () => {
             { fieldPath: 'lastEvent.at', setToServerValue: 'REQUEST_TIME' },
             { fieldPath: 'lastSeen', setToServerValue: 'REQUEST_TIME' },
           ],
+        },
+      ],
+    };
+  }
+
+  // = fb_build_event_commit() for ENV_ALERT / ENV_REPORT / BATTERY_LOW: no probabilities,
+  //   second write only touches lastSeen (transform), lastEvent keeps the last AI result.
+  function envEventCommit(deviceUid, ownerUid, docId, ev) {
+    const fields = {
+      ownerUid: str(ownerUid), type: str(ev.type), severity: str(ev.severity), source: str('ENV'),
+      seq: int(ev.seq), fw: str('3.4'),
+    };
+    if (ev.env) fields.env = envMap(ev.env);
+    if (ev.reasons) fields.reasons = str(ev.reasons);
+    if (ev.dp3h !== undefined) fields.dp3h = dbl(ev.dp3h);
+    if (ev.battery) fields.battery = { mapValue: { fields: { v: dbl(ev.battery.v), pct: int(ev.battery.pct) } } };
+    return {
+      writes: [
+        {
+          update: { name: docName(`devices/${deviceUid}/events/${docId}`), fields },
+          currentDocument: { exists: false },
+          updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+        },
+        {
+          transform: {
+            document: docName(`devices/${deviceUid}`),
+            fieldTransforms: [{ fieldPath: 'lastSeen', setToServerValue: 'REQUEST_TIME' }],
+          },
         },
       ],
     };
@@ -616,6 +690,80 @@ describe('firmware REST commits', () => {
     expectStatus(await asAnon(D, eventCommit(D, S, 'e0000000009', wheezeRest)), 403, 'wrong owner');
     const dev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
     if (dev.lastEvent !== undefined) throw new Error('lastEvent must not be written when the event is rejected');
+  });
+
+  it('heartbeat with BME280 env (env.t/rh/p + server env.at) succeeds', async () => {
+    expectStatus(await asAnon(D, deviceCommit(D, { ownerUid: U })), 200, 'link');
+    expectStatus(await asAnon(D, deviceCommit(D, { env: { t: 27.3, rh: 65, p: 1008.1 } })), 200, 'heartbeat env');
+    const dev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
+    if (dev.ownerUid !== U || dev.env.t !== 27.3 || dev.env.rh !== 65 || dev.env.p !== 1008.1 ||
+        !(dev.env.at instanceof Timestamp)) {
+      throw new Error(`unexpected env ${JSON.stringify(dev.env)}`);
+    }
+    // heartbeat sau khong co env (BME280 hong) giu nguyen env cu
+    expectStatus(await asAnon(D, deviceCommit(D, { mode: 'MONITOR' })), 200, 'heartbeat no env');
+    const dev2 = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
+    if (dev2.env.t !== 27.3 || dev2.mode !== 'MONITOR') throw new Error(`env lost ${JSON.stringify(dev2)}`);
+  });
+
+  it('event with env snapshot succeeds; out-of-range or unknown env keys are rejected', async () => {
+    expectStatus(await asAnon(D, deviceCommit(D, { ownerUid: U })), 200, 'link');
+    expectStatus(await asAnon(D, eventCommit(D, U, 'e0000000010',
+      { ...wheezeRest, seq: 10, env: { t: 18.5, rh: 72.4, p: 1003 } })), 200, 'event env');
+    const ev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}/events/e0000000010`)))).data();
+    if (ev.env.rh !== 72.4) throw new Error(`unexpected event env ${JSON.stringify(ev.env)}`);
+
+    expectStatus(await asAnon(D, eventCommit(D, U, 'e0000000011',
+      { ...wheezeRest, seq: 11, env: { t: -142, rh: 50, p: 1000 } })), 403, 'event env t out of range');
+    expectStatus(await asAnon(D, eventCommit(D, U, 'e0000000012',
+      { ...wheezeRest, seq: 12, env: { t: 25, rh: 50, p: 1000, co2: 412 } })), 403, 'event env unknown key');
+    expectStatus(await asAnon(D, deviceCommit(D, { env: { t: 25, rh: 120, p: 1000 } })), 403, 'heartbeat rh > 100');
+    expectStatus(await asAnon(D, deviceCommit(D, { env: { t: 25, rh: 50, p: 50 } })), 403, 'heartbeat p < 300');
+  });
+
+  it('heartbeat with PM2.5 + battery succeeds; out-of-range values are rejected', async () => {
+    expectStatus(await asAnon(D, deviceCommit(D, { ownerUid: U })), 200, 'link');
+    expectStatus(await asAnon(D, deviceCommit(D, {
+      env: { t: 27.3, rh: 65, p: 1008.1, pm25: 42.4 }, battery: { v: 3.88, pct: 63 },
+    })), 200, 'heartbeat pm25 + battery');
+    const dev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
+    if (dev.env.pm25 !== 42.4 || dev.battery.pct !== 63 || dev.battery.v !== 3.88) {
+      throw new Error(`unexpected ${JSON.stringify({ env: dev.env, battery: dev.battery })}`);
+    }
+    // chi co bui (BME280 hong): env.t/rh/p cu duoc giu
+    expectStatus(await asAnon(D, deviceCommit(D, { env: { pm25: 9 } })), 200, 'heartbeat pm only');
+    const dev2 = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
+    if (dev2.env.pm25 !== 9 || dev2.env.t !== 27.3) throw new Error(`env merge ${JSON.stringify(dev2.env)}`);
+    expectStatus(await asAnon(D, deviceCommit(D, { env: { pm25: 1500 } })), 403, 'pm25 > 1000');
+    expectStatus(await asAnon(D, deviceCommit(D, { battery: { v: 3.7, pct: 140 } })), 403, 'pct > 100');
+  });
+
+  it('env alert commit succeeds and keeps lastEvent = last AI result', async () => {
+    expectStatus(await asAnon(D, deviceCommit(D, { ownerUid: U })), 200, 'link');
+    expectStatus(await asAnon(D, eventCommit(D, U, 'e0000000020', { ...wheezeRest, seq: 20 })), 200, 'ai event');
+    expectStatus(await asAnon(D, envEventCommit(D, U, 'v000000002100000abc', {
+      type: 'ENV_ALERT', severity: 'high', seq: 21, reasons: 'PM25_HIGH,HUMID_HIGH', dp3h: -3.5,
+      env: { t: 31.2, rh: 88, p: 1004.2, pm25: 61.5 }, battery: { v: 3.71, pct: 42 },
+    })), 200, 'env alert');
+    expectStatus(await asAnon(D, envEventCommit(D, U, 'v000000002200000001', {
+      type: 'ENV_REPORT', severity: 'info', seq: 22, env: { t: 27, rh: 60, p: 1008 },
+    })), 200, 'env report');
+    expectStatus(await asAnon(D, envEventCommit(D, U, 'v000000002300000002', {
+      type: 'BATTERY_LOW', severity: 'watch', seq: 23, battery: { v: 3.42, pct: 9 },
+    })), 200, 'battery low');
+    const ev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}/events/v000000002100000abc`)))).data();
+    if (ev.reasons !== 'PM25_HIGH,HUMID_HIGH' || ev.env.pm25 !== 61.5 || ev.battery.pct !== 42 ||
+        !(ev.createdAt instanceof Timestamp)) {
+      throw new Error(`unexpected env event ${JSON.stringify(ev)}`);
+    }
+    const dev = (await assertSucceeds(getDoc(doc(asUser(U), `devices/${D}`)))).data();
+    if (dev.lastEvent.type !== 'WHEEZE' || !(dev.lastSeen instanceof Timestamp)) {
+      throw new Error(`lastEvent changed ${JSON.stringify(dev.lastEvent)}`);
+    }
+    // stale owner -> ca commit bi tu choi
+    expectStatus(await asAnon(D, envEventCommit(D, S, 'v000000002400000003', {
+      type: 'ENV_REPORT', severity: 'info', seq: 24,
+    })), 403, 'env event stale owner');
   });
 
   it('email users cannot send firmware commits', async () => {

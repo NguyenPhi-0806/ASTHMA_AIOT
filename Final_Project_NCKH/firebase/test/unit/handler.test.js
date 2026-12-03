@@ -79,8 +79,11 @@ function world(overrides = {}) {
   };
 }
 
-async function run(db, messaging, event = baseEvent, ids = { deviceId: 'D1', eventId: 'e7' }) {
-  return handleEventCreated({ db, messaging, logger: silentLogger, event, ...ids });
+// 10:00 Vietnam time: outside the night quiet hours.
+const DAYTIME = new Date('2026-11-30T03:00:00Z');
+
+async function run(db, messaging, event = baseEvent, ids = { deviceId: 'D1', eventId: 'e7' }, now = DAYTIME) {
+  return handleEventCreated({ db, messaging, logger: silentLogger, event, now, ...ids });
 }
 
 // ---------------------------------------------------------------- tests
@@ -193,5 +196,32 @@ describe('handleEventCreated', () => {
     const res = await run(db, messaging);
     assert.deepEqual(messaging.calls.map((m) => m.tokens.length), [500, 500, 200]);
     assert.equal(res.sent, 1200);
+  });
+
+  it('pushes periodic ENV_REPORT in the daytime, keeps it silent at night', async () => {
+    const report = { ownerUid: 'U1', type: 'ENV_REPORT', severity: 'info', source: 'ENV', env: { t: 27, rh: 60 } };
+    const day = await run(fakeDb(world()), messaging, report, { deviceId: 'D1', eventId: 'v1' });
+    assert.equal(day.status, 'sent');
+    assert.equal(messaging.calls[0].android.notification.channelId, 'env_reports');
+    const night = await run(fakeDb(world()), messaging, report, { deviceId: 'D1', eventId: 'v2' },
+      new Date('2026-11-30T16:30:00Z')); // 23:30 VN
+    assert.deepEqual(night, { status: 'skipped', reason: 'quiet-hours' });
+    assert.equal(messaging.calls.length, 1);
+  });
+
+  it('pushes ENV_ALERT and BATTERY_LOW day and night', async () => {
+    const night = new Date('2026-11-30T19:00:00Z'); // 02:00 VN
+    const alert = { ownerUid: 'U1', type: 'ENV_ALERT', severity: 'high', source: 'ENV', reasons: 'PM25_HIGH' };
+    assert.equal((await run(fakeDb(world()), messaging, alert, { deviceId: 'D1', eventId: 'v3' }, night)).status, 'sent');
+    const low = { ownerUid: 'U1', type: 'BATTERY_LOW', severity: 'watch', source: 'ENV', battery: { v: 3.4, pct: 8 } };
+    assert.equal((await run(fakeDb(world()), messaging, low, { deviceId: 'D1', eventId: 'v4' }, night)).status, 'sent');
+    assert.equal(messaging.calls[0].notification.title, '⚠️ Môi trường nguy cơ cao cho người hen');
+    assert.equal(messaging.calls[1].notification.title, '🔋 Pin thiết bị sắp hết');
+  });
+
+  it('respects notifyEnabled=false for environment reports too', async () => {
+    const report = { ownerUid: 'U1', type: 'ENV_REPORT', severity: 'info', source: 'ENV' };
+    const res = await run(fakeDb(world({ 'users/U1': { displayName: 'An', notifyEnabled: false } })), messaging, report);
+    assert.deepEqual(res, { status: 'skipped', reason: 'notify-disabled' });
   });
 });

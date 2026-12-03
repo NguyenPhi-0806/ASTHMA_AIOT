@@ -12,6 +12,8 @@ abstract final class EventColors {
   static const Color cough = Color(0xFF1565C0);
   static const Color grey = Color(0xFF757575);
   static const Color summary = Color(0xFF3949AB);
+  static const Color environment = Color(0xFF00897B);
+  static const Color battery = Color(0xFF6D4C41);
 }
 
 Color eventTypeColor(EventType t) {
@@ -26,6 +28,12 @@ Color eventTypeColor(EventType t) {
       return EventColors.cough;
     case EventType.monitorSummary:
       return EventColors.summary;
+    case EventType.envAlert:
+      return EventColors.suspected;
+    case EventType.envReport:
+      return EventColors.environment;
+    case EventType.batteryLow:
+      return EventColors.battery;
     case EventType.badAudio:
     case EventType.uncertain:
     case EventType.unknown:
@@ -49,6 +57,12 @@ String eventTypeLabel(EventType t, [String raw = '']) {
       return 'Âm thanh kém';
     case EventType.monitorSummary:
       return 'Tổng kết theo dõi';
+    case EventType.envAlert:
+      return 'Cảnh báo môi trường';
+    case EventType.envReport:
+      return 'Báo cáo môi trường';
+    case EventType.batteryLow:
+      return 'Pin yếu';
     case EventType.unknown:
       return raw.isEmpty ? 'Không rõ' : raw;
   }
@@ -70,6 +84,12 @@ IconData eventTypeIcon(EventType t) {
       return Icons.mic_off_outlined;
     case EventType.monitorSummary:
       return Icons.summarize_outlined;
+    case EventType.envAlert:
+      return Icons.air;
+    case EventType.envReport:
+      return Icons.thermostat_outlined;
+    case EventType.batteryLow:
+      return Icons.battery_alert;
     case EventType.unknown:
       return Icons.circle_outlined;
   }
@@ -106,6 +126,8 @@ String sourceLabel(EventSource s) {
       return 'Kiểm tra nhanh (CHECK)';
     case EventSource.monitor:
       return 'Theo dõi liên tục (MONITOR)';
+    case EventSource.env:
+      return 'Cảm biến môi trường / pin';
     case EventSource.unknown:
       return '—';
   }

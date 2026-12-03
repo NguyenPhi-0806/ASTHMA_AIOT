@@ -17,10 +17,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "vn.asthmaaiot.asthma_app"
         // firebase_core 5.x / firebase_messaging 17.x (Firebase BoM 35) yêu cầu
@@ -37,6 +33,14 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+// Kotlin 2.3+ (needed because firebase-auth 25 is built with Kotlin 2.4) no longer
+// accepts `kotlinOptions { jvmTarget = ... }`; use the compilerOptions DSL instead.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

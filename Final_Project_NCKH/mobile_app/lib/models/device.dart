@@ -1,5 +1,6 @@
 import '../core/parse.dart';
 import 'asthma_event.dart';
+import 'env_reading.dart';
 
 /// Ngưỡng coi thiết bị là Online: lastSeen trong vòng 20 phút.
 const Duration kOnlineWindow = Duration(minutes: 20);
@@ -42,6 +43,8 @@ class DeviceStatus {
     this.lastSeen,
     this.rssi,
     this.lastEvent,
+    this.env,
+    this.battery,
   });
 
   final String id;
@@ -54,6 +57,13 @@ class DeviceStatus {
   final DateTime? lastSeen;
   final int? rssi;
   final LastEvent? lastEvent;
+
+  /// Nhiệt độ / độ ẩm / áp suất / bụi PM2.5 mới nhất (gửi kèm heartbeat).
+  final EnvReading? env;
+
+  /// Pin khi thiết bị đang chạy bằng pin (firmware 3.4+). `null` = cắm USB /
+  /// chưa có số đo.
+  final BatteryInfo? battery;
 
   bool isOnline([DateTime? now]) {
     final seen = lastSeen;
@@ -74,6 +84,8 @@ class DeviceStatus {
       lastSeen: asDateTime(m['lastSeen']),
       rssi: asInt(m['rssi']),
       lastEvent: LastEvent.fromMap(asMap(m['lastEvent'])),
+      env: EnvReading.fromMap(asMap(m['env'])),
+      battery: BatteryInfo.fromMap(asMap(m['battery'])),
     );
   }
 }

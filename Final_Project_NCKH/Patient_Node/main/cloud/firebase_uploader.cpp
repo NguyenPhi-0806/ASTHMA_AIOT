@@ -22,7 +22,8 @@
 #endif
 
 #define FB_QUEUE_DEPTH 8
-#define FB_HEARTBEAT_MS (15UL * 60UL * 1000UL)
+// 5 phut: app thay nhiet do/do am kip thoi (~288 lan ghi/ngay, xa gioi han goi mien phi).
+#define FB_HEARTBEAT_MS (5UL * 60UL * 1000UL)
 #define FB_MAX_RETRIES 5
 
 enum { FB_W_OK = 0, FB_W_RETRY = 1, FB_W_DROP = 2 };
@@ -40,6 +41,27 @@ static uint32_t s_last_hb_ms = 0;
 static bool s_hb_done_once = false;
 static char s_last_err[24] = {0};
 static uint32_t s_ok = 0;
+
+// So do moi truong moi nhat (loop() ghi, task Firebase doc).
+static portMUX_TYPE s_env_mux = portMUX_INITIALIZER_UNLOCKED;
+static fb_env_t s_env = {};
+static fb_batt_t s_batt = {};
+
+static fb_env_t env_now(void) {
+  fb_env_t e;
+  portENTER_CRITICAL(&s_env_mux);
+  e = s_env;
+  portEXIT_CRITICAL(&s_env_mux);
+  return e;
+}
+
+static fb_batt_t batt_now(void) {
+  fb_batt_t b;
+  portENTER_CRITICAL(&s_env_mux);
+  b = s_batt;
+  portEXIT_CRITICAL(&s_env_mux);
+  return b;
+}
 
 // Bo dem lon dat static (khong tren stack task).
 static char s_tok[2048];
@@ -122,6 +144,10 @@ static int write_device(const char *owner, const char *name, const char *mode, b
   d.model = NODE_MODEL_ID;
   d.mode = mode;
   d.rssi = WiFi.isConnected() ? WiFi.RSSI() : 0;
+  fb_env_t env = env_now();
+  d.env = fb_env_any(&env) ? &env : nullptr;
+  fb_batt_t batt = batt_now();
+  d.batt = &batt;  // valid=false -> xoa so pin cu tren Firestore
   if (!fb_build_device_commit(s_body, sizeof(s_body), FIREBASE_PROJECT_ID, fb_auth_uid(), &d)) {
     fb_copy(s_last_err, sizeof(s_last_err), "payload");
     return FB_W_DROP;
@@ -136,8 +162,13 @@ static int write_event(const fb_event_t *ev, const char *owner) {
     return FB_W_DROP;
   }
   int r = post_commit("event");
-  if (r == FB_W_OK)
-    Serial.printf("[FB] OK %s %s pW=%.3f (%s)\n", ev->type, ev->source, (double)ev->p_wheeze, ev->doc_id);
+  if (r == FB_W_OK) {
+    if (ev->env_kind)
+      Serial.printf("[FB] OK %s %s %s (%s)\n", ev->type, ev->severity, ev->reasons, ev->doc_id);
+    else
+      Serial.printf("[FB] OK %s %s pW=%.3f (%s)\n", ev->type, ev->source, (double)ev->p_wheeze,
+                    ev->doc_id);
+  }
   return r;
 }
 
@@ -162,7 +193,7 @@ static void fb_task(void *arg) {
     }
 
     if (xSemaphoreTake(s_op_mtx, pdMS_TO_TICKS(1000)) != pdTRUE) continue;
-    // Heartbeat: lan dau co mang, khi doi che do, moi 15 phut.
+    // Heartbeat: lan dau co mang, khi doi che do, moi 5 phut (kem env).
     uint32_t now = millis();
     if (s_mode_dirty || !s_hb_done_once || now - s_last_hb_ms >= FB_HEARTBEAT_MS) {
       char mode[10];
@@ -265,6 +296,16 @@ bool fb_enqueue_ai_event(int ev, bool from_check, float p_normal, float p_cough,
   if (!fb_should_upload(ev, from_check)) return false;
   fb_event_t e;
   fb_event_from_ai(&e, ev, from_check, p_normal, p_cough, p_wheeze, conf, hr, spo2_pct, seq, bad_reason);
+  e.env = env_now();  // moi truong luc xay ra su kien
+  return push(&e);
+}
+
+bool fb_enqueue_auto_alert(int ev, float p_normal, float p_cough, float p_wheeze, int conf, int hr,
+                           float spo2_pct, uint32_t seq) {
+  fb_event_t e;
+  fb_event_from_ai(&e, ev, false, p_normal, p_cough, p_wheeze, conf, hr, spo2_pct, seq, 0);
+  if (ev == FB_EV_COUGH) fb_copy(e.severity, sizeof(e.severity), "watch");
+  e.env = env_now();
   return push(&e);
 }
 
@@ -272,6 +313,33 @@ bool fb_enqueue_summary(uint32_t seq, uint32_t duration_sec, uint16_t n_normal, 
                         uint16_t n_suspected, uint16_t n_wheeze, uint16_t n_bad) {
   fb_event_t e;
   fb_event_summary(&e, seq, esp_random(), duration_sec, n_normal, n_cough, n_suspected, n_wheeze, n_bad);
+  e.env = env_now();
+  return push(&e);
+}
+
+void fb_set_env(bool bme_ok, float t_c, float rh, float p_hpa, bool pm_ok, float pm25) {
+  fb_env_t e;
+  if (!bme_ok || !fb_env_set(&e, t_c, rh, p_hpa)) memset(&e, 0, sizeof(e));
+  fb_env_set_pm(&e, pm_ok, pm25);
+  portENTER_CRITICAL(&s_env_mux);
+  s_env = e;
+  portEXIT_CRITICAL(&s_env_mux);
+}
+
+void fb_set_battery(bool on_battery, float v, int pct) {
+  fb_batt_t b;
+  if (!on_battery || !fb_batt_set(&b, v, pct)) memset(&b, 0, sizeof(b));
+  portENTER_CRITICAL(&s_env_mux);
+  s_batt = b;
+  portEXIT_CRITICAL(&s_env_mux);
+}
+
+bool fb_enqueue_env_event(const char *type, const char *severity, const char *reasons,
+                          bool has_dp3h, float dp3h, uint32_t seq) {
+  fb_event_t e;
+  fb_event_env(&e, type, severity, seq, esp_random(), reasons, has_dp3h, dp3h);
+  e.env = env_now();
+  e.batt = batt_now();
   return push(&e);
 }
 
