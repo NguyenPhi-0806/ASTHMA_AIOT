@@ -87,11 +87,11 @@ static const uint32_t ENV_FIRST_STEP_MS = 90000UL;  // cho bui (1 phut khoi dong
 #define AUTO_CHECK_EVERY_MS 600000UL
 #define AUTO_SUMMARY_EVERY_MS 7200000UL  // 2 gio nghe -> 1 ban tong ket
 static struct {
-  bool enabled;       // NVS "autolis" (lenh "auto on|off")
+  bool enabled;       // NVS "autoen" (lenh "auto on|off"), mac dinh TAT
   bool running;
   uint32_t resume_ms, next_check_ms, tick_ms, listen_ms;
   uint16_t n_normal, n_cough, n_suspected, n_wheeze, n_bad;
-} s_auto = {true, false, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+} s_auto = {false, false, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static al_state_t s_al;
 
 static void audioTask(void *arg);  // dinh nghia duoi setup()
@@ -771,7 +771,10 @@ void setup() {
   g_seq = s_seq_prefs.getUInt("seq", 0);
   Serial.printf("[LINK] seq resume=%lu\n", (unsigned long)g_seq);
   env_monitor_set_report_min(&s_envmon, (long)s_seq_prefs.getUInt("envrep", ENV_REPORT_DEFAULT_MIN));
-  s_auto.enabled = s_seq_prefs.getBool("autolis", true);
+  // 03/12/2026: MAC DINH TAT. Mo hinh chua tung hoc nhac / tieng noi: thu tren may tinh, giai
+  // dieu nhac bi bao kho khe 100%, tieng noi gia lap bi nhan la ho 95%; thuc te 9 canh bao sai
+  // trong 2 gio. Khoa NVS moi "autoen" de bo qua gia tri cu. Bat lai: lenh "auto on".
+  s_auto.enabled = s_seq_prefs.getBool("autoen", false);
   s_auto.resume_ms = millis() + AUTO_RESUME_MS;
   al_init(&s_al);
   Serial.printf("[ENV] Bao cao moi truong dinh ky moi %lu phut (lenh envcfg <phut> de doi)\n",
@@ -907,7 +910,7 @@ void loop() {
     else if (cmd == "auto" || cmd == "auto on" || cmd == "auto off") {
       if (cmd != "auto") {
         s_auto.enabled = (cmd == "auto on");
-        s_seq_prefs.putBool("autolis", s_auto.enabled);
+        s_seq_prefs.putBool("autoen", s_auto.enabled);
         if (!s_auto.enabled) auto_stop("lenh auto off");
       }
       Serial.printf("[AUTO] bat=%d dang_nghe=%d da_nghe=%lus N=%u C=%u S=%u W=%u BAD=%u\n",

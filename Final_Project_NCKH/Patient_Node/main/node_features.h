@@ -46,7 +46,7 @@
    (NODE_ENABLE_WAV_RECORDER))
 
 // Phien ban firmware hien thi tren app / Firestore.
-#define NODE_FW_VERSION "3.4"
+#define NODE_FW_VERSION "3.4.2"
 #define NODE_MODEL_ID "v15_qfriendly_qat_int8"
 
 #endif  // NODE_FEATURES_H

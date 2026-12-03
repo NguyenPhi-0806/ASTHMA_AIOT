@@ -1,4 +1,5 @@
 #include "analog_sensors.h"
+#include "dust_base.h"
 
 #include <Preferences.h>
 #include <freertos/FreeRTOS.h>
@@ -14,21 +15,10 @@ static const float BAT_MIN_V = 2.8f;   // duoi muc nay: khong phai dang chay pin
 static const float BAT_MAX_V = 4.35f;  // tren muc nay: dang nhan ~5 V
 
 // ---- Bui (datasheet GP2Y1014AU0F) ---------------------------------------------
-// Do nhay 0,5 V moi 0,1 mg/m3 = 0,005 V moi ug/m3 (o nguon 5 V). Ban noi thang pin
-// (3,0-4,2 V) cho so thap hon that -> so PM2.5 la UOC TINH, du de bao xu huong.
-static const float DUST_V_PER_UG = 0.005f;
+// Doi Vo -> PM2.5, muc sach, loc so do hong: xem dust_base.h (logic thuan, co test).
 static const int DUST_PULSES = 50;                 // 50 xung x 10 ms = 0,5 s moi lan do
 static const uint32_t DUST_PERIOD_MS = 10000;      // do 10 s/lan
 static const uint32_t DUST_WARMUP_MS = 60000;      // bo 1 phut dau (tu 220 uF, cam bien on dinh)
-static const float DUST_LED_MIN_DELTA_V = 0.03f;   // Vo sang - Vo tat
-static const float DUST_SAT_V = 3.4f;              // Vo ~3,5-3,7 V la tran
-// 01/12/2026: day long lam Vo cham tran -> so 604 / 643 ug/m3 va bao dong sai, xen ke luc
-// mat tin hieu. Nay chi dung so do sau 6 lan do tot LIEN TIEP (1 phut), bo so ngoai dai do.
-static const int DUST_OK_STREAK = 6;
-static const float DUST_PM_MAX = 500.0f;           // dai tuyen tinh cua GP2Y ~0,5 mg/m3
-// Muc "khong khi sach" bam theo Vo thap nhat da gap, va troi len rat cham (bu nhiet do,
-// ap nguon pin thay doi) de khong ket mai o 1 gia tri qua thap.
-static const float DUST_BASE_DRIFT_V_PER_H = 0.02f;
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -38,11 +28,7 @@ static float s_bat_v = 0.0f;     // V da hieu chinh + loc
 static bool s_bat_have = false;
 
 static dust_info_t s_dust = {};
-static float s_cal_base = -1.0f;  // muc sach do nguoi dung hieu chinh (pmcal), <0 = khong co
-static float s_base = -1.0f;      // muc sach dang dung, <0 = chua co
-static float s_pm_hist[3];
-static int s_pm_n = 0;
-static int s_dust_ok_n = 0;       // so lan do tot lien tiep
+static dust_base_t s_db;          // muc sach + bo loc (chi task analog va pmcal dung)
 
 static float read_mv_avg(int pin, int n) {
   uint32_t sum = 0;
@@ -154,65 +140,27 @@ static void dust_measure(float *on_v, float *off_v) {
   *off_v = (float)s_off / DUST_PULSES / 1000.0f * DUST_DIV;
 }
 
-static float median3(const float *a, int n) {
-  if (n <= 1) return n ? a[0] : 0.0f;
-  if (n == 2) return 0.5f * (a[0] + a[1]);
-  float x = a[0], y = a[1], z = a[2];
-  if (x > y) { float t = x; x = y; y = t; }
-  if (y > z) { y = z; }
-  return x > y ? x : y;
-}
-
 static void dust_cycle(uint32_t now) {
   float on = 0.0f, off = 0.0f;
   dust_measure(&on, &off);
-  bool led_ok = (on - off) > DUST_LED_MIN_DELTA_V;
-  bool sat = on >= DUST_SAT_V;
-  bool warm = now >= DUST_WARMUP_MS;
-
-  if (warm && led_ok && !sat) {
-    if (s_base < 0.0f) {
-      // Chua hieu chinh: coi khong khi luc khoi dong la sach (dung lenh pmcal de chinh).
-      s_base = s_cal_base > 0.0f ? s_cal_base : on;
-    } else {
-      s_base += DUST_BASE_DRIFT_V_PER_H * (float)DUST_PERIOD_MS / 3600000.0f;
-      if (s_cal_base > 0.0f && s_base > s_cal_base) s_base = s_cal_base;
-    }
-    if (on < s_base) s_base = on;
-  }
-
+  const bool warm = now >= DUST_WARMUP_MS;
+  const float rail = bat_voltage();  // nguon doi -> dust_base hoc lai muc sach
   float pm = 0.0f;
-  if (s_base >= 0.0f) {
-    pm = (on - s_base) / DUST_V_PER_UG;
-    if (pm < 0.0f) pm = 0.0f;
-    if (pm > 999.0f) pm = 999.0f;
-  }
-  const bool good = warm && led_ok && !sat && s_base >= 0.0f && pm <= DUST_PM_MAX;
-  if (good) {
-    if (s_dust_ok_n < DUST_OK_STREAK) s_dust_ok_n++;
-    if (s_pm_n < 3) s_pm_hist[s_pm_n++] = pm;
-    else {
-      s_pm_hist[0] = s_pm_hist[1];
-      s_pm_hist[1] = s_pm_hist[2];
-      s_pm_hist[2] = pm;
-    }
-  } else {
-    s_dust_ok_n = 0;  // 1 lan hong -> phai tot lai du 1 phut moi tin
-    s_pm_n = 0;
-  }
-
-  dust_info_t d;
-  d.valid = warm && s_base >= 0.0f;
-  d.pm25 = median3(s_pm_hist, s_pm_n);
-  d.vo = on;
-  d.vo_dark = off;
-  d.baseline = s_base;
-  d.led_ok = led_ok;
-  d.saturated = sat;
-  d.usable = s_dust_ok_n >= DUST_OK_STREAK;
   portENTER_CRITICAL(&s_mux);
-  s_dust = d;
+  const bool had_base = s_db.base >= 0.0f;
+  const bool usable = db_step(&s_db, on, off, rail, warm, (float)DUST_PERIOD_MS / 3600000.0f, &pm);
+  const bool relearn = had_base && s_db.base < 0.0f;
+  s_dust.valid = warm && s_db.base >= 0.0f;
+  s_dust.pm25 = pm;
+  s_dust.vo = on;
+  s_dust.vo_dark = off;
+  s_dust.baseline = s_db.base;
+  s_dust.led_ok = s_db.led_ok;
+  s_dust.saturated = s_db.sat;
+  s_dust.usable = usable;
   portEXIT_CRITICAL(&s_mux);
+  if (relearn)
+    Serial.printf("[DUST] Nguon doi (%.2fV) -> hoc lai muc khong khi sach\n", (double)rail);
 }
 
 dust_info_t dust_info(void) {
@@ -224,16 +172,15 @@ dust_info_t dust_info(void) {
 
 bool dust_calibrate_clean(void) {
   dust_info_t d = dust_info();
-  if (!d.led_ok || d.saturated || d.vo <= 0.05f) return false;
+  if (!d.usable || d.vo <= 0.05f) return false;
+  const float rail = db_rail_class(bat_voltage());
   Preferences p;
   if (!p.begin("ana", false)) return false;
   p.putFloat("dbase", d.vo);
+  p.putFloat("drail", rail);
   p.end();
-  // Task do (cung core 1, uu tien cao hon) khong chen vao giua 3 phep gan nay.
   portENTER_CRITICAL(&s_mux);
-  s_cal_base = d.vo;
-  s_base = d.vo;
-  s_pm_n = 0;
+  db_init(&s_db, d.vo, rail);
   portEXIT_CRITICAL(&s_mux);
   return true;
 }
@@ -263,14 +210,20 @@ bool analog_sensors_init(void) {
   analogSetPinAttenuation(ANALOG_PIN_VBAT, ADC_11db);
   analogSetPinAttenuation(ANALOG_PIN_DUST_VO, ADC_11db);
 
+  float cal_base = -1.0f, cal_rail = -1.0f;
   Preferences p;
   if (p.begin("ana", true)) {
     float k = p.getFloat("batk", 1.0f);
     float b = p.getFloat("dbase", -1.0f);
+    float r = p.getFloat("drail", -1.0f);
     p.end();
     if (k >= 0.8f && k <= 1.25f) s_bat_k = k;
-    if (b > 0.05f && b < DUST_SAT_V) s_cal_base = b;
+    if (b > 0.05f && b < DB_SAT_V) {
+      cal_base = b;
+      cal_rail = r;
+    }
   }
+  db_init(&s_db, cal_base, cal_rail);
   // Core 1, uu tien 3 (> audio 2 > loop 1): xung LED khong bi chen.
   if (xTaskCreatePinnedToCore(analog_task, "analog", 3072, NULL, 3, NULL, 1) != pdPASS) {
     Serial.println("[ANALOG] FAIL: create task");
@@ -278,6 +231,6 @@ bool analog_sensors_init(void) {
   }
   Serial.printf("[ANALOG] Pin GPIO%d (k=%.3f) + bui GP2Y GPIO%d/GPIO%d (muc sach %s)\n",
                 ANALOG_PIN_VBAT, (double)s_bat_k, ANALOG_PIN_DUST_VO, ANALOG_PIN_DUST_LED,
-                s_cal_base > 0.0f ? "da hieu chinh" : "tu hoc");
+                cal_base > 0.0f ? "da hieu chinh" : "tu hoc");
   return true;
 }
